@@ -48,6 +48,40 @@ jobs:
       - name: Upload assets to GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          name: "🚀 ScreenShot v1.0.0 — Capturas Rápidas y Anotaciones Vectoriales"
+          body: |
+            ## ✨ ScreenShot `v1.0.0`
+
+            Aplicación de escritorio **open-source** para capturas de pantalla instantáneas en segundo plano y anotaciones vectoriales en **Windows, macOS y Linux** — 100% en memoria y sin autoguardado invasivo.
+
+            ---
+
+            ### 📦 Descargas Directas
+
+            | Sistema Operativo | Archivo | Descripción |
+            | :--- | :--- | :--- |
+            | **Windows 10/11 (Recomendado)** | `ScreenShot-Setup.exe` | Instalador con asistente, accesos directos y ejecución en segundo plano |
+            | **Windows 10/11 (Portable)** | `ScreenShot-Portable.exe` | Ejecutable único listo para usar sin instalación |
+            | **macOS (Apple Silicon)** | `ScreenShot-macOS-arm64.dmg` | Instalador nativo para chips M1 / M2 / M3 / M4 |
+            | **macOS (Intel)** | `ScreenShot-macOS-x64.dmg` | Instalador nativo para procesadores Intel |
+            | **Linux (x86_64)** | `ScreenShot-Linux-x86_64.AppImage` | Paquete universal AppImage |
+
+            > **Nota en Windows**: Al ser un proyecto open-source aún sin certificado comercial EV, SmartScreen puede mostrar *"Windows protegió su PC"*. Haz clic en **Más información → Ejecutar de todas formas**.
+
+            ---
+
+            ### 🚀 Características Principales
+
+            - **Pantalla de carga e identidad nativa**: Inicio fluido con logo oficial y barra flotante minimalista.
+            - **Ejecución real en segundo plano (System Tray)**:
+              - Bloqueo de instancia única (sin procesos duplicados ni conflictos de caché).
+              - Permanece activa en la bandeja del sistema e incluye opción **Iniciar con el sistema**.
+            - **Captura por recorte (`Alt + S` / `⌥ + S`)**: Selecciona cualquier región de tu pantalla y anota directamente sobre ella con una barra flotante movible (`⋮⋮`).
+            - **Captura de pantalla completa (`Ctrl + Shift + S` / `⌘ + Shift + S`)**: Captura inmediata o selector visual cuando usas múltiples monitores.
+            - **Editor vectorial interactivo**:
+              - Herramientas: **Seleccionar (`V`)**, **Flecha**, **Recuadro**, **Lápiz**, **Resaltador**, **Texto**, **Numeración (`1,2,3`)** y **Opacar / Máscara**.
+              - Mueve, redimensiona, edita textos con doble clic, cambia colores/grosor o usa **Deshacer (`Ctrl+Z`)** y **Rehacer (`Ctrl+Y`)**.
+              - Exporta únicamente cuando tú lo decidas con **Copiar (`Ctrl+C`)** o **Guardar PNG (`Ctrl+S`)**.
           files: |
             dist/ScreenShot-Setup.exe
             dist/ScreenShot-Portable.exe
