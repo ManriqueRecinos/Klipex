@@ -13,7 +13,7 @@
       overflow: hidden;
       cursor: crosshair;
       user-select: none;
-      background: transparent;
+      background: rgba(8, 31, 43, 0.02);
       font-family: var(--font-sans);
     }
     #bg-canvas, #draw-canvas {
@@ -498,7 +498,7 @@
     });
 
     window.addEventListener('mousedown', (e) => {
-      if (!sourceImg || e.target.closest('#floating-toolbar') || e.target === inlineText) return;
+      if (e.target.closest('#floating-toolbar') || e.target === inlineText) return;
 
       if (phase === 'select') {
         isDragging = true;
