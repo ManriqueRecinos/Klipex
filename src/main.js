@@ -7,7 +7,9 @@ const {
   globalShortcut,
   clipboard,
   nativeImage,
-  dialog
+  dialog,
+  Tray,
+  Menu
 } = require('electron');
 const path = require('path');
 const fs = require('fs');
@@ -16,6 +18,7 @@ let toolbarWindow = null;
 let editorWindow = null;
 let cropWindow = null;
 let pickerWindow = null;
+let tray = null;
 
 function createToolbarWindow() {
   const primaryDisplay = screen.getPrimaryDisplay();
@@ -35,7 +38,10 @@ function createToolbarWindow() {
     thickFrame: false,
     alwaysOnTop: true,
     resizable: false,
-    skipTaskbar: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    skipTaskbar: true,
     hasShadow: false,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -48,6 +54,39 @@ function createToolbarWindow() {
 
   toolbarWindow.on('closed', () => {
     toolbarWindow = null;
+  });
+}
+
+function createTray() {
+  const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="#2563eb"/><circle cx="8" cy="8" r="3" fill="#ffffff"/></svg>`;
+  const icon = nativeImage.createFromDataURL(
+    `data:image/svg+xml;base64,${Buffer.from(iconSvg).toString('base64')}`
+  );
+  tray = new Tray(icon);
+  tray.setToolTip('ScreenShot (Alt+S / Ctrl+Shift+S)');
+
+  const contextMenu = Menu.buildFromTemplate([
+    {
+      label: 'Mostrar barra flotante',
+      click: () => {
+        if (toolbarWindow && !toolbarWindow.isDestroyed()) {
+          toolbarWindow.show();
+        } else {
+          createToolbarWindow();
+        }
+      }
+    },
+    { label: 'Capturar recorte (Alt+S)', click: () => startRegionCapture() },
+    { label: 'Capturar pantalla (Ctrl+Shift+S)', click: () => startFullScreenCapture() },
+    { type: 'separator' },
+    { label: 'Salir', click: () => app.quit() }
+  ]);
+
+  tray.setContextMenu(contextMenu);
+  tray.on('click', () => {
+    if (toolbarWindow && !toolbarWindow.isDestroyed()) {
+      toolbarWindow.isVisible() ? toolbarWindow.hide() : toolbarWindow.show();
+    }
   });
 }
 
@@ -125,6 +164,7 @@ function openEditorWindow(dataUrl) {
 
 app.whenReady().then(() => {
   createToolbarWindow();
+  createTray();
 
   globalShortcut.register('CommandOrControl+Shift+S', () => {
     startFullScreenCapture();
@@ -354,7 +394,7 @@ ipcMain.on('quit-app', () => {
 
 ipcMain.on('minimize-toolbar', () => {
   if (toolbarWindow && !toolbarWindow.isDestroyed()) {
-    toolbarWindow.minimize();
+    toolbarWindow.hide();
   }
 });
 
