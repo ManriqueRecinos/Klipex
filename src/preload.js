@@ -9,5 +9,15 @@ contextBridge.exposeInMainWorld('electronAPI', {
   saveImage: (dataUrl) => ipcRenderer.invoke('save-image', dataUrl),
   onScreenshotCaptured: (callback) => {
     ipcRenderer.on('screenshot-captured', (_event, dataUrl) => callback(dataUrl));
-  }
+  },
+  onCropInit: (callback) => {
+    ipcRenderer.on('crop-init', (_event, dataUrl) => callback(dataUrl));
+  },
+  completeCrop: (dataUrl) => ipcRenderer.send('crop-complete', dataUrl),
+  cancelCrop: () => ipcRenderer.send('crop-cancel'),
+  onPickerInit: (callback) => {
+    ipcRenderer.on('picker-init', (_event, screens) => callback(screens));
+  },
+  selectDisplay: (sourceId) => ipcRenderer.send('picker-select', sourceId),
+  cancelPicker: () => ipcRenderer.send('picker-cancel')
 });

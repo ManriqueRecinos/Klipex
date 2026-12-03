@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Seleccionar pantalla</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0f172a;
+      color: #f8fafc;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      padding: 20px;
+      user-select: none;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    h2 { font-size: 16px; font-weight: 600; }
+    .close-btn {
+      background: rgba(255, 255, 255, 0.1);
+      border: none;
+      color: #e2e8f0;
+      padding: 6px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .close-btn:hover { background: #ef4444; color: #fff; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+    }
+    .card {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      padding: 10px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-align: center;
+    }
+    .card:hover {
+      border-color: #3b82f6;
+      background: rgba(59, 130, 246, 0.15);
+      transform: translateY(-2px);
+    }
+    .card img {
+      width: 100%;
+      height: 130px;
+      object-fit: contain;
+      border-radius: 6px;
+      background: #020617;
+      margin-bottom: 8px;
+    }
+    .card span {
+      font-size: 13px;
+      color: #cbd5e1;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h2>Selecciona la pantalla a capturar</h2>
+    <button class="close-btn" id="btn-cancel">✕</button>
+  </header>
+  <div class="grid" id="screens-grid"></div>
+
+  <script>
+    const grid = document.getElementById('screens-grid');
+
+    window.electronAPI.onPickerInit((screens) => {
+      grid.innerHTML = '';
+      screens.forEach((scr, idx) => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.innerHTML = `
+          <img src="${scr.thumbnail}" alt="${scr.name}" />
+          <span>${scr.name || `Pantalla ${idx + 1}`}</span>
+        `;
+        card.addEventListener('click', () => {
+          window.electronAPI.selectDisplay(scr.id);
+        });
+        grid.appendChild(card);
+      });
+    });
+
+    document.getElementById('btn-cancel').addEventListener('click', () => {
+      window.electronAPI.cancelPicker();
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        window.electronAPI.cancelPicker();
+      }
+    });
+  </script>
+</body>
+</html>

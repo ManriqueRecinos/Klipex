@@ -14,6 +14,8 @@ const fs = require('fs');
 
 let toolbarWindow = null;
 let editorWindow = null;
+let cropWindow = null;
+let pickerWindow = null;
 
 function createToolbarWindow() {
   const primaryDisplay = screen.getPrimaryDisplay();
@@ -123,7 +125,15 @@ app.whenReady().then(() => {
   createToolbarWindow();
 
   globalShortcut.register('CommandOrControl+Shift+S', () => {
-    captureScreen();
+    startRegionCapture();
+  });
+
+  globalShortcut.register('Alt+S', () => {
+    startRegionCapture();
+  });
+
+  globalShortcut.register('CommandOrControl+Shift+A', () => {
+    startFullScreenCapture();
   });
 
   app.on('activate', () => {
@@ -145,8 +155,196 @@ app.on('window-all-closed', () => {
 
 // IPC Handlers
 ipcMain.on('trigger-capture', () => {
-  captureScreen();
+  startRegionCapture();
 });
+
+ipcMain.on('crop-complete', (_event, dataUrl) => {
+  if (cropWindow && !cropWindow.isDestroyed()) {
+    cropWindow.close();
+  }
+  openEditorWindow(dataUrl);
+});
+
+ipcMain.on('crop-cancel', () => {
+  if (cropWindow && !cropWindow.isDestroyed()) {
+    cropWindow.close();
+  }
+});
+
+ipcMain.on('picker-select', async (_event, sourceId) => {
+  if (pickerWindow && !pickerWindow.isDestroyed()) {
+    pickerWindow.close();
+  }
+  await captureDisplayBySourceId(sourceId);
+});
+
+ipcMain.on('picker-cancel', () => {
+  if (pickerWindow && !pickerWindow.isDestroyed()) {
+    pickerWindow.close();
+  }
+});
+
+async function startRegionCapture() {
+  try {
+    if (toolbarWindow && !toolbarWindow.isDestroyed()) {
+      toolbarWindow.hide();
+    }
+    await new Promise((resolve) => setTimeout(resolve, 180));
+
+    const cursorPoint = screen.getCursorScreenPoint();
+    const targetDisplay = screen.getDisplayNearestPoint(cursorPoint);
+    const { width, height, x, y } = targetDisplay.bounds;
+    const scaleFactor = targetDisplay.scaleFactor || 1;
+
+    const sources = await desktopCapturer.getSources({
+      types: ['screen'],
+      thumbnailSize: {
+        width: Math.round(width * scaleFactor),
+        height: Math.round(height * scaleFactor)
+      }
+    });
+
+    if (toolbarWindow && !toolbarWindow.isDestroyed()) {
+      toolbarWindow.showInactive();
+    }
+
+    const match = sources.find((s) => String(s.display_id) === String(targetDisplay.id)) || sources[0];
+    if (!match) return;
+
+    const dataUrl = match.thumbnail.toDataURL();
+
+    if (cropWindow && !cropWindow.isDestroyed()) {
+      cropWindow.close();
+    }
+
+    cropWindow = new BrowserWindow({
+      x,
+      y,
+      width,
+      height,
+      frame: false,
+      transparent: false,
+      alwaysOnTop: true,
+      skipTaskbar: true,
+      resizable: false,
+      fullscreenable: true,
+      webPreferences: {
+        preload: path.join(__dirname, 'preload.js'),
+        contextIsolation: true,
+        nodeIntegration: false
+      }
+    });
+
+    cropWindow.setFullScreen(true);
+    cropWindow.loadFile(path.join(__dirname, 'crop.html'));
+    cropWindow.webContents.once('did-finish-load', () => {
+      cropWindow.webContents.send('crop-init', dataUrl);
+    });
+    cropWindow.on('closed', () => {
+      cropWindow = null;
+    });
+  } catch (err) {
+    console.error('Error in startRegionCapture:', err);
+    if (toolbarWindow && !toolbarWindow.isDestroyed()) {
+      toolbarWindow.showInactive();
+    }
+  }
+}
+
+async function startFullScreenCapture() {
+  const displays = screen.getAllDisplays();
+  if (displays.length <= 1) {
+    await captureScreen();
+    return;
+  }
+
+  try {
+    if (toolbarWindow && !toolbarWindow.isDestroyed()) {
+      toolbarWindow.hide();
+    }
+    await new Promise((resolve) => setTimeout(resolve, 150));
+
+    const sources = await desktopCapturer.getSources({
+      types: ['screen'],
+      thumbnailSize: { width: 420, height: 260 }
+    });
+
+    if (toolbarWindow && !toolbarWindow.isDestroyed()) {
+      toolbarWindow.showInactive();
+    }
+
+    const screenList = sources.map((s) => ({
+      id: s.id,
+      name: s.name,
+      thumbnail: s.thumbnail.toDataURL()
+    }));
+
+    if (pickerWindow && !pickerWindow.isDestroyed()) {
+      pickerWindow.close();
+    }
+
+    pickerWindow = new BrowserWindow({
+      width: 560,
+      height: 360,
+      frame: false,
+      resizable: false,
+      alwaysOnTop: true,
+      backgroundColor: '#0f172a',
+      webPreferences: {
+        preload: path.join(__dirname, 'preload.js'),
+        contextIsolation: true,
+        nodeIntegration: false
+      }
+    });
+
+    pickerWindow.loadFile(path.join(__dirname, 'picker.html'));
+    pickerWindow.webContents.once('did-finish-load', () => {
+      pickerWindow.webContents.send('picker-init', screenList);
+    });
+    pickerWindow.on('closed', () => {
+      pickerWindow = null;
+    });
+  } catch (err) {
+    console.error('Error in startFullScreenCapture:', err);
+    if (toolbarWindow && !toolbarWindow.isDestroyed()) {
+      toolbarWindow.showInactive();
+    }
+  }
+}
+
+async function captureDisplayBySourceId(sourceId) {
+  try {
+    if (toolbarWindow && !toolbarWindow.isDestroyed()) {
+      toolbarWindow.hide();
+    }
+    await new Promise((resolve) => setTimeout(resolve, 180));
+
+    const primaryDisplay = screen.getPrimaryDisplay();
+    const { width, height } = primaryDisplay.size;
+    const scaleFactor = primaryDisplay.scaleFactor || 1;
+
+    const sources = await desktopCapturer.getSources({
+      types: ['screen'],
+      thumbnailSize: {
+        width: Math.round(width * scaleFactor),
+        height: Math.round(height * scaleFactor)
+      }
+    });
+
+    if (toolbarWindow && !toolbarWindow.isDestroyed()) {
+      toolbarWindow.showInactive();
+    }
+
+    const target = sources.find((s) => s.id === sourceId) || sources[0];
+    if (!target) return;
+    openEditorWindow(target.thumbnail.toDataURL());
+  } catch (err) {
+    console.error('Error capturing selected display:', err);
+    if (toolbarWindow && !toolbarWindow.isDestroyed()) {
+      toolbarWindow.showInactive();
+    }
+  }
+}
 
 ipcMain.on('quit-app', () => {
   app.quit();
