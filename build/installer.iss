@@ -5,7 +5,7 @@
 ; =============================================================================
 
 #ifndef MyAppName
-  #define MyAppName "ScreenShot"
+  #define MyAppName "Klipex"
 #endif
 
 #ifndef MyAppVersion
@@ -15,7 +15,7 @@
 #define MyAppPublisher "ManriqueRecinos"
 #define MyAppURL "https://github.com/ManriqueRecinos/ScreenShot"
 #define MyAppReleasesURL "https://github.com/ManriqueRecinos/ScreenShot/releases/latest"
-#define MyAppExeName "ScreenShot.exe"
+#define MyAppExeName "Klipex.exe"
 #define MyUnpackedDir "..\dist\win-unpacked"
 
 [Setup]
@@ -53,7 +53,7 @@ UninstallDisplayIcon={app}\{#MyAppExeName}
 UninstallDisplayName={#MyAppName}
 
 OutputDir=..\dist
-OutputBaseFilename=ScreenShot-Setup
+OutputBaseFilename=Klipex-Setup
 Compression=lzma2/ultra64
 SolidCompression=yes
 
@@ -67,8 +67,8 @@ Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Messages]
-spanish.WelcomeLabel2=Esto instalará {#MyAppName} v{#MyAppVersion} en su equipo.%n%n{#MyAppName} es una herramienta ligera y open-source para realizar capturas de pantalla rápidas en segundo plano (Alt+S) y añadir anotaciones vectoriales al instante.%n%nSe recomienda cerrar otras aplicaciones antes de continuar.
-english.WelcomeLabel2=This will install {#MyAppName} v{#MyAppVersion} on your computer.%n%n{#MyAppName} is a lightweight open-source utility for fast background screenshots (Alt+S) and instant vector annotations.%n%nIt is recommended that you close other applications before continuing.
+spanish.WelcomeLabel2=Esto instalará {#MyAppName} | Captura, edita y pega (v{#MyAppVersion}) en su equipo.%n%n{#MyAppName} es una herramienta ligera y open-source para realizar capturas de pantalla rápidas en segundo plano (Alt+S) y añadir anotaciones vectoriales al instante.%n%nSe recomienda cerrar otras aplicaciones antes de continuar.
+english.WelcomeLabel2=This will install {#MyAppName} | Capture, edit & paste (v{#MyAppVersion}) on your computer.%n%n{#MyAppName} is a lightweight open-source utility for fast background screenshots (Alt+S) and instant vector annotations.%n%nIt is recommended that you close other applications before continuing.
 
 [CustomMessages]
 spanish.TaskStartMenu=Crear acceso directo en el &Menú Inicio

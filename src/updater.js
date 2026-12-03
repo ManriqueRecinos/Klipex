@@ -117,7 +117,7 @@ function httpsGetBuffer(urlStr, maxBytes = MAX_METADATA_BYTES, redirectDepth = 0
       parsed,
       {
         headers: {
-          'User-Agent': `ScreenShot/${app.getVersion()}`,
+          'User-Agent': `Klipex/${app.getVersion()}`,
           Accept: 'application/vnd.github+json'
         },
         timeout: 15000
@@ -168,7 +168,7 @@ function httpsDownloadExclusive(urlStr, destPath, maxBytes = MAX_INSTALLER_BYTES
     const req = https.get(
       parsed,
       {
-        headers: { 'User-Agent': `ScreenShot/${app.getVersion()}` },
+        headers: { 'User-Agent': `Klipex/${app.getVersion()}` },
         timeout: 60000
       },
       (res) => {
@@ -243,7 +243,7 @@ function preparePrivateUpdatesDir() {
   }
   // Limpiar descargas previas antiguas
   for (const entry of fs.readdirSync(updatesDir)) {
-    if (entry.startsWith('ScreenShot-Setup-') && entry.endsWith('.exe')) {
+    if ((entry.startsWith('Klipex-Setup-') || entry.startsWith('ScreenShot-Setup-')) && entry.endsWith('.exe')) {
       try {
         fs.unlinkSync(path.join(updatesDir, entry));
       } catch (_e) {
@@ -256,16 +256,16 @@ function preparePrivateUpdatesDir() {
 
 async function downloadVerifyAndPromptWindowsUpdate(installerAsset, sumsAsset, remoteVersion) {
   const sumsBuffer = await httpsGetBuffer(sumsAsset.browser_download_url, MAX_METADATA_BYTES);
-  const expectedSha256 = extractExpectedSha256(sumsBuffer.toString('utf8'), 'ScreenShot-Setup.exe');
+  const expectedSha256 = extractExpectedSha256(sumsBuffer.toString('utf8'), 'Klipex-Setup.exe');
 
   if (!expectedSha256 || !/^[a-f0-9]{64}$/i.test(expectedSha256)) {
-    throw new Error('No se encontró un hash SHA-256 válido en SHA256SUMS.txt.');
+    throw new Error('No se encontró un hash SHA-256 válido para Klipex-Setup.exe en SHA256SUMS.txt.');
   }
 
   const updatesDir = preparePrivateUpdatesDir();
   const safeVersion = remoteVersion.replace(/[^0-9.]/g, '');
   const randomNonce = crypto.randomBytes(6).toString('hex');
-  const installerPath = path.join(updatesDir, `ScreenShot-Setup-${safeVersion}-${randomNonce}.exe`);
+  const installerPath = path.join(updatesDir, `Klipex-Setup-${safeVersion}-${randomNonce}.exe`);
 
   const actualSha256 = await httpsDownloadExclusive(installerAsset.browser_download_url, installerPath);
 
@@ -284,7 +284,7 @@ async function downloadVerifyAndPromptWindowsUpdate(installerAsset, sumsAsset, r
   const { response } = await dialog.showMessageBox({
     type: 'info',
     title: 'Instalador descargado y verificado (SHA-256 OK)',
-    message: `ScreenShot v${safeVersion} se descargó y superó la verificación SHA-256.`,
+    message: `Klipex v${safeVersion} se descargó y superó la verificación SHA-256.`,
     detail: `SHA-256 verificado:\n${actualSha256}\n\nUbicación:\n${installerPath}\n\nAl continuar se abrirá el asistente interactivo de instalación para que revises y confirmes cada paso.`,
     buttons: ['Abrir asistente de instalación', 'Mostrar archivo en carpeta', 'Cancelar'],
     defaultId: 0,
@@ -328,7 +328,7 @@ async function checkForUpdates({ manual = false } = {}) {
       if (manual) {
         await dialog.showMessageBox({
           type: 'info',
-          title: 'Actualizaciones de ScreenShot',
+          title: 'Actualizaciones de Klipex',
           message: `Ya tienes la versión más reciente (v${app.getVersion()}).`
         });
       }
@@ -343,7 +343,7 @@ async function checkForUpdates({ manual = false } = {}) {
         await dialog.showMessageBox({
           type: 'info',
           title: 'Sin actualizaciones pendientes',
-          message: `ScreenShot v${currentVersion} está actualizado.`,
+          message: `Klipex v${currentVersion} está actualizado.`,
           detail: 'Ya cuentas con la última versión oficial publicada en GitHub Releases.'
         });
       }
@@ -356,7 +356,7 @@ async function checkForUpdates({ manual = false } = {}) {
 
     const assets = Array.isArray(release.assets) ? release.assets : [];
     const winInstallerAsset = assets.find(
-      (a) => a.name === 'ScreenShot-Setup.exe' && String(a.browser_download_url || '').startsWith(GITHUB_RELEASE_DL_PREFIX)
+      (a) => a.name === 'Klipex-Setup.exe' && String(a.browser_download_url || '').startsWith(GITHUB_RELEASE_DL_PREFIX)
     );
     const sumsAsset = assets.find(
       (a) => a.name === 'SHA256SUMS.txt' && String(a.browser_download_url || '').startsWith(GITHUB_RELEASE_DL_PREFIX)
@@ -378,7 +378,7 @@ async function checkForUpdates({ manual = false } = {}) {
       const { response } = await dialog.showMessageBox({
         type: 'info',
         title: `Actualización disponible — v${remoteVersion}`,
-        message: `Hay una nueva versión oficial disponible (v${remoteVersion}).`,
+        message: `Hay una nueva versión oficial de Klipex disponible (v${remoteVersion}).`,
         detail: `Versión actual: v${currentVersion}\nSe descargará por HTTPS y se validará su firma criptográfica SHA-256 antes de abrir el instalador.\n\n${cleanNotes}`,
         buttons: ['Descargar y verificar SHA-256', 'Ver en GitHub', 'Omitir esta versión', 'Más tarde'],
         defaultId: 0,
@@ -396,7 +396,7 @@ async function checkForUpdates({ manual = false } = {}) {
       const { response } = await dialog.showMessageBox({
         type: 'info',
         title: `Actualización disponible — v${remoteVersion}`,
-        message: `ScreenShot v${remoteVersion} está disponible en GitHub Releases.`,
+        message: `Klipex v${remoteVersion} está disponible en GitHub Releases.`,
         detail: `Versión actual: v${currentVersion}\n\n${cleanNotes}`,
         buttons: ['Abrir página oficial en GitHub', 'Omitir esta versión', 'Más tarde'],
         defaultId: 0,

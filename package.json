@@ -34,8 +34,8 @@
     "electron-builder": "^26.0.12"
   },
   "build": {
-    "appId": "com.manriquerecinos.screenshot",
-    "productName": "ScreenShot",
+    "appId": "com.manriquerecinos.klipex",
+    "productName": "Klipex",
     "icon": "assets/logo.png",
     "asar": true,
     "electronFuses": {
@@ -73,19 +73,19 @@
       "artifactName": "ScreenShot-Setup.${ext}"
     },
     "portable": {
-      "artifactName": "ScreenShot-Portable.${ext}"
+      "artifactName": "Klipex-Portable.${ext}"
     },
     "linux": {
       "icon": "assets/logo.png",
       "category": "Graphics",
-      "artifactName": "ScreenShot-Linux-${arch}.${ext}",
+      "artifactName": "Klipex-Linux-${arch}.${ext}",
       "target": [
         "AppImage"
       ]
     },
     "mac": {
       "icon": "assets/logo.png",
-      "artifactName": "ScreenShot-macOS-${arch}.${ext}",
+      "artifactName": "Klipex-macOS-${arch}.${ext}",
       "category": "public.app-category.photography",
       "hardenedRuntime": true,
       "gatekeeperAssess": false,

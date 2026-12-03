@@ -83,8 +83,8 @@ jobs:
           name: release-windows
           if-no-files-found: error
           path: |
-            dist/ScreenShot-Setup.exe
-            dist/ScreenShot-Portable.exe
+            dist/Klipex-Setup.exe
+            dist/Klipex-Portable.exe
 
   build-macos:
     runs-on: macos-latest
@@ -119,8 +119,8 @@ jobs:
           name: release-macos
           if-no-files-found: error
           path: |
-            dist/ScreenShot-macOS-*.dmg
-            dist/ScreenShot-macOS-*.zip
+            dist/Klipex-macOS-*.dmg
+            dist/Klipex-macOS-*.zip
 
   build-linux:
     runs-on: ubuntu-latest
@@ -155,7 +155,7 @@ jobs:
           name: release-linux
           if-no-files-found: error
           path: |
-            dist/ScreenShot-Linux-*.AppImage
+            dist/Klipex-Linux-*.AppImage
 
   publish-release:
     needs: [build-windows, build-macos, build-linux]
@@ -172,7 +172,7 @@ jobs:
       - name: Generate unified SHA256SUMS.txt
         run: |
           cd release-assets
-          sha256sum ScreenShot-* | sort -k2 > SHA256SUMS.txt
+          sha256sum Klipex-* | sort -k2 > SHA256SUMS.txt
           echo "=== SHA256SUMS.txt ==="
           cat SHA256SUMS.txt
 
@@ -187,10 +187,10 @@ jobs:
             exit 1
           fi
 
-          TITLE="🚀 ScreenShot ${TAG_NAME} — Capturas Rápidas y Anotaciones Vectoriales"
+          TITLE="🚀 Klipex ${TAG_NAME} — Captura, edita y pega"
 
           {
-            echo "## ✨ ScreenShot \`${TAG_NAME}\`"
+            echo "## ✨ Klipex | Captura, edita y pega (\`${TAG_NAME}\`)"
             echo ""
             echo "Aplicación de escritorio **open-source** para capturas de pantalla instantáneas en segundo plano y anotaciones vectoriales en **Windows 10/11 (64 bits), macOS y Linux** — 100% en memoria, endurecida con *Electron Fuses*, sin conexiones de red no solicitadas y cero telemetría."
             echo ""
@@ -200,14 +200,14 @@ jobs:
             echo ""
             echo "| Sistema Operativo | Archivo | Descripción |"
             echo "| :--- | :--- | :--- |"
-            echo "| **Windows 10/11 x64 (Recomendado)** | \`ScreenShot-Setup.exe\` | Instalador **Inno Setup** (ES/EN) sin requerir Admin, con rollback y desinstalador limpio |"
-            echo "| **Windows 10/11 x64 (Portable)** | \`ScreenShot-Portable.exe\` | Ejecutable autónomo sin instalación |"
-            echo "| **macOS (Apple Silicon)** | \`ScreenShot-macOS-arm64.dmg\` | Instalador nativo para chips M1 / M2 / M3 / M4 |"
-            echo "| **macOS (Intel)** | \`ScreenShot-macOS-x64.dmg\` | Instalador nativo para procesadores Intel |"
-            echo "| **Linux (x86_64)** | \`ScreenShot-Linux-x86_64.AppImage\` | Paquete universal AppImage |"
+            echo "| **Windows 10/11 x64 (Recomendado)** | \`Klipex-Setup.exe\` | Instalador **Inno Setup** (ES/EN) sin requerir Admin, con rollback y desinstalador limpio |"
+            echo "| **Windows 10/11 x64 (Portable)** | \`Klipex-Portable.exe\` | Ejecutable autónomo sin instalación |"
+            echo "| **macOS (Apple Silicon)** | \`Klipex-macOS-arm64.dmg\` | Instalador nativo para chips M1 / M2 / M3 / M4 |"
+            echo "| **macOS (Intel)** | \`Klipex-macOS-x64.dmg\` | Instalador nativo para procesadores Intel |"
+            echo "| **Linux (x86_64)** | \`Klipex-Linux-x86_64.AppImage\` | Paquete universal AppImage |"
             echo "| **Sumas de verificación** | \`SHA256SUMS.txt\` | Hashes criptográficos SHA-256 de todos los paquetes |"
             echo ""
-            echo "> **Nota sobre Windows SmartScreen**: Mientras se completa la acreditación de firma gratuita open-source con *SignPath Foundation*, Windows puede mostrar el aviso *\"Windows protegió su PC\"*. Haz clic en **Más información → Ejecutar de todas formas**, y verifica opcionalmente el hash con \`Get-FileHash .\\ScreenShot-Setup.exe -Algorithm SHA256\`."
+            echo "> **Nota sobre Windows SmartScreen**: Mientras se completa la acreditación de firma gratuita open-source con *SignPath Foundation*, Windows puede mostrar el aviso *\"Windows protegió su PC\"*. Haz clic en **Más información → Ejecutar de todas formas**, y verifica opcionalmente el hash con \`Get-FileHash .\\Klipex-Setup.exe -Algorithm SHA256\`."
             echo ""
             echo "---"
             echo ""

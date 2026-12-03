@@ -36,8 +36,8 @@ if ($env:WINDOWS_PFX_PATH -and $env:WINDOWS_PFX_PASSWORD -and (Test-Path -Litera
     $signtoolPath = Find-WindowsKitSigntool
     if ($signtoolPath) {
         Write-Host "    Firmando ScreenShot.exe y ScreenShot-Portable.exe con Windows SDK signtool.exe..." -ForegroundColor Green
-        & $signtoolPath sign /f $env:WINDOWS_PFX_PATH /p $env:WINDOWS_PFX_PASSWORD /tr "http://timestamp.digicert.com" /td sha256 /fd sha256 (Join-Path $RepoRoot "dist\win-unpacked\ScreenShot.exe")
-        & $signtoolPath sign /f $env:WINDOWS_PFX_PATH /p $env:WINDOWS_PFX_PASSWORD /tr "http://timestamp.digicert.com" /td sha256 /fd sha256 (Join-Path $RepoRoot "dist\ScreenShot-Portable.exe")
+        & $signtoolPath sign /f $env:WINDOWS_PFX_PATH /p $env:WINDOWS_PFX_PASSWORD /tr "http://timestamp.digicert.com" /td sha256 /fd sha256 (Join-Path $RepoRoot "dist\win-unpacked\Klipex.exe")
+        & $signtoolPath sign /f $env:WINDOWS_PFX_PATH /p $env:WINDOWS_PFX_PASSWORD /tr "http://timestamp.digicert.com" /td sha256 /fd sha256 (Join-Path $RepoRoot "dist\Klipex-Portable.exe")
     }
 }
 
@@ -66,12 +66,12 @@ if ($env:WINDOWS_PFX_PATH -and $env:WINDOWS_PFX_PASSWORD -and (Test-Path -Litera
     $signtoolPath = Find-WindowsKitSigntool
     if ($signtoolPath) {
         Write-Host "    Aplicando firma Authenticode + Timestamp RFC 3161 a ScreenShot-Setup.exe..." -ForegroundColor Green
-        & $signtoolPath sign /f $env:WINDOWS_PFX_PATH /p $env:WINDOWS_PFX_PASSWORD /tr "http://timestamp.digicert.com" /td sha256 /fd sha256 (Join-Path $RepoRoot "dist\ScreenShot-Setup.exe")
+        & $signtoolPath sign /f $env:WINDOWS_PFX_PATH /p $env:WINDOWS_PFX_PASSWORD /tr "http://timestamp.digicert.com" /td sha256 /fd sha256 (Join-Path $RepoRoot "dist\Klipex-Setup.exe")
     }
 }
 
 Write-Host "==> 4/4 Calculando hashes SHA-256 en dist\SHA256SUMS.txt..." -ForegroundColor Cyan
-node -e "const fs=require('fs'),path=require('path'),crypto=require('crypto');const d=path.resolve('dist');const files=fs.readdirSync(d).filter(f=>/^ScreenShot-.*\.exe$/i.test(f)).sort();const lines=files.map(f=>{const h=crypto.createHash('sha256').update(fs.readFileSync(path.join(d,f))).digest('hex');return h+'  '+f;});fs.writeFileSync(path.join(d,'SHA256SUMS.txt'),lines.join('\n')+'\n','utf8');console.log(lines.join('\n'));"
+node -e "const fs=require('fs'),path=require('path'),crypto=require('crypto');const d=path.resolve('dist');const files=fs.readdirSync(d).filter(f=>/^Klipex-.*\.exe$/i.test(f)).sort();const lines=files.map(f=>{const h=crypto.createHash('sha256').update(fs.readFileSync(path.join(d,f))).digest('hex');return h+'  '+f;});fs.writeFileSync(path.join(d,'SHA256SUMS.txt'),lines.join('\n')+'\n','utf8');console.log(lines.join('\n'));"
 if ($LASTEXITCODE -ne 0) {
     throw "Fallo al generar dist\SHA256SUMS.txt"
 }

@@ -184,13 +184,13 @@ function setupMacAppMenu() {
     {
       label: app.name,
       submenu: [
-        { role: 'about', label: 'Acerca de ScreenShot' },
+        { role: 'about', label: 'Acerca de Klipex' },
         { type: 'separator' },
-        { role: 'hide', label: 'Ocultar ScreenShot' },
+        { role: 'hide', label: 'Ocultar Klipex' },
         { role: 'hideOthers', label: 'Ocultar otros' },
         { role: 'unhide', label: 'Mostrar todo' },
         { type: 'separator' },
-        { role: 'quit', label: 'Salir de ScreenShot' }
+        { role: 'quit', label: 'Salir de Klipex' }
       ]
     },
     {
@@ -326,7 +326,7 @@ function refreshTrayMenu() {
 
 function createTray() {
   tray = new Tray(buildTrayIcon());
-  tray.setToolTip(isMac ? 'ScreenShot (⌥S / ⌘⇧S)' : 'ScreenShot (Alt+S / Ctrl+Shift+S)');
+  tray.setToolTip(isMac ? 'Klipex (⌥S / ⌘⇧S)' : 'Klipex (Alt+S / Ctrl+Shift+S)');
   refreshTrayMenu();
 
   tray.on('click', () => {
@@ -815,7 +815,7 @@ ipcMain.handle('save-image', async (event, dataUrl) => {
   try {
     const now = new Date();
     const pad = (n) => String(n).padStart(2, '0');
-    const defaultName = `ScreenShot-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}.png`;
+    const defaultName = `Klipex-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}.png`;
 
     const parentWin = BrowserWindow.fromWebContents(event.sender) || (editorWindow && !editorWindow.isDestroyed() ? editorWindow : undefined);
     const { canceled, filePath } = await dialog.showSaveDialog(parentWin, {
