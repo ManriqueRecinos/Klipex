@@ -32,6 +32,14 @@ html, body {
   z-index: 200;
 }
 
+body.platform-darwin .titlebar {
+  padding-left: 78px;
+}
+
+body.platform-darwin .window-controls {
+  display: none;
+}
+
 .titlebar-left {
   display: flex;
   align-items: center;

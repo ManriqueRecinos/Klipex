@@ -2,21 +2,24 @@
   "name": "screenshot-rec",
   "version": "1.0.0",
   "description": "Aplicación de escritorio estilo ScreenRec para capturas de pantalla y anotaciones rápidas",
+  "author": "ManriqueRecinos <manrique.recinos23@gmail.com>",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder",
-    "dist:win": "electron-builder --win"
+    "dist:win": "electron-builder --win",
+    "dist:mac": "electron-builder --mac"
   },
   "keywords": [
     "electron",
     "screenshot",
     "screenrec",
-    "annotations"
+    "annotations",
+    "macos"
   ],
   "license": "MIT",
   "devDependencies": {
-    "electron": "^42.11.16",
+    "electron": "^42.11.18",
     "electron-builder": "^26.0.12"
   },
   "build": {
@@ -38,8 +41,29 @@
       ]
     },
     "mac": {
+      "category": "public.app-category.photography",
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "entitlements": "build/entitlements.mac.plist",
+      "entitlementsInherit": "build/entitlements.mac.plist",
+      "extendInfo": {
+        "NSScreenCaptureUsageDescription": "ScreenShot necesita permiso para capturar tu pantalla y permitirte hacer anotaciones."
+      },
       "target": [
-        "dmg"
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
       ]
     }
   }

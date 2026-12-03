@@ -9,10 +9,14 @@ const {
   nativeImage,
   dialog,
   Tray,
-  Menu
+  Menu,
+  systemPreferences,
+  shell
 } = require('electron');
 const path = require('path');
 const fs = require('fs');
+
+const isMac = process.platform === 'darwin';
 
 let toolbarWindow = null;
 let editorWindow = null;
@@ -50,6 +54,11 @@ function createToolbarWindow() {
     }
   });
 
+  if (isMac) {
+    toolbarWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    toolbarWindow.setAlwaysOnTop(true, 'floating');
+  }
+
   toolbarWindow.loadFile(path.join(__dirname, 'toolbar.html'));
 
   toolbarWindow.on('closed', () => {
@@ -57,13 +66,91 @@ function createToolbarWindow() {
   });
 }
 
+async function ensureMacScreenPermission() {
+  if (!isMac) return true;
+  const status = systemPreferences.getMediaAccessStatus('screen');
+  if (status === 'granted') return true;
+
+  const { response } = await dialog.showMessageBox({
+    type: 'info',
+    title: 'Permiso de Grabación de Pantalla requerido',
+    message: 'ScreenShot necesita permiso para capturar tu pantalla en macOS.',
+    detail: 'Abre Ajustes del Sistema → Privacidad y seguridad → Grabación de pantalla, activa ScreenShot y vuelve a intentarlo.',
+    buttons: ['Abrir Ajustes del Sistema', 'Cancelar'],
+    defaultId: 0,
+    cancelId: 1
+  });
+
+  if (response === 0) {
+    shell.openExternal('x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture');
+  }
+  return false;
+}
+
+function setupMacAppMenu() {
+  if (!isMac) return;
+  const template = [
+    {
+      label: app.name,
+      submenu: [
+        { role: 'about', label: 'Acerca de ScreenShot' },
+        { type: 'separator' },
+        { role: 'hide', label: 'Ocultar ScreenShot' },
+        { role: 'hideOthers', label: 'Ocultar otros' },
+        { role: 'unhide', label: 'Mostrar todo' },
+        { type: 'separator' },
+        { role: 'quit', label: 'Salir de ScreenShot' }
+      ]
+    },
+    {
+      label: 'Captura',
+      submenu: [
+        { label: 'Capturar recorte', accelerator: 'Alt+S', click: () => startRegionCapture() },
+        { label: 'Capturar pantalla completa', accelerator: 'CommandOrControl+Shift+S', click: () => startFullScreenCapture() },
+        { type: 'separator' },
+        {
+          label: 'Mostrar barra flotante',
+          click: () => {
+            if (toolbarWindow && !toolbarWindow.isDestroyed()) toolbarWindow.show();
+            else createToolbarWindow();
+          }
+        }
+      ]
+    },
+    {
+      label: 'Edición',
+      submenu: [
+        { role: 'undo', label: 'Deshacer' },
+        { role: 'redo', label: 'Rehacer' },
+        { type: 'separator' },
+        { role: 'copy', label: 'Copiar' },
+        { role: 'selectAll', label: 'Seleccionar todo' }
+      ]
+    },
+    {
+      label: 'Ventana',
+      submenu: [
+        { role: 'minimize', label: 'Minimizar' },
+        { role: 'zoom', label: 'Zoom' },
+        { role: 'close', label: 'Cerrar ventana' }
+      ]
+    }
+  ];
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
 function createTray() {
-  const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="#2563eb"/><circle cx="8" cy="8" r="3" fill="#ffffff"/></svg>`;
+  const iconSvg = isMac
+    ? `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="#000000" stroke-width="1.8"/><circle cx="8" cy="8" r="2.8" fill="#000000"/></svg>`
+    : `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="#3499cb"/><circle cx="8" cy="8" r="3" fill="#ffffff"/></svg>`;
   const icon = nativeImage.createFromDataURL(
     `data:image/svg+xml;base64,${Buffer.from(iconSvg).toString('base64')}`
   );
+  if (isMac) {
+    icon.setTemplateImage(true);
+  }
   tray = new Tray(icon);
-  tray.setToolTip('ScreenShot (Alt+S / Ctrl+Shift+S)');
+  tray.setToolTip(isMac ? 'ScreenShot (⌥S / ⌘⇧S)' : 'ScreenShot (Alt+S / Ctrl+Shift+S)');
 
   const contextMenu = Menu.buildFromTemplate([
     {
@@ -91,6 +178,7 @@ function createTray() {
 }
 
 async function captureScreen() {
+  if (!(await ensureMacScreenPermission())) return;
   try {
     if (toolbarWindow && !toolbarWindow.isDestroyed()) {
       toolbarWindow.hide();
@@ -142,7 +230,9 @@ function openEditorWindow(dataUrl) {
     minWidth: 800,
     minHeight: 600,
     frame: false,
-    backgroundColor: '#0f172a',
+    titleBarStyle: isMac ? 'hidden' : 'default',
+    trafficLightPosition: isMac ? { x: 12, y: 10 } : undefined,
+    backgroundColor: '#081f2b',
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -163,6 +253,7 @@ function openEditorWindow(dataUrl) {
 }
 
 app.whenReady().then(() => {
+  setupMacAppMenu();
   createToolbarWindow();
   createTray();
 
@@ -179,7 +270,9 @@ app.whenReady().then(() => {
   });
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
+    if (toolbarWindow && !toolbarWindow.isDestroyed()) {
+      toolbarWindow.show();
+    } else if (BrowserWindow.getAllWindows().length === 0) {
       createToolbarWindow();
     }
   });
@@ -227,6 +320,7 @@ ipcMain.on('picker-cancel', () => {
 });
 
 async function startRegionCapture() {
+  if (!(await ensureMacScreenPermission())) return;
   try {
     if (toolbarWindow && !toolbarWindow.isDestroyed()) {
       toolbarWindow.hide();
@@ -271,6 +365,7 @@ async function startRegionCapture() {
       resizable: false,
       movable: false,
       fullscreenable: false,
+      hasShadow: false,
       enableLargerThanScreen: true,
       webPreferences: {
         preload: path.join(__dirname, 'preload.js'),
@@ -279,6 +374,9 @@ async function startRegionCapture() {
       }
     });
 
+    if (isMac) {
+      cropWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+    }
     cropWindow.setAlwaysOnTop(true, 'screen-saver');
     cropWindow.setBounds(targetDisplay.bounds);
     cropWindow.loadFile(path.join(__dirname, 'crop.html'));
@@ -297,6 +395,7 @@ async function startRegionCapture() {
 }
 
 async function startFullScreenCapture() {
+  if (!(await ensureMacScreenPermission())) return;
   const displays = screen.getAllDisplays();
   if (displays.length <= 1) {
     await captureScreen();

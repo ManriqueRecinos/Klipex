@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('electronAPI', {
+  platform: process.platform,
   triggerCapture: () => ipcRenderer.send('trigger-capture'),
   minimizeToolbar: () => ipcRenderer.send('minimize-toolbar'),
   quitApp: () => ipcRenderer.send('quit-app'),

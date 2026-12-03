@@ -564,8 +564,22 @@ document.getElementById('menu-undo').addEventListener('click', undo);
 document.getElementById('menu-redo').addEventListener('click', redo);
 document.getElementById('menu-clear').addEventListener('click', clearAnnotations);
 document.getElementById('menu-shortcuts').addEventListener('click', () => {
-  showToast('Alt+S: Recorte · Ctrl+Shift+S: Pantalla completa');
+  const isMac = window.electronAPI.platform === 'darwin';
+  showToast(
+    isMac
+      ? '⌥S: Recorte · ⌘⇧S: Pantalla completa'
+      : 'Alt+S: Recorte · Ctrl+Shift+S: Pantalla completa'
+  );
 });
+
+if (window.electronAPI.platform === 'darwin') {
+  document.body.classList.add('platform-darwin');
+  document.querySelectorAll('.menu-dropdown button span').forEach((el) => {
+    el.textContent = el.textContent.replace('Ctrl+', '⌘');
+  });
+  const scBtn = document.getElementById('menu-shortcuts');
+  if (scBtn) scBtn.textContent = 'Atajos: ⌥S (Recorte) · ⌘⇧S (Pantalla)';
+}
 
 // Interactive Menubar (click + hover switch + close on outside click)
 const menuItems = document.querySelectorAll('.menu-item');
