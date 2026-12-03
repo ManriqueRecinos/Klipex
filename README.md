@@ -1,12 +1,10 @@
-<p align="center">
-  <img src="assets/logo.png" alt="ScreenShot Logo" width="120" />
-</p>
+<img src="assets/logo.png" alt="ScreenShot Logo" width="96" align="right" />
 
-<h1 align="center">ScreenShot</h1>
+# ScreenShot `v1.0.0`
 
-<p align="center">
-  Aplicación de escritorio open-source estilo <strong>ScreenRec</strong> para capturas de pantalla rápidas y anotaciones vectoriales en <strong>Windows, macOS y Linux</strong>.
-</p>
+Aplicación de escritorio open-source estilo **ScreenRec** para capturas de pantalla rápidas y anotaciones vectoriales en **Windows, macOS y Linux**.
+
+<br clear="right" />
 
 ---
 

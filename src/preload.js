@@ -1,7 +1,9 @@
 const { contextBridge, ipcRenderer } = require('electron');
+const { version } = require('../package.json');
 
 contextBridge.exposeInMainWorld('electronAPI', {
   platform: process.platform,
+  version,
   triggerCapture: () => ipcRenderer.send('trigger-capture'),
   minimizeToolbar: () => ipcRenderer.send('minimize-toolbar'),
   quitApp: () => ipcRenderer.send('quit-app'),

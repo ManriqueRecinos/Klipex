@@ -572,6 +572,11 @@ document.getElementById('menu-shortcuts').addEventListener('click', () => {
   );
 });
 
+const appVersionEl = document.getElementById('app-version');
+if (appVersionEl && window.electronAPI.version) {
+  appVersionEl.textContent = `v${window.electronAPI.version}`;
+}
+
 if (window.electronAPI.platform === 'darwin') {
   document.body.classList.add('platform-darwin');
   document.querySelectorAll('.menu-dropdown button span').forEach((el) => {
