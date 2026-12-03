@@ -31,6 +31,8 @@ function createToolbarWindow() {
     y: Math.round((height - toolbarHeight) / 2),
     frame: false,
     transparent: true,
+    backgroundColor: '#00000000',
+    thickFrame: false,
     alwaysOnTop: true,
     resizable: false,
     skipTaskbar: false,
