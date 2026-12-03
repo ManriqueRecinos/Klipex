@@ -1,42 +1,51 @@
-# Data Model: Ciclo de Arranque, Segundo Plano y Artefactos de Distribución (`005-desktop-installer-splash`)
+# Data Model: Instalador Inno Setup, Configuración Persistente y Actualizador (`005-desktop-installer-splash`)
 
-## 1. `AppStartupState` (Estado del Proceso Principal en `src/main.js`)
+## 1. `UserSettings` (`%APPDATA%\screenshot-rec\settings.json`)
 
-| Propiedad | Tipo | Origen | Regla de Validación |
-|-----------|------|--------|---------------------|
-| `hasSingleInstanceLock` | `boolean` | `app.requestSingleInstanceLock()` | Si es `false`, ejecutar `app.quit()` inmediatamente sin inicializar ventanas ni atajos |
-| `isHiddenStartup` | `boolean` | `process.argv.includes('--hidden')` | Si es `true`, omitir `splashWindow` y mantener `toolbarWindow` oculta en el System Tray |
-| `openAtLogin` | `boolean` | `app.getLoginItemSettings().openAtLogin` | Disponible en `win32` y `darwin` cuando `app.isPackaged === true` (deshabilitado con nota en modo dev para no registrar `electron.exe`) |
-| `splashMinDurationMs` | `number` | Constante `1400` | Entero en rango `1000..2000`; `splashWindow` se cierra cuando se cumplen tanto `toolbarWindow` `did-finish-load` como `splashMinDurationMs` |
+| Campo | Tipo | Valor por Defecto | Regla de Validación |
+|-------|------|-------------------|---------------------|
+| `autoCheckUpdates` | `boolean` | `true` | Booleano; si es `true`, consulta GitHub Releases una vez tras el arranque (+10 s) sin enviar telemetría |
+| `skippedVersion` | `string \| null` | `null` | Semver opcional (`X.Y.Z`) si el usuario pulsa "Omitir esta versión" en la comprobación automática |
+| `lastUpdateCheckAt` | `string \| null` | `null` | Timestamp ISO-8601 de última consulta automática (mínimo intervalo 12 horas entre chequeos automáticos) |
 
-## 2. Flujo de Transición de Estados de Inicio y Segundo Plano
+> Al actualizar la aplicación sobre una instalación existente, `settings.json` se conserva intacto. Al desinstalar mediante Inno Setup, se pregunta explícitamente al usuario si desea conservar o eliminar `%APPDATA%\screenshot-rec`.
+
+## 2. `UpdateReleaseManifest` (Respuesta parseada de GitHub Releases + `SHA256SUMS.txt`)
+
+| Campo | Tipo | Origen | Regla de Validación |
+|-------|------|--------|---------------------|
+| `tagName` | `string` | `release.tag_name` | Debe coincidir con `/^v?\d+\.\d+\.\d+$/` |
+| `version` | `string` | `tagName.replace(/^v/, '')` | Semver estrictamente mayor que `app.getVersion()` para ofrecer actualización |
+| `htmlUrl` | `string` | `release.html_url` | URL `https://github.com/ManriqueRecinos/ScreenShot/releases/...` |
+| `bodyMarkdown` | `string` | `release.body` | Texto resumen mostrado en diálogo de actualización (truncado a 800 caracteres si excede) |
+| `installerAssetUrl` | `string` | `assets[].browser_download_url` | Debe usar esquema `https://` y corresponder a `ScreenShot-Setup.exe` en Windows |
+| `sha256SumsUrl` | `string` | `assets[].browser_download_url` | URL `https://` del archivo `SHA256SUMS.txt` del mismo release |
+| `expectedSha256` | `string` | Línea de `SHA256SUMS.txt` | Hexadecimal de 64 caracteres (`/^[a-f0-9]{64}$/i`); la instalación se aborta si no coincide con el hash local |
+
+## 3. Secuencia de Pantallas del Asistente Inno Setup (`build/installer.iss`)
 
 ```text
-[PROCESS_START]
-  │
-  ├──(!hasSingleInstanceLock)──► [EXIT_DUPLICATE] (instancia principal recibe 'second-instance' y muestra toolbarWindow)
-  │
-  ▼ (hasSingleInstanceLock === true & app.whenReady())
-[INITIALIZING] (crea Tray + registra Alt+S / Ctrl+Shift+S + crea toolbarWindow oculta)
-  │
-  ├──(isHiddenStartup === true)──────────────────────► [RUNNING_IN_TRAY]
-  │                                                      ▲          │
-  ▼ (isHiddenStartup === false)                          │ (Min)    ▼ (Clic Tray / 2da instancia)
-[SHOWING_SPLASH] (muestra splashWindow 380x260)          │     [TOOLBAR_VISIBLE]
-  │ (toolbar did-finish-load && 1400ms cumplidos)        │          │
-  ▼                                                      └──────────┘
-[TOOLBAR_VISIBLE] (cierra splashWindow y muestra toolbarWindow)
-  │
-  ▼ (Menú Tray -> Salir / Botón Salir)
-[QUITTING] (unregisterAll shortcuts -> app.quit())
+[1. Idioma: Español / English]
+      │
+      ▼
+[2. Bienvenida] (Nombre: ScreenShot, Versión: X.Y.Z, Descripción breve)
+      │
+      ▼
+[3. Acuerdo de Licencia] (Muestra LICENSE MIT con radio/casilla "Acepto el acuerdo")
+      │
+      ▼
+[4. Carpeta de Destino] (Default: %LOCALAPPDATA%\Programs\ScreenShot sin Admin, Examinar + espacio requerido)
+      │
+      ▼
+[5. Tareas Adicionales] (☐ Crear acceso directo en Escritorio, ☑ Menú Inicio, ☐ Iniciar con Windows — CERO software extra)
+      │
+      ▼
+[6. Resumen "Listo para instalar"] (Muestra carpeta destino y tareas seleccionadas)
+      │
+      ▼
+[7. Progreso de Instalación] (Copia archivos, registra desinstalador, barra + botón Cancelar con Rollback automático)
+      │
+      ▼
+[8. Finalización] (☑ Ejecutar ScreenShot ahora, ☐ Ver notas de la versión RELEASE_NOTES.md)
 ```
-
-## 3. `ReleaseArtifactManifest` (Artefactos Empaquetados por `electron-builder`)
-
-| Plataforma | Target | Nombre de Archivo (`artifactName`) | URL Permanente en GitHub Releases |
-|------------|--------|------------------------------------|-----------------------------------|
-| Windows (Instalador) | `nsis` | `ScreenShot-Setup.exe` | `.../releases/latest/download/ScreenShot-Setup.exe` |
-| Windows (Portable) | `portable` | `ScreenShot-Portable.exe` | `.../releases/latest/download/ScreenShot-Portable.exe` |
-| macOS (Apple Silicon) | `dmg` (`arm64`) | `ScreenShot-macOS-arm64.dmg` | `.../releases/latest/download/ScreenShot-macOS-arm64.dmg` |
-| macOS (Intel) | `dmg` (`x64`) | `ScreenShot-macOS-x64.dmg` | `.../releases/latest/download/ScreenShot-macOS-x64.dmg` |
-| Linux | `AppImage` | `ScreenShot-Linux-x86_64.AppImage` | `.../releases/latest/download/ScreenShot-Linux-x86_64.AppImage` |
+*(Nota sobre vista de Componentes: No aplica porque ScreenShot es un único binario cohesivo sin plugins ni módulos opcionales separables).*

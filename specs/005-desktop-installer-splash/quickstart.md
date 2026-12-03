@@ -1,46 +1,38 @@
-# Quickstart & Validación: `005-desktop-installer-splash`
+# Quickstart & Validación: Instalador Inno Setup y Actualizador (`005-desktop-installer-splash`)
 
-## Prerrequisitos
+## Prerrequisitos Locales (Windows 10/11 x64)
 - Node.js 18+ y `pnpm` 9+
-- Sin instancias previas activas (`taskkill /F /IM electron.exe 2>$null ; taskkill /F /IM ScreenShot.exe 2>$null`)
+- **Inno Setup 6** instalado localmente (`C:\Program Files (x86)\Inno Setup 6\ISCC.exe` o disponible con `winget install JRSoftware.InnoSetup`) — *en GitHub Actions ya viene preinstalado*.
 
-## 1. Validar Splash Screen e Instancia Única en Desarrollo
-
-```powershell
-# Iniciar primera instancia: debe mostrar Splash Screen con logo y nombre (~1.4 s) y luego abrir la barra flotante
-pnpm start
-```
-
-Mientras sigue abierta, en una **segunda terminal** ejecutar:
+## 1. Compilar la Aplicación y el Instalador Inno Setup
 
 ```powershell
-# Segunda instancia: debe cerrarse de inmediato sin errores de caché y traer al frente la barra flotante existente
-pnpm start
+# 1. Generar directorio desempaquetado dist\win-unpacked y portable
+pnpm run build:win:setup
+
+# (Internamente ejecuta electron-builder --win dir portable e invoca ISCC.exe build\installer.iss)
 ```
 
-También probar el modo silencioso de auto-arranque:
+Archivos resultantes en `dist/`:
+- `dist/ScreenShot-Setup.exe` (Instalador Inno Setup bilingüe ES/EN con asistente completo)
+- `dist/ScreenShot-Portable.exe` (Versión portable)
+- `dist/SHA256SUMS.txt` (Hashes SHA-256 generados)
+
+## 2. Probar Instalación Normal, Actualización, Modo Silencioso y Desinstalación
 
 ```powershell
-taskkill /F /IM electron.exe 2>$null
-npx electron . --hidden
-# Debe quedar corriendo únicamente en el System Tray sin abrir splash ni barra flotante, respondiendo a Alt + S
+# A. Instalación interactiva con todas las pantallas del asistente:
+.\dist\ScreenShot-Setup.exe
+
+# B. Instalación 100% silenciosa en carpeta personalizada con log:
+.\dist\ScreenShot-Setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="$env:LOCALAPPDATA\Programs\ScreenShot" /LOG="$env:TEMP\screenshot-setup.log"
+
+# C. Verificar hash SHA-256 en PowerShell:
+Get-FileHash .\dist\ScreenShot-Setup.exe -Algorithm SHA256
 ```
 
-## 2. Generar y Probar el Instalador Real en Windows
+## 3. Probar el Sistema de Actualizaciones
 
-```powershell
-pnpm dist:win
-```
-
-Verificar que en `dist/` se generen:
-- `dist/ScreenShot-Setup.exe` (Instalador con asistente NSIS e ícono oficial)
-- `dist/ScreenShot-Portable.exe` (Ejecutable autónomo)
-
-Al abrir `dist/ScreenShot-Setup.exe`:
-1. Muestra el asistente de instalación de **ScreenShot** permitiendo elegir carpeta.
-2. Crea acceso directo en Escritorio y Menú Inicio con el logo oficial.
-3. Al finalizar e iniciar **ScreenShot**, muestra la pantalla de carga con el logo y deja la aplicación corriendo en segundo plano en el System Tray (con la opción `Iniciar con el sistema` habilitada).
-
-## 3. Validar Sitio Web de Descarga Localmente
-
-Abrir `docs/index.html` en cualquier navegador (o publicar a `main` para que `.github/workflows/pages.yml` lo despliegue en GitHub Pages) y comprobar que el botón principal apunta a `ScreenShot-Setup.exe` en Windows y ofrece descargas alternativas para macOS y Linux.
+1. Iniciar la app (`pnpm start` o instalada).
+2. Hacer clic derecho en el icono del System Tray -> **`Buscar actualizaciones...`** (o en el Editor: **`Configuración → Buscar actualizaciones...`**).
+3. Verificar que consulta HTTPS contra GitHub Releases e informa que `v1.0.0` está actualizada (o simula una versión local `0.9.0` en `package.json` para probar la descarga de `ScreenShot-Setup.exe`, verificación de `SHA256SUMS.txt` y actualización automática in-place).

@@ -19,49 +19,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check-pages:
-    runs-on: ubuntu-latest
-    outputs:
-      enabled: ${{ steps.probe.outputs.enabled }}
-    steps:
-      - name: Check if GitHub Pages is enabled on repository
-        id: probe
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
-            -H "Accept: application/vnd.github+json" \
-            -H "Authorization: Bearer $GH_TOKEN" \
-            "https://api.github.com/repos/${{ github.repository }}/pages")
-          if [ "$STATUS" = "200" ]; then
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-            {
-              echo "### GitHub Pages pendiente de activación"
-              echo "Para publicar automáticamente \`docs/index.html\`, ve a **Settings → Pages → Build and deployment → Source: GitHub Actions** y vuelve a ejecutar este workflow."
-            } >> "$GITHUB_STEP_SUMMARY"
-          fi
-
   deploy:
-    needs: check-pages
-    if: needs.check-pages.outputs.enabled == 'true'
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Configure Pages
+      - name: Configure Pages (auto-enable when permitted)
+        id: pages_config
+        continue-on-error: true
         uses: actions/configure-pages@v5
+        with:
+          enablement: true
 
       - name: Upload static site artifact
+        if: steps.pages_config.outcome == 'success'
         uses: actions/upload-pages-artifact@v3
         with:
           path: './docs'
 
       - name: Deploy to GitHub Pages
         id: deployment
+        if: steps.pages_config.outcome == 'success'
         uses: actions/deploy-pages@v4
+
+      - name: Notice if manual Pages activation is required
+        if: steps.pages_config.outcome != 'success'
+        run: |
+          {
+            echo "### GitHub Pages requiere activación inicial única en Settings"
+            echo "GitHub bloqueó la auto-creación con \`GITHUB_TOKEN\`. Actívalo una sola vez en **Settings → Pages → Source: GitHub Actions** y re-ejecuta este workflow."
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1,45 +1,44 @@
-# Phase 0 Research: Instalador, Segundo Plano, Splash Screen y Sitio de Descarga (`005-desktop-installer-splash`)
+# Phase 0 Research: Instalador Inno Setup, Actualizador con SHA-256 y Preparación SignPath (`005-desktop-installer-splash`)
 
-## R1. Configuración de Instalador NSIS y Nombres Estables de Artefactos
+## R1. Selección de Herramienta de Instalador para Windows: Inno Setup 6 vs NSIS vs WiX
 
-- **Decision**: Configurar `electron-builder` en `package.json` con:
-  - `build.files`: `["src/**/*", "assets/**/*", "package.json"]`
-  - `build.icon`: `"assets/logo.png"` (PNG `1024×1024`, convertido automáticamente por `electron-builder` a `.ico` multi-resolución para Windows y `.icns` para macOS).
-  - `build.nsis`: `{ "oneClick": false, "perMachine": false, "allowToChangeInstallationDirectory": true, "createDesktopShortcut": true, "createStartMenuShortcut": true, "shortcutName": "ScreenShot", "runAfterFinish": true, "artifactName": "ScreenShot-Setup.${ext}" }`.
-  - `build.portable`: `{ "artifactName": "ScreenShot-Portable.${ext}" }`.
-  - Nombres estables también para Linux (`ScreenShot-Linux-x86_64.AppImage`) y macOS (`ScreenShot-macOS-${arch}.${ext}`).
-- **Rationale**:
-  1. `assets/**/*` faltaba en `build.files`; sin ello, cualquier referencia a `assets/logo.png` en `splash.html` o `main.js` fallaría al instalar el `.exe` empaquetado en `app.asar`.
-  2. `oneClick: false` cumple el requerimiento de mostrar un instalador real que solicite instalar la aplicación como app de escritorio tradicional.
-  3. Usar `artifactName` sin `${version}` en `ScreenShot-Setup.exe` permite usar la URL estática oficial de GitHub `https://github.com/ManriqueRecinos/ScreenShot/releases/latest/download/ScreenShot-Setup.exe` en cualquier sitio web sin tener que editar el HTML en cada nueva versión.
+- **Decision**: Elegir **Inno Setup 6** (`build/installer.iss`) compilando sobre el directorio desempaquetado generado por `electron-builder --win dir` (`dist/win-unpacked`), manteniendo además `ScreenShot-Portable.exe` para usuarios que prefieran portable.
+- **Rationale (Justificación)**:
+  1. **Asistente completo de escritorio**: El NSIS prefabricado de `electron-builder` omite pantallas clave (resumen previo "Listo para instalar", visor de notas de versión al finalizar, selector limpio por usuario/máquina `PrivilegesRequiredOverridesAllowed=dialog`, rollback transaccional nativo y log automático `SetupLogging=yes`). Inno Setup 6 incluye las vistas estándar de Windows de fábrica en **Español (`Spanish.isl`) e Inglés (`English.isl`)**.
+  2. **Cero dependencias externas en Windows**: Electron empaqueta su propio runtime Chromium + Node.js + V8 autocontenido en `dist/win-unpacked`, por lo que **no requiere instalar .NET ni Visual C++ Redistributable** en la máquina del usuario (simplificando drásticamente los chequeos previos y evitando fallos offline).
+  3. **Preinstalado en GitHub Actions**: Los runners `windows-latest` de GitHub Actions ya traen instalado Inno Setup 6 en `C:\Program Files (x86)\Inno Setup 6\ISCC.exe`, haciendo el build en CI rápido, determinista y fácil de auditar por **SignPath Foundation**.
 - **Alternatives considered**:
-  - `oneClick: true` (default de NSIS): Rechazado porque instala sin asistente ni confirmación del usuario.
-  - `Squirrel.Windows`: Rechazado porque no permite elegir directorio y es más pesado que NSIS.
+  - **NSIS (`electron-builder`)**: Rechazado como instalador principal porque requeriría decenas de macros `.nsh` frágiles para emular licencia + resumen + log + diálogo de datos al desinstalar + override sin admin.
+  - **WiX Toolset (`.msi`)**: Rechazado por sintaxis XML excesivamente verbosa y menor flexibilidad visual en asistentes por usuario sin privilegios elevados.
 
-## R2. Arquitectura de Ejecución en Segundo Plano (`Single Instance` + `Tray` + `Auto-Launch`)
+## R2. Cierre Limpio de Aplicación en Ejecución durante Instalación/Actualización
+
+- **Decision**: Configurar en `build/installer.iss` `CloseApplications=yes`, `CloseApplicationsFilter=*.exe,*.dll` y `RestartApplications=yes`, y en `src/main.js` permitir cierre limpio cuando Windows/Restart Manager envía cierre a la aplicación (sin bloquear `before-quit` / `WM_CLOSE`), además de usar `AppId={{D8A4E2F1-9C3B-4A7E-8B12-5F6E9A0C1D23}}` fijo para que toda versión nueva detecte automáticamente la versión previa y actualice sobre la misma ruta sin duplicar entradas en "Aplicaciones y características".
+- **Rationale**: El Restart Manager de Windows usado por Inno Setup (`CloseApplications=yes`) detecta automáticamente si `ScreenShot.exe` mantiene bloqueados archivos en el directorio de instalación, pregunta al usuario si desea cerrarlo (o lo cierra automáticamente con `/CLOSEAPPLICATIONS` durante una actualización), actualiza los archivos con soporte de rollback y vuelve a iniciarlo.
+- **Alternatives considered**:
+  - Matar el proceso con `taskkill /F` desde `[Code]`: Rechazado porque es abrupto y pierde el soporte nativo de Restart Manager de Windows.
+
+## R3. Arquitectura del Sistema de Actualizaciones (`src/updater.js`)
+
+- **Decision**: Implementar un módulo nativo sin dependencias externas (`src/updater.js`) usando `https` de Node/Electron contra `https://api.github.com/repos/ManriqueRecinos/ScreenShot/releases/latest`:
+  1. **Privacidad / Cero telemetría**: Solo realiza una petición `GET` estándar HTTPS a la API pública de GitHub Releases (respetando una preferencia `autoCheckUpdates: true/false` guardada en `%APPDATA%\screenshot-rec\settings.json`).
+  2. **Flujo de verificación e integridad**:
+     - Compara semver entre `app.getVersion()` y `release.tag_name`.
+     - Si hay actualización disponible, muestra un diálogo con la versión nueva y resumen de notas, ofreciendo **Actualizar ahora**, **Ver en GitHub** o **Más tarde**.
+     - En Windows (instalación estándar), descarga `ScreenShot-Setup.exe` y `SHA256SUMS.txt` por HTTPS al directorio temporal, calcula `crypto.createHash('sha256')` del `.exe` descargado y verifica que coincida con la entrada de `SHA256SUMS.txt`.
+     - Si el hash es válido, lanza `spawn(installerPath, ['/SILENT', '/CLOSEAPPLICATIONS', '/NORESTART'], { detached: true, stdio: 'ignore' })` (con relanzamiento de `ScreenShot.exe` al finalizar) y ejecuta `app.quit()`.
+     - En modo Portable, macOS o Linux, abre la página o descarga verificada para que el usuario reemplace su paquete según el estándar de su plataforma.
+- **Rationale**: `electron-updater` exige `latest.yml` específico de NSIS y falla en Windows/macOS cuando el binario aún no cuenta con firma digital (`publisherName` mismatch). Un actualizador basado en GitHub Releases HTTPS + validación estricta `SHA256SUMS.txt` + Inno Setup `/SILENT` funciona hoy mismo sin certificado y seguirá funcionando de forma aún más fluida cuando se active la firma de SignPath Foundation.
+- **Alternatives considered**:
+  - `electron-updater`: Descartado porque depende del target NSIS interno de `electron-builder` y bloquea actualizaciones mientras el certificado de SignPath esté en trámite.
+
+## R4. Firma Digital Condicional (SignPath Foundation) y `SHA256SUMS.txt`
 
 - **Decision**:
-  1. Invocar `const gotTheLock = app.requestSingleInstanceLock()` al inicio de `src/main.js`. Si `!gotTheLock`, llamar `app.quit()` antes de crear ventanas o cachés.
-  2. Escuchar `app.on('second-instance', ...)` para mostrar y enfocar `toolbarWindow` si el usuario vuelve a lanzar el acceso directo cuando ya está en segundo plano.
-  3. Cambiar `app.on('window-all-closed', ...)` para que **no** cierre la aplicación en Windows/Linux, ya que ScreenShot es una utilidad residente en System Tray cuyos atajos globales (`Alt+S`, `Ctrl+Shift+S`) deben permanecer activos aunque se cierren todas las ventanas.
-  4. Añadir un ítem checkbox `Iniciar con el sistema` en el menú del `Tray` (en Windows y macOS, y solo cuando `app.isPackaged` sea `true` o soportado por Electron `app.setLoginItemSettings({ openAtLogin, args: ['--hidden'] })`).
-- **Rationale**: Resuelve de raíz el choque de caché (`Unable to move the cache: Acceso denegado`) al abrir dos veces el ejecutable y convierte la app en un verdadero servicio ligero de escritorio en segundo plano.
-- **Alternatives considered**:
-  - Usar paquete externo `auto-launch`: Rechazado porque Electron ya provee nativamente `app.setLoginItemSettings` en Windows y macOS sin agregar dependencias externas.
-
-## R3. Diseño y Sincronización del Splash Screen (`src/splash.html`)
-
-- **Decision**: Crear `src/splash.html` usando `theme.css` (`Plus Jakarta Sans` y paleta `#081f2b` / `#3499cb` / `#d9eaf2`) mostrando `../assets/logo.png`, el título **ScreenShot**, la versión `vX.Y.Z` (vía `createWebPreferences()`) y una barra de carga indeterminada fluida. En `main.js`:
-  - Si `process.argv.includes('--hidden')`, omitir tanto `splashWindow` como `toolbarWindow.show()` para un arranque 100% silencioso en bandeja.
-  - En inicio normal: crear `splashWindow` (`width: 380, height: 260, frame: false, resizable: false, alwaysOnTop: true, center: true, skipTaskbar: true, backgroundColor: '#081f2b'`) y crear `toolbarWindow` con `show: false`.
-  - Esperar `Promise.all([toolbarLoadedPromise, delay(1400)])`, luego mostrar `toolbarWindow` y destruir `splashWindow`.
-- **Rationale**: Garantiza feedback visual inmediato con la identidad de marca mientras Electron inicializa las vistas y atajos en segundo plano, sin retrasar artificialmente más de ~1.4 segundos y sin molestar en arranques automáticos de sistema.
-- **Alternatives considered**:
-  - Splash con imagen estática nativa NSIS únicamente: Rechazado porque solo se vería al instalar y no cada vez que se abre la aplicación.
-
-## R4. Sitio Web de Descarga Lista para Producción (`docs/` + GitHub Pages)
-
-- **Decision**: Crear `docs/index.html` (con copia de `docs/logo.png`) diseñado con la misma estética oscura/azul de ScreenShot, detección automática de plataforma (`navigator.userAgent`) para destacar el instalador principal (`ScreenShot-Setup.exe` en Windows, `.dmg` en macOS, `.AppImage` en Linux) apuntando a `https://github.com/ManriqueRecinos/ScreenShot/releases/latest/download/...`, y agregar `.github/workflows/pages.yml` para despliegue automático en GitHub Pages además de actualizar `README.md`.
-- **Rationale**: Permite compartir un enlace web limpio (`https://manriquerecinos.github.io/ScreenShot/`) donde cualquier persona descarga el instalador con un clic sin navegar por código fuente, sin costo de hosting ni mantenimiento manual.
-- **Alternatives considered**:
-  - Servidor backend propio: Rechazado por innecesario; GitHub Releases + GitHub Pages entregan CDN global gratuito y HTTPS automático.
+  1. En `build/installer.iss`, soportar definición opcional `/DSignToolCmd=...` por línea de comandos para firmar tanto el desinstalador (`SignedUninstaller=yes` cuando haya firma) como el instalador resultante.
+  2. En `.github/workflows/release.yml`:
+     - Compilar en matriz (`windows-latest`, `macos-latest`, `ubuntu-latest`), subiendo artefactos de build y consolidándolos en un job final `publish-release` que:
+       - Ejecuta un paso condicional de firma (`signtool.exe sign /tr http://timestamp.digicert.com /td sha256 /fd sha256`) si está configurado el secreto `WINDOWS_PFX_BASE64` (o punto de integración con `signpath/github-action-submit-signing-request@v1` comentado y listo para activar).
+       - Calcula `SHA256SUMS.txt` unificado con los hashes SHA-256 de **todos** los instaladores de las 3 plataformas.
+       - Publica de una sola vez todos los instaladores + `SHA256SUMS.txt` en GitHub Releases.
+- **Rationale**: SignPath Foundation requiere que los binarios se construyan de forma reproducible en GitHub Actions desde el código fuente público y audita el workflow de CI. Separar `build` y `publish-release` permite generar un único `SHA256SUMS.txt` exacto para todos los archivos del release y facilita enchufar SignPath en un único punto.

@@ -15,6 +15,7 @@ const {
 } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const { loadSettings, updateSettings, checkForUpdates } = require('./updater');
 
 const isMac = process.platform === 'darwin';
 const isWin = process.platform === 'win32';
@@ -269,6 +270,7 @@ function refreshTrayMenu() {
   const loginChecked = canConfigureLogin
     ? Boolean(app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin)
     : false;
+  const settings = loadSettings();
 
   const menuTemplate = [
     {
@@ -276,7 +278,21 @@ function refreshTrayMenu() {
       click: () => showToolbarWindow()
     },
     { label: 'Capturar recorte (Alt+S)', click: () => startRegionCapture() },
-    { label: 'Capturar pantalla (Ctrl+Shift+S)', click: () => startFullScreenCapture() }
+    { label: 'Capturar pantalla (Ctrl+Shift+S)', click: () => startFullScreenCapture() },
+    { type: 'separator' },
+    {
+      label: 'Buscar actualizaciones...',
+      click: () => checkForUpdates({ manual: true })
+    },
+    {
+      label: 'Buscar actualizaciones al iniciar',
+      type: 'checkbox',
+      checked: settings.autoCheckUpdates,
+      click: (menuItem) => {
+        updateSettings({ autoCheckUpdates: menuItem.checked });
+        refreshTrayMenu();
+      }
+    }
   ];
 
   if (isWin || isMac) {
@@ -421,11 +437,22 @@ if (hasSingleInstanceLock) {
       showToolbarWindow();
     }
 
+    setTimeout(() => {
+      checkForUpdates({ manual: false });
+    }, 10000);
+
     app.on('activate', () => {
       showToolbarWindow();
     });
   });
 }
+
+app.on('before-quit', () => {
+  if (tray) {
+    tray.destroy();
+    tray = null;
+  }
+});
 
 app.on('will-quit', () => {
   globalShortcut.unregisterAll();
@@ -436,6 +463,10 @@ app.on('window-all-closed', () => {
 });
 
 // IPC Handlers
+ipcMain.on('check-updates', () => {
+  checkForUpdates({ manual: true });
+});
+
 ipcMain.on('trigger-capture', () => {
   startRegionCapture();
 });

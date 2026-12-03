@@ -572,6 +572,13 @@ document.getElementById('menu-shortcuts').addEventListener('click', () => {
   );
 });
 
+const checkUpdatesBtn = document.getElementById('menu-check-updates');
+if (checkUpdatesBtn && window.electronAPI.checkForUpdates) {
+  checkUpdatesBtn.addEventListener('click', () => {
+    window.electronAPI.checkForUpdates();
+  });
+}
+
 const appVersionEl = document.getElementById('app-version');
 if (appVersionEl && window.electronAPI.version) {
   appVersionEl.textContent = `v${window.electronAPI.version}`;

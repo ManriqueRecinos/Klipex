@@ -9,19 +9,8 @@ permissions:
   contents: write
 
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            cmd: pnpm dist:win
-          - os: macos-latest
-            cmd: pnpm dist:mac
-          - os: ubuntu-latest
-            cmd: pnpm dist
-
-    runs-on: ${{ matrix.os }}
+  build-windows:
+    runs-on: windows-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -40,51 +29,176 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build executable
+      - name: Prepare optional Authenticode certificate (if configured)
+        id: cert
+        shell: pwsh
+        env:
+          WINDOWS_PFX_BASE64: ${{ secrets.WINDOWS_PFX_BASE64 }}
+          WINDOWS_PFX_PASSWORD: ${{ secrets.WINDOWS_PFX_PASSWORD }}
+        run: |
+          if ($env:WINDOWS_PFX_BASE64 -and $env:WINDOWS_PFX_PASSWORD) {
+            $pfxPath = Join-Path $env:RUNNER_TEMP "codesign.pfx"
+            [System.IO.File]::WriteAllBytes($pfxPath, [System.Convert]::FromBase64String($env:WINDOWS_PFX_BASE64))
+            "WINDOWS_PFX_PATH=$pfxPath" | Out-File -FilePath $env:GITHUB_ENV -Append
+            "SIGNTOOL_COMMAND=signtool.exe sign /f `"$pfxPath`" /p `"$env:WINDOWS_PFX_PASSWORD`" /tr http://timestamp.digicert.com /td sha256 /fd sha256 `$f" | Out-File -FilePath $env:GITHUB_ENV -Append
+            Write-Host "Certificado Authenticode cargado con timestamp RFC 3161."
+          } else {
+            Write-Host "Sin certificado configurado aún; compilando instalador sin firma (listo para SignPath Foundation)."
+          }
+
+      - name: Build Windows Inno Setup Installer & Portable
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
-        run: ${{ matrix.cmd }}
+          WINDOWS_PFX_PASSWORD: ${{ secrets.WINDOWS_PFX_PASSWORD }}
+        run: pnpm dist:win
 
-      - name: Upload assets to GitHub Release
+      # =========================================================================
+      # Paso listo para SignPath Foundation (descomentar tras aprobar el proyecto
+      # según las instrucciones en docs/SIGNPATH.md):
+      #
+      # - name: Submit installer to SignPath Foundation
+      #   if: secrets.SIGNPATH_API_TOKEN != ''
+      #   uses: signpath/github-action-submit-signing-request@v1
+      #   with:
+      #     api-token: '${{ secrets.SIGNPATH_API_TOKEN }}'
+      #     organization-id: '${{ vars.SIGNPATH_ORGANIZATION_ID }}'
+      #     project-slug: 'screenshot'
+      #     signing-policy-slug: 'release-signing'
+      #     github-artifact-id: '${{ steps.upload-unsigned.outputs.artifact-id }}'
+      #     wait-for-completion: true
+      #     output-artifact-directory: 'dist'
+      # =========================================================================
+
+      - name: Upload Windows artifacts
+        id: upload-win
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          if-no-files-found: error
+          path: |
+            dist/ScreenShot-Setup.exe
+            dist/ScreenShot-Portable.exe
+
+  build-macos:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build macOS packages (.dmg & .zip)
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+        run: pnpm dist:mac
+
+      - name: Upload macOS artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
+          if-no-files-found: error
+          path: |
+            dist/ScreenShot-macOS-*.dmg
+            dist/ScreenShot-macOS-*.zip
+
+  build-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build Linux AppImage
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+        run: pnpm dist
+
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-linux
+          if-no-files-found: error
+          path: |
+            dist/ScreenShot-Linux-*.AppImage
+
+  publish-release:
+    needs: [build-windows, build-macos, build-linux]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all platform artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Generate unified SHA256SUMS.txt
+        run: |
+          cd release-assets
+          sha256sum ScreenShot-* | sort -k2 > SHA256SUMS.txt
+          echo "=== SHA256SUMS.txt ==="
+          cat SHA256SUMS.txt
+
+      - name: Publish GitHub Release with Markdown notes & SHA-256 sums
         uses: softprops/action-gh-release@v2
         with:
-          name: "🚀 ScreenShot v1.0.0 — Capturas Rápidas y Anotaciones Vectoriales"
+          name: "🚀 ScreenShot ${{ github.ref_name }} — Capturas Rápidas y Anotaciones Vectoriales"
           body: |
-            ## ✨ ScreenShot `v1.0.0`
+            ## ✨ ScreenShot `${{ github.ref_name }}`
 
-            Aplicación de escritorio **open-source** para capturas de pantalla instantáneas en segundo plano y anotaciones vectoriales en **Windows, macOS y Linux** — 100% en memoria y sin autoguardado invasivo.
+            Aplicación de escritorio **open-source** para capturas de pantalla instantáneas en segundo plano y anotaciones vectoriales en **Windows 10/11 (64 bits), macOS y Linux** — 100% en memoria, con soporte integrado de actualizaciones y cero telemetría.
 
             ---
 
-            ### 📦 Descargas Directas
+            ### 📦 Descargas Oficiales
 
             | Sistema Operativo | Archivo | Descripción |
             | :--- | :--- | :--- |
-            | **Windows 10/11 (Recomendado)** | `ScreenShot-Setup.exe` | Instalador con asistente, accesos directos y ejecución en segundo plano |
-            | **Windows 10/11 (Portable)** | `ScreenShot-Portable.exe` | Ejecutable único listo para usar sin instalación |
+            | **Windows 10/11 x64 (Recomendado)** | `ScreenShot-Setup.exe` | Instalador **Inno Setup** (ES/EN) sin requerir Admin, con rollback y desinstalador limpio |
+            | **Windows 10/11 x64 (Portable)** | `ScreenShot-Portable.exe` | Ejecutable autónomo sin instalación |
             | **macOS (Apple Silicon)** | `ScreenShot-macOS-arm64.dmg` | Instalador nativo para chips M1 / M2 / M3 / M4 |
             | **macOS (Intel)** | `ScreenShot-macOS-x64.dmg` | Instalador nativo para procesadores Intel |
             | **Linux (x86_64)** | `ScreenShot-Linux-x86_64.AppImage` | Paquete universal AppImage |
+            | **Sumas de verificación** | `SHA256SUMS.txt` | Hashes criptográficos SHA-256 de todos los paquetes |
 
-            > **Nota en Windows**: Al ser un proyecto open-source aún sin certificado comercial EV, SmartScreen puede mostrar *"Windows protegió su PC"*. Haz clic en **Más información → Ejecutar de todas formas**.
+            > **Nota sobre Windows SmartScreen**: Mientras se completa la acreditación de firma gratuita open-source con *SignPath Foundation*, Windows puede mostrar el aviso *"Windows protegió su PC"*. Haz clic en **Más información → Ejecutar de todas formas**, y verifica opcionalmente el hash con `Get-FileHash .\ScreenShot-Setup.exe -Algorithm SHA256`.
 
             ---
 
-            ### 🚀 Características Principales
+            ### 🚀 Características Destacadas
 
-            - **Pantalla de carga e identidad nativa**: Inicio fluido con logo oficial y barra flotante minimalista.
-            - **Ejecución real en segundo plano (System Tray)**:
-              - Bloqueo de instancia única (sin procesos duplicados ni conflictos de caché).
-              - Permanece activa en la bandeja del sistema e incluye opción **Iniciar con el sistema**.
-            - **Captura por recorte (`Alt + S` / `⌥ + S`)**: Selecciona cualquier región de tu pantalla y anota directamente sobre ella con una barra flotante movible (`⋮⋮`).
-            - **Captura de pantalla completa (`Ctrl + Shift + S` / `⌘ + Shift + S`)**: Captura inmediata o selector visual cuando usas múltiples monitores.
-            - **Editor vectorial interactivo**:
-              - Herramientas: **Seleccionar (`V`)**, **Flecha**, **Recuadro**, **Lápiz**, **Resaltador**, **Texto**, **Numeración (`1,2,3`)** y **Opacar / Máscara**.
-              - Mueve, redimensiona, edita textos con doble clic, cambia colores/grosor o usa **Deshacer (`Ctrl+Z`)** y **Rehacer (`Ctrl+Y`)**.
-              - Exporta únicamente cuando tú lo decidas con **Copiar (`Ctrl+C`)** o **Guardar PNG (`Ctrl+S`)**.
+            - **Asistente de instalación estándar (Inno Setup 6)**: Vistas de Bienvenida, Licencia MIT, Carpeta por usuario, Opciones adicionales limpias, Resumen, Progreso con Cancelar/Rollback, Log automático e instalación silenciosa (`/VERYSILENT`).
+            - **Actualizaciones integradas verificadas por SHA-256**: Comprueba e instala nuevas versiones desde el icono de la bandeja del sistema (`Buscar actualizaciones...`) validando `SHA256SUMS.txt` por HTTPS.
+            - **Ejecución real en segundo plano (System Tray)** y **Pantalla de carga** con identidad oficial.
+            - **Captura por recorte (`Alt + S` / `⌥ + S`)** y **Pantalla completa (`Ctrl + Shift + S` / `⌘ + Shift + S`)** con editor vectorial completo en memoria.
           files: |
-            dist/ScreenShot-Setup.exe
-            dist/ScreenShot-Portable.exe
-            dist/ScreenShot-macOS-*.dmg
-            dist/ScreenShot-macOS-*.zip
-            dist/ScreenShot-Linux-*.AppImage
+            release-assets/ScreenShot-Setup.exe
+            release-assets/ScreenShot-Portable.exe
+            release-assets/ScreenShot-macOS-*.dmg
+            release-assets/ScreenShot-macOS-*.zip
+            release-assets/ScreenShot-Linux-*.AppImage
+            release-assets/SHA256SUMS.txt

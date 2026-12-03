@@ -32,4 +32,4 @@ jobs:
 
       - name: Syntax check
         run: |
-          for f in src/main.js src/preload.js src/editor.js; do node --check "$f"; done
+          for f in src/main.js src/updater.js src/preload.js src/editor.js scripts/generate-ico.js; do node --check "$f"; done

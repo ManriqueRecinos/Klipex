@@ -1,16 +1,16 @@
 ---
-description: "Task list for 005-desktop-installer-splash implementation"
+description: "Task list for 005-desktop-installer-splash (Inno Setup + Auto-Updater + SHA-256 + SignPath)"
 ---
 
-# Tasks: Instalador de Escritorio, Segundo Plano, Splash Screen y Sitio de Descarga
+# Tasks: Instalador Profesional (Inno Setup), Sistema de Actualizaciones, SHA-256 y Preparación SignPath
 
 **Input**: Design documents from `/specs/005-desktop-installer-splash/`
 
 **Prerequisites**: `plan.md` (required), `spec.md` (required for user stories), `research.md`, `data-model.md`, `contracts/installer-and-lifecycle.md`, `quickstart.md`
 
-**Tests**: Syntax checks (`node --check`) and packaging/installer verification (`pnpm dist:win` + `quickstart.md`) included in Polish phase.
+**Tests**: Syntax checks (`node --check`), `.ico` generation, unpacked build validation, and Inno Setup / `SHA256SUMS.txt` verification included in Polish phase.
 
-**Organization**: Tasks are grouped by user story (`US1`–`US4`) to enable independent implementation and testing of each increment.
+**Organization**: Tasks are grouped by user story (`US1`–`US4`) to enable independent implementation and testing.
 
 ## Format: `[ID] [P?] [Story] Description`
 
@@ -20,96 +20,81 @@ description: "Task list for 005-desktop-installer-splash implementation"
 
 ---
 
-## Phase 1: Setup (Shared Infrastructure)
+## Phase 1: Setup (Packaging & Icon Infrastructure)
 
-**Purpose**: Prepare shared icon resolution and web distribution directory
+**Purpose**: Prepare multi-resolution Windows `.ico` asset and bundled release notes
 
-- [X] T001 Create `docs/` directory and copy official 1024x1024 icon from assets/logo.png to docs/logo.png
-
----
-
-## Phase 2: Foundational (Blocking Prerequisites)
-
-**Purpose**: Ensure `assets/**/*` is bundled in packaged builds and create shared icon helper in `src/main.js`
-
-**⚠️ CRITICAL**: No user story work can begin until this phase is complete
-
-- [X] T002 [P] Add `"assets/**/*"` to `build.files` and set `"icon": "assets/logo.png"` in package.json
-- [X] T003 [P] Add `getAppIconPath()` helper resolving `path.join(__dirname, '..', 'assets', 'logo.png')` and pass `icon: getAppIconPath()` to `BrowserWindow` constructors in src/main.js
-
-**Checkpoint**: Foundation ready - packaged builds and runtime windows have guaranteed access to `assets/logo.png`
+- [X] T001 [P] Create pure Node.js PNG-to-ICO generator cropping outer transparent padding from `assets/logo.png` and outputting `build/icon.ico` in scripts/generate-ico.js
+- [X] T002 [P] Create formatted version history file bundled into the installer and linked from the completion wizard screen in RELEASE_NOTES.md
 
 ---
 
-## Phase 3: User Story 1 - Pantalla de Carga (Splash Screen) con Logo y Nombre al Iniciar (Priority: P1) 🎯 MVP
+## Phase 2: Foundational (Electron Unpacked Build & Metadata)
 
-**Goal**: Show a centered frameless splash screen (`380x260`) displaying the official logo, app name **ScreenShot**, version, and animated progress bar while `toolbarWindow` loads, transitioning smoothly unless launched with `--hidden`.
+**Purpose**: Configure `electron-builder` to output `dist/win-unpacked` + `ScreenShot-Portable.exe` with `LICENSE` and `RELEASE_NOTES.md` ready for Inno Setup
 
-**Independent Test**: Run `pnpm start`, verify `splashWindow` appears immediately centered with logo, **ScreenShot** title, `v1.0.0`, and animated loading bar, then closes after ~1.4s revealing `toolbarWindow`. Run `npx electron . --hidden` and verify neither splash nor toolbar opens visually while shortcuts remain active.
+**⚠️ CRITICAL**: Must complete before building the Inno Setup installer
+
+- [X] T003 Update scripts (`pack:win`, `dist:win`), set `build.win.icon` to `build/icon.ico`, and include `LICENSE` and `RELEASE_NOTES.md` in `build.extraResources` in package.json
+
+**Checkpoint**: Foundation ready — `electron-builder` produces a clean self-contained `dist/win-unpacked` folder
+
+---
+
+## Phase 3: User Story 1 - Asistente de Instalación Estándar Completo con Inno Setup (Priority: P1) 🎯 MVP
+
+**Goal**: Deliver a standard multi-page Windows 10/11 64-bit installer (`ScreenShot-Setup.exe`) in Spanish and English with Welcome, MIT License acceptance, non-admin User Directory default, clean Additional Tasks, Summary, Progress with Rollback/Logging, Finish screen, `/VERYSILENT` support, running-app detection, and clean uninstall prompt.
+
+**Independent Test**: Compile `build/installer.iss` with `ISCC.exe`, run `dist/ScreenShot-Setup.exe` interactively and with `/VERYSILENT`, verify all wizard pages, upgrade over an existing install, and test uninstall data-retention prompt.
 
 ### Implementation for User Story 1
 
-- [X] T004 [P] [US1] Create frameless splash view (`380x260`) using `src/theme.css`, displaying `../assets/logo.png` (`72x72`), title `ScreenShot`, dynamic `window.electronAPI.version`, status text `"Iniciando entorno de captura..."`, and animated progress bar in src/splash.html
-- [X] T005 [US1] Update `createToolbarWindow({ show = true })` to support deferred visibility and return a `did-finish-load` promise in src/main.js
-- [X] T006 [US1] Implement `createSplashWindow()` (`380x260`, `frame: false`, `center: true`, `alwaysOnTop: true`, `skipTaskbar: true`, `backgroundColor: '#081f2b'`) and orchestrate startup in `app.whenReady()` enforcing constraints "isHiddenStartup: Si es true, omitir splashWindow y mantener toolbarWindow oculta en el System Tray" and "splashMinDurationMs: Entero en rango 1000..2000; splashWindow se cierra cuando se cumplen tanto toolbarWindow did-finish-load como splashMinDurationMs" (`1400`) in src/main.js
+- [X] T004 [P] [US1] Create commented Inno Setup 6 script (`Spanish.isl` + `English.isl`, `MinVersion=10.0`, `ArchitecturesAllowed=x64compatible`, `PrivilegesRequired=lowest`, `PrivilegesRequiredOverridesAllowed=dialog commandline`, `CloseApplications=yes`, `RestartApplications=yes`, `SetupLogging=yes`, conditional `#ifdef SignToolCmd` with RFC 3161 timestamp, all wizard pages, disk-space check, and uninstall `%APPDATA%\screenshot-rec` prompt) in build/installer.iss
+- [X] T005 [US1] Create PowerShell build script running `scripts/generate-ico.js`, `pack:win`, invoking `ISCC.exe` on `build/installer.iss` with `/DMyAppVersion`, and generating `dist/SHA256SUMS.txt` in scripts/build-win-installer.ps1
+- [X] T006 [P] [US1] Ensure graceful shutdown for Windows Restart Manager (`before-quit` cleanup destroying `tray` and releasing shortcuts cleanly so Inno Setup can close and restart the app during upgrades) in src/main.js
 
-**Checkpoint**: User Story 1 is complete — branded splash screen loads cleanly and transitions to `toolbarWindow`
+**Checkpoint**: User Story 1 is complete — professional Inno Setup wizard and silent CLI modes work end-to-end
 
 ---
 
-## Phase 4: User Story 2 - Ciclo de Vida Real en Segundo Plano e Instancia Única (Priority: P1)
+## Phase 4: User Story 2 - Soporte Integrado de Actualizaciones Verificadas por SHA-256 (Priority: P1)
 
-**Goal**: Run reliably as a single-instance background utility in the System Tray without duplicate-process cache errors, accidental exits on window close, and with optional OS login startup.
+**Goal**: Allow users to check, verify (`SHA-256`), download over HTTPS, and install updates seamlessly from the System Tray, Editor menu, or non-intrusive startup check without telemetry.
 
-**Independent Test**: With `pnpm start` running and minimized to System Tray, run `pnpm start` in a second terminal: confirm zero cache errors and that the existing `toolbarWindow` restores and focuses. Close `editorWindow` and hide `toolbarWindow`, then press `Alt+S` to confirm background capture still works.
+**Independent Test**: Click `"Buscar actualizaciones..."` in the System Tray or Editor `Configuración` menu and verify HTTPS check against GitHub Releases, `settings.json` persistence, and SHA-256 validation logic.
 
 ### Implementation for User Story 2
 
-- [X] T007 [US2] Implement `app.requestSingleInstanceLock()` at startup enforcing constraint "Si es false, ejecutar app.quit() inmediatamente sin inicializar ventanas ni atajos" and handle `app.on('second-instance')` to show and focus `toolbarWindow` in src/main.js
-- [X] T008 [US2] Update `app.on('window-all-closed')` to keep the background process alive in the System Tray across Windows, macOS, and Linux until explicit quit (`Salir`) in src/main.js
-- [X] T009 [US2] Upgrade `createTray()` to use `assets/logo.png` resized (`16x16`) on Windows/Linux (preserving template icon on macOS) and add `"Iniciar con el sistema"` checkbox item enforcing constraint "Disponible en win32 y darwin cuando app.isPackaged === true (deshabilitado con nota en modo dev para no registrar electron.exe)" calling `app.setLoginItemSettings({ openAtLogin, args: ['--hidden'] })` in src/main.js
+- [X] T007 [P] [US2] Implement native HTTPS update manager persisting `%APPDATA%\screenshot-rec\settings.json` and enforcing constraints `"autoCheckUpdates: Booleano; si es true, consulta GitHub Releases una vez tras el arranque (+10 s) sin enviar telemetría"`, `"skippedVersion: Semver opcional (X.Y.Z)"`, `"lastUpdateCheckAt: Timestamp ISO-8601 (mínimo intervalo 12 horas)"`, `"tagName: Debe coincidir con /^v?\d+\.\d+\.\d+$/"`, `"installerAssetUrl / sha256SumsUrl: Debe usar esquema https://"`, and `"expectedSha256: Hexadecimal de 64 caracteres (/^[a-f0-9]{64}$/i); la instalación se aborta si no coincide con el hash local"` before launching `ScreenShot-Setup.exe /SILENT /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS` in src/updater.js
+- [X] T008 [US2] Wire `src/updater.js` into `app.whenReady()` startup check, add `"Buscar actualizaciones..."` and `"Buscar actualizaciones automáticamente"` checkbox to the System Tray menu, and register `check-updates` IPC listener in src/main.js
+- [X] T009 [P] [US2] Expose `checkForUpdates: () => ipcRenderer.send('check-updates')` in src/preload.js and add `"Buscar actualizaciones..."` menu action in src/editor.html and src/editor.js
 
-**Checkpoint**: User Stories 1 AND 2 work together — single-instance background tray lifecycle is rock-solid
+**Checkpoint**: User Stories 1 AND 2 work together — in-app updates download, verify SHA-256, and upgrade in-place via Inno Setup
 
 ---
 
-## Phase 5: User Story 3 - Instalador Todo-en-Uno con Asistente e Icono Oficial (Priority: P1)
+## Phase 5: User Story 3 - Seguridad, Checksums SHA-256 y Preparación SignPath Foundation (Priority: P1)
 
-**Goal**: Produce single-file desktop installers (`ScreenShot-Setup.exe`, `ScreenShot-Portable.exe`, `.dmg`, `.AppImage`) with interactive NSIS wizard, official icon, shortcuts, and predictable GitHub Release URLs.
+**Goal**: Automate reproducible GitHub Actions builds compiling Inno Setup, running conditional Authenticode signing with timestamp, generating `SHA256SUMS.txt`, publishing formatted releases, and documenting hash verification and SignPath onboarding.
 
-**Independent Test**: Run `pnpm dist:win` and verify `dist/ScreenShot-Setup.exe` and `dist/ScreenShot-Portable.exe` are generated cleanly with the official icon and launch the splash screen upon finishing installation.
+**Independent Test**: Push a version tag `v*` and verify GitHub Actions builds `ScreenShot-Setup.exe` via `ISCC.exe`, attaches `SHA256SUMS.txt` alongside all platform installers, and renders Markdown release notes.
 
 ### Implementation for User Story 3
 
-- [X] T010 [P] [US3] Configure `build.nsis` (`oneClick: false`, `perMachine: false`, `allowToChangeInstallationDirectory: true`, `createDesktopShortcut: true`, `createStartMenuShortcut: true`, `shortcutName: "ScreenShot"`, `runAfterFinish: true`, `artifactName: "ScreenShot-Setup.${ext}"`), `build.portable` (`artifactName: "ScreenShot-Portable.${ext}"`), and predictable `artifactName` values for `mac` (`ScreenShot-macOS-${arch}.${ext}`) and `linux` (`ScreenShot-Linux-${arch}.${ext}`) in package.json
-- [X] T011 [P] [US3] Verify and update release asset globs (`dist/*.exe`, `dist/*.dmg`, `dist/*.zip`, `dist/*.AppImage`) so only final installer/portable artifacts (excluding NSIS `*.blockmap` or builder temp files) upload cleanly in .github/workflows/release.yml
+- [X] T010 [P] [US3] Refactor workflow into platform build jobs (`windows-latest` running `ISCC.exe` + conditional `signtool.exe` with `http://timestamp.digicert.com` and SignPath template step, `macos-latest`, `ubuntu-latest`) plus a final `publish-release` job generating unified `SHA256SUMS.txt` and publishing to GitHub Releases in .github/workflows/release.yml
+- [X] T011 [P] [US3] Create step-by-step guide to apply for free open-source code signing and configure SignPath Foundation in docs/SIGNPATH.md
+- [X] T012 [P] [US3] Update installation guide, silent install flags (`/VERYSILENT`), `SHA256SUMS.txt` verification commands, auto-update overview, and Windows SmartScreen notice in README.md and docs/index.html
 
-**Checkpoint**: User Story 3 is complete — interactive desktop installer builds into a single distributable `.exe`
-
----
-
-## Phase 6: User Story 4 - Sitio Web de Descarga Directa y Enlaces en Repositorio (Priority: P2)
-
-**Goal**: Provide a polished static download website (`docs/index.html`) deployed via GitHub Pages plus direct installer links in `README.md`.
-
-**Independent Test**: Open `docs/index.html` in a browser on Windows and verify the primary CTA button highlights **Descargar Instalador para Windows (`ScreenShot-Setup.exe`)** pointing to `/releases/latest/download/ScreenShot-Setup.exe`, alongside cards for macOS, Linux, and Windows Portable.
-
-### Implementation for User Story 4
-
-- [X] T012 [P] [US4] Create responsive download landing page using ScreenShot brand palette (`#081f2b`, `#3499cb`, `#d9eaf2`), `logo.png`, OS auto-detection (`Win`/`Mac`/`Linux`), direct `/releases/latest/download/...` buttons, feature highlights, and shortcut reference in docs/index.html
-- [X] T013 [P] [US4] Create automated GitHub Pages deployment workflow publishing `docs/` on pushes to `main` in .github/workflows/pages.yml
-- [X] T014 [P] [US4] Update direct installer download links (`ScreenShot-Setup.exe`, macOS `.dmg`, Linux `.AppImage`, website URL) and background/splash feature documentation in README.md
-
-**Checkpoint**: All user stories (`US1`–`US4`) are complete and independently testable
+**Checkpoint**: User Story 3 is complete — CI/CD pipeline, checksums, signing hooks, and user/SignPath documentation are ready
 
 ---
 
-## Phase 7: Polish & Cross-Cutting Concerns
+## Phase 6: Polish & Cross-Cutting Concerns (incl. US4 Verification)
 
-**Purpose**: Final syntax verification, real Windows installer packaging test, and quickstart validation
+**Purpose**: Generate `build/icon.ico`, verify all JS syntax, and validate packaging locally
 
-- [X] T015 Run `node --check` syntax validation on src/main.js, src/preload.js, and src/editor.js
-- [X] T016 Build Windows installer locally (`pnpm dist:win`) to verify `dist/ScreenShot-Setup.exe` and `dist/ScreenShot-Portable.exe` package without errors per specs/005-desktop-installer-splash/quickstart.md
+- [X] T013 Generate `build/icon.ico` via `node scripts/generate-ico.js` and run `node --check` on src/main.js, src/updater.js, src/preload.js, src/editor.js, and scripts/generate-ico.js
+- [X] T014 Validate unpacked Windows packaging (`pnpm run pack:win`) and Inno Setup / `SHA256SUMS.txt` build flow per specs/005-desktop-installer-splash/quickstart.md
 
 ---
 
@@ -117,29 +102,27 @@ description: "Task list for 005-desktop-installer-splash implementation"
 
 ### Phase Dependencies
 
-- **Setup (Phase 1)**: Starts immediately (`T001`).
-- **Foundational (Phase 2)**: `T002` and `T003` run in parallel and unblock `US1`–`US3`.
-- **User Story 1 (Phase 3 - P1 🎯 MVP)**: Depends on Phase 2 (`T004` runs in parallel before `T005`–`T006`).
-- **User Story 2 (Phase 4 - P1)**: Sequential with `US1` inside `src/main.js` (`T007`–`T009`).
-- **User Story 3 (Phase 5 - P1)**: Depends on `T002`; `T010` (`package.json`) and `T011` (`release.yml`) can run in parallel with `US1`/`US2`.
-- **User Story 4 (Phase 6 - P2)**: Depends only on `T001`; `T012`, `T013`, and `T014` touch distinct files (`docs/index.html`, `.github/workflows/pages.yml`, `README.md`) and can all run in parallel.
-- **Polish (Phase 7)**: Depends on Phases 3–6 completion (`T015` -> `T016`).
+- **Setup (Phase 1)**: `T001` and `T002` run immediately in parallel.
+- **Foundational (Phase 2)**: `T003` depends on `T001`–`T002`.
+- **User Story 1 (Phase 3 - P1 🎯 MVP)**: `T004` and `T006` run in parallel; `T005` depends on `T003` and `T004`.
+- **User Story 2 (Phase 4 - P1)**: `T007` and `T009` run in parallel; `T008` integrates into `src/main.js` after `T006` and `T007`.
+- **User Story 3 (Phase 5 - P1)**: `T010`, `T011`, and `T012` touch independent files and can run in parallel after `T004`–`T005`.
+- **Polish (Phase 6)**: `T013` -> `T014` run after Phases 3–5.
 
 ### Parallel Opportunities
 
-- `T002` (`package.json`) and `T003` (`src/main.js`) in Phase 2.
-- `T004` (`src/splash.html`), `T010` (`package.json`), `T011` (`.github/workflows/release.yml`), `T012` (`docs/index.html`), `T013` (`.github/workflows/pages.yml`), and `T014` (`README.md`) all operate on independent files and can be executed in parallel batches.
+- `T001` (`scripts/generate-ico.js`) and `T002` (`RELEASE_NOTES.md`) in Phase 1.
+- `T004` (`build/installer.iss`), `T007` (`src/updater.js`), `T009` (`src/preload.js` + `src/editor.*`), `T011` (`docs/SIGNPATH.md`), and `T012` (`README.md` + `docs/index.html`) operate on distinct files.
 
 ---
 
-## Parallel Example: User Stories 3 & 4
+## Parallel Example: User Stories 1, 2 & 3
 
 ```bash
-# Execute packaging & web distribution tasks in parallel across separate files:
-Task T010: "Configure NSIS interactive installer and artifact names in package.json"
-Task T012: "Create OS-detecting download landing page in docs/index.html"
-Task T013: "Create GitHub Pages deployment workflow in .github/workflows/pages.yml"
-Task T014: "Update direct download links in README.md"
+# Execute core modules across separate files in parallel:
+Task T004: "Create commented Inno Setup 6 script in build/installer.iss"
+Task T007: "Implement HTTPS + SHA-256 update manager in src/updater.js"
+Task T011: "Create SignPath Foundation onboarding guide in docs/SIGNPATH.md"
 ```
 
 ---
@@ -148,7 +131,7 @@ Task T014: "Update direct download links in README.md"
 
 ### Incremental Delivery
 
-1. **Foundation (`T001`–`T003`)**: Bundle `assets/logo.png` and prepare `docs/logo.png`.
-2. **Splash & Background Core (`T004`–`T009`)**: Deliver startup splash screen, single-instance lock, persistent System Tray, and login auto-start.
-3. **Installer & Web Distribution (`T010`–`T014`)**: Configure NSIS setup wizard (`ScreenShot-Setup.exe`), GitHub Release globs, and GitHub Pages download site.
-4. **Verification (`T015`–`T016`)**: Syntax check and build real Windows installer in `dist/`.
+1. **Packaging Base (`T001`–`T003`)**: Generate crisp `build/icon.ico`, `RELEASE_NOTES.md`, and `pack:win` configuration.
+2. **Inno Setup Wizard (`T004`–`T006`)**: Complete `build/installer.iss` with all 8 wizard views, silent install flags, rollback, and Restart Manager support.
+3. **SHA-256 Auto-Updater (`T007`–`T009`)**: Add `src/updater.js` with Tray and Editor menu integration.
+4. **CI/CD, Checksums & SignPath Docs (`T010`–`T014`)**: Finalize `release.yml`, `SHA256SUMS.txt`, `SIGNPATH.md`, `README.md`, and run local validation.

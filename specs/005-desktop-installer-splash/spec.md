@@ -1,49 +1,62 @@
-# Feature Specification: Instalador de Escritorio, Ejecución en Segundo Plano, Pantalla de Carga (Splash) y Web de Descarga
+# Feature Specification: Instalador Profesional (Inno Setup), Actualizaciones Seguras, Segundo Plano y Splash Screen
 
 **Feature Branch**: `005-desktop-installer-splash`  
 **Created**: 2026-12-03  
-**Status**: Planned  
+**Updated**: 2026-12-03  
+**Status**: Planned (v2 — Inno Setup + Auto-Updater + SHA-256 + SignPath)  
+
+## Contexto del Programa
+- **Nombre**: ScreenShot (`screenshot-rec`)
+- **Versión base**: `1.0.0`
+- **Descripción**: Aplicación open-source de capturas rápidas en segundo plano y anotaciones vectoriales en memoria.
+- **Tecnología**: Electron `^42.11.18` / Node.js 22 (JavaScript CommonJS + HTML5 Canvas)
+- **Licencia**: MIT (`LICENSE`)
+- **Repositorio**: `https://github.com/ManriqueRecinos/ScreenShot`
+- **Sistemas objetivo**: Windows 10/11 64 bits (`x64`) como instalador principal Inno Setup (más soporte multiplataforma macOS `.dmg`/`.zip` y Linux `.AppImage`)
+- **Idiomas del instalador**: Español e Inglés
+
+---
 
 ## User Scenarios & Testing
 
-### User Story 1 — Pantalla de Carga (Splash Screen) con Logo y Nombre al Iniciar (Priority: P1)
-Como usuario de ScreenShot, quiero que al abrir la aplicación aparezca una pantalla de carga elegante centrada con el logo oficial (`assets/logo.png`), el nombre **ScreenShot**, su versión y una barra de carga animada mientras se inicializan la barra flotante, el System Tray y los atajos globales.
+### User Story 1 — Asistente de Instalación Estándar Completo con Inno Setup (Priority: P1)
+Como usuario final de Windows 10/11 (64 bits), quiero abrir `ScreenShot-Setup.exe` y recorrer un asistente de instalación clásico y confiable en español o inglés (Bienvenida, Licencia MIT con "Acepto", Carpeta destino con espacio requerido, Opciones adicionales limpias sin adware, Resumen, Progreso con Cancelar/Rollback y Finalización con "Ejecutar ScreenShot ahora" y enlace a notas de versión).
 
 **Acceptance Scenarios**:
-1. **Given** la aplicación cerrada, **When** el usuario abre ScreenShot manualmente (`pnpm start` o acceso directo instalado), **Then** se muestra inmediatamente `splashWindow` centrada con el logo, el título **ScreenShot** y animación de progreso, y una vez lista la barra flotante (tras ~1.4 s), `splashWindow` se cierra suavemente dando paso a `toolbarWindow`.
-2. **Given** la opción "Iniciar con el sistema" activa (`--hidden`), **When** inicia sesión el sistema operativo, **Then** la app arranca silenciosamente en segundo plano (System Tray) sin interrumpir con el splash screen.
+1. **Given** un equipo Windows 10/11 de 64 bits sin privilegios de administrador, **When** el usuario ejecuta `ScreenShot-Setup.exe`, **Then** el instalador se ejecuta por defecto en modo por usuario (`%LOCALAPPDATA%\Programs\ScreenShot`) sin exigir UAC (solicitando elevación únicamente si el usuario elige manualmente una ruta protegida como `C:\Program Files`).
+2. **Given** el asistente abierto, **When** el usuario avanza por las pantallas, **Then** visualiza: (1) Bienvenida con nombre/versión/descripción, (2) Licencia MIT con casilla "Acepto", (3) Carpeta destino con botón Examinar y espacio requerido, (4) Tareas adicionales opcionales (acceso directo en Escritorio, Menú Inicio e iniciar con Windows — sin ningún software externo), (5) Resumen de opciones elegidas, (6) Progreso con Cancelar y rollback transaccional automático, y (7) Finalización con casilla "Ejecutar ScreenShot ahora" y opción para abrir las notas de la versión (`RELEASE_NOTES.md`).
+3. **Given** ScreenShot en ejecución o una versión anterior instalada, **When** se abre el instalador o se ejecuta en modo silencioso (`ScreenShot-Setup.exe /VERYSILENT /DIR="..."`), **Then** detecta la instancia activa mediante `AppMutex`, ofrece cerrarla limpiamente, actualiza en el mismo directorio conservando la configuración del usuario y registra un log detallado de instalación.
+4. **Given** la desinstalación desde "Aplicaciones y características", **When** el usuario desinstala ScreenShot, **Then** se eliminan binarios, accesos directos y entradas de registro, preguntando explícitamente si desea conservar o eliminar sus datos/preferencias de usuario (`%APPDATA%\screenshot-rec`).
 
-### User Story 2 — Ciclo de Vida Real en Segundo Plano e Instancia Única (Priority: P1)
-Como usuario con la aplicación instalada en mi PC, quiero que ScreenShot permanezca activa en segundo plano (System Tray) sin cerrarse accidentalmente al cerrar ventanas, que no permita abrir instancias duplicadas que bloqueen el caché, y que me permita activar o desactivar el inicio automático con el sistema.
-
-**Acceptance Scenarios**:
-1. **Given** ScreenShot corriendo minimizada en el System Tray, **When** el usuario vuelve a ejecutar el acceso directo del Escritorio o Menú Inicio, **Then** no se crea un segundo proceso ni error de caché GPU; en su lugar, la instancia existente muestra y enfoca la barra flotante.
-2. **Given** el editor cerrado y la barra flotante oculta en el System Tray, **When** no quedan ventanas visibles, **Then** la aplicación continúa viva en segundo plano respondiendo a `Alt + S` y `Ctrl + Shift + S` hasta que el usuario seleccione explícitamente **Salir**.
-3. **Given** el menú contextual del icono en el System Tray (Windows/macOS), **When** el usuario marca **Iniciar con el sistema**, **Then** se registra en el arranque de sesión (`app.setLoginItemSettings`) con argumento `--hidden`.
-
-### User Story 3 — Instalador Todo-en-Uno con Asistente e Icono Oficial (Priority: P1)
-Como usuario final que descarga ScreenShot, quiero ejecutar un único instalador (`ScreenShot-Setup.exe` en Windows / `.dmg` en macOS / `.AppImage` en Linux) que muestre el asistente de instalación con el icono oficial de ScreenShot, permita elegir directorio, cree accesos directos en Escritorio y Menú Inicio, e inicie la aplicación al terminar.
+### User Story 2 — Soporte Integrado de Actualizaciones Verificadas por SHA-256 (Priority: P1)
+Como usuario con ScreenShot instalado, quiero poder comprobar e instalar nuevas versiones directamente desde la aplicación (automáticamente en segundo plano sin telemetría o manualmente desde el menú de bandeja / editor), descargando la actualización por HTTPS y verificando su integridad SHA-256 antes de actualizar.
 
 **Acceptance Scenarios**:
-1. **Given** el paquete compilado con `pnpm dist:win`, **When** el usuario abre `ScreenShot-Setup.exe`, **Then** aparece el asistente NSIS (`oneClick: false`) con el icono oficial `assets/logo.png`, crea accesos directos para **ScreenShot** e inicia la app con todos los recursos (`src/**/*` y `assets/**/*`) empaquetados dentro de `app.asar`.
-2. **Given** un push de tag `v*`, **When** corre `.github/workflows/release.yml`, **Then** se publican en GitHub Releases artefactos con nombres predecibles (`ScreenShot-Setup.exe`, `ScreenShot-Portable.exe`, `.dmg`, `.AppImage`) aptos para enlaces permanentes `/releases/latest/download/...`.
+1. **Given** ScreenShot ejecutándose, **When** el usuario pulsa `"Buscar actualizaciones..."` en el menú del System Tray (o menú `Configuración` del editor) o al cumplirse la verificación periódica no intrusiva contra `https://api.github.com/repos/ManriqueRecinos/ScreenShot/releases/latest`, **Then** compara semver contra `app.getVersion()` e informa si está al día o si existe una nueva versión mostrando sus notas de lanzamiento.
+2. **Given** una nueva versión disponible en Windows y confirmación del usuario, **When** elige `"Descargar e instalar"`, **Then** `src/updater.js` descarga por HTTPS `ScreenShot-Setup.exe` y `SHA256SUMS.txt`, valida que el hash SHA-256 calculado coincida exactamente con el publicado, ejecuta el instalador en modo actualización rápida (`/SILENT /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS`) y reinicia la nueva versión sin perder preferencias.
 
-### User Story 4 — Sitio Web de Descarga Directa y Enlaces en Repositorio (Priority: P2)
-Como visitante o usuario nuevo, quiero entrar a un sitio web del proyecto (GitHub Pages) o al `README.md` del repositorio y descargar con un solo clic el instalador correspondiente a mi sistema operativo.
+### User Story 3 — Seguridad, Checksums SHA-256 y Preparación de Firma Digital (SignPath) (Priority: P1)
+Como mantenedor y usuario consciente de la seguridad, quiero que cada release publique un archivo `SHA256SUMS.txt`, que el script de Inno Setup y GitHub Actions incluyan un paso condicional de firma digital con sello de tiempo RFC 3161 listo para **SignPath Foundation**, y que la documentación explique cómo verificar el hash e instalar en modo silencioso.
 
 **Acceptance Scenarios**:
-1. **Given** el sitio web estático en `docs/index.html` desplegado con GitHub Pages, **When** un usuario entra desde Windows, macOS o Linux, **Then** la página resalta automáticamente el instalador recomendado para su plataforma y ofrece descargas directas para las demás plataformas desde GitHub Releases.
+1. **Given** la creación de un tag `v*`, **When** ejecuta `.github/workflows/release.yml`, **Then** compila la aplicación desde el código fuente (`electron-builder --win dir`), empaqueta `ScreenShot-Setup.exe` con Inno Setup (`ISCC.exe`), ejecuta el paso condicional de firma digital (activo si existen credenciales/configuración de firma, omitido limpiamente si aún no hay certificado), genera `SHA256SUMS.txt` para todos los binarios y sube todo a GitHub Releases con notas Markdown formateadas.
+2. **Given** el repositorio público, **When** un usuario o revisor de SignPath inspecciona la documentación, **Then** encuentra `RELEASE_NOTES.md`, `docs/SIGNPATH.md` y la sección en `README.md` con pasos de instalación normal, silenciosa (`/VERYSILENT`), verificación `Get-FileHash -Algorithm SHA256` y aviso transparente sobre Windows SmartScreen.
+
+### User Story 4 — Splash Screen, Segundo Plano Real y Sitio Web de Descarga (Priority: P1)
+*(Ya implementada en base v1 y mantenida)*: Pantalla de carga con logo y nombre (`src/splash.html`), instancia única con `AppMutex` + `requestSingleInstanceLock`, persistencia en System Tray y sitio web en `docs/index.html`.
+
+---
 
 ## Functional Requirements
 
-- **FR-001**: `package.json` MUST incluir `"assets/**/*"` dentro de `build.files` y configurar `"icon": "assets/logo.png"` para que el logo esté disponible tanto en el instalador/ejecutable como en `splash.html` y `Tray` dentro del paquete `asar`.
-- **FR-002**: `package.json` MUST configurar `build.nsis` con `oneClick: false`, `perMachine: false`, `allowToChangeInstallationDirectory: true`, `createDesktopShortcut: true`, `createStartMenuShortcut: true`, `runAfterFinish: true` y `artifactName: "ScreenShot-Setup.${ext}"`, además de `build.portable.artifactName: "ScreenShot-Portable.${ext}"`.
-- **FR-003**: `src/main.js` MUST implementar `app.requestSingleInstanceLock()` antes de `app.whenReady()`, terminando instancias duplicadas inmediatamente y restaurando `toolbarWindow` en el evento `second-instance`.
-- **FR-004**: `src/main.js` MUST mantener el proceso activo en segundo plano cuando todas las ventanas se cierren (`window-all-closed` no debe llamar `app.quit()` mientras la app siga en el Tray) y exponer la opción `Iniciar con el sistema` en el menú del Tray para `win32` y `darwin`.
-- **FR-005**: `src/splash.html` y `src/main.js` MUST mostrar una ventana de carga sin bordes centrada (`380×260`) con `assets/logo.png`, el nombre `ScreenShot`, la versión y una barra animada al iniciar manualmente (omitiéndola si `process.argv` incluye `--hidden`), cerrándola suavemente tras cargar `toolbarWindow`.
-- **FR-006**: `docs/index.html` (junto con `.github/workflows/pages.yml` y actualización de `README.md`) MUST proveer una página web de descarga con detección de SO y enlaces directos a `/releases/latest/download/...`.
+- **FR-001**: Crear `build/installer.iss` (Inno Setup 6, comentado en detalle) con soporte bilingüe (`Spanish.isl` y `English.isl`), `ArchitecturesAllowed=x64compatible`, `ArchitecturesInstallIn64BitMode=x64compatible`, `MinVersion=10.0`, `PrivilegesRequired=lowest`, `PrivilegesRequiredOverridesAllowed=dialog`, `AppMutex=com.manriquerecinos.screenshot.mutex`, `CloseApplications=yes`, `SetupLogging=yes` y las 8 vistas del asistente (Bienvenida, Licencia `LICENSE`, Directorio destino, Tareas adicionales sin opciones ajenas, Resumen, Progreso con rollback, Finalización con ejecutar ahora y ver `RELEASE_NOTES.md`). *(Nota: Componentes se omite por no aplicar al ser un único paquete cohesivo sin módulos separables, documentado explícitamente).*
+- **FR-002**: `src/main.js` MUST crear en Windows un Named Mutex nativo o coordinación compatible con `CloseApplications` / `WM_CLOSE` de Inno Setup (y manejar el cierre limpio al recibir señal de cierre del instalador) además de `app.requestSingleInstanceLock()`.
+- **FR-003**: `build/installer.iss` MUST incluir `[Code]` en Pascal Script para verificar espacio libre, detectar instalaciones previas informando actualización in-place y preguntar al desinstalar (`CurUninstallStepChanged(usUninstall)`) si el usuario desea eliminar también la carpeta de configuración `%APPDATA%\screenshot-rec`.
+- **FR-004**: Crear `src/updater.js` e integrarlo en `src/main.js`, `src/preload.js`, `src/editor.html` y `src/editor.js` para consultar actualizaciones vía HTTPS en GitHub Releases, mostrar notas de versión, descargar el instalador en `%TEMP%`, verificar su hash contra `SHA256SUMS.txt` (en Windows lanza actualización asistida `/SILENT`; en macOS/Linux abre la descarga verificada en Releases) y guardar preferencias básicas (ej. `autoCheckUpdates`) en `app.getPath('userData')/settings.json`.
+- **FR-005**: Actualizar `.github/workflows/release.yml` para compilar Windows desempaquetado (`pnpm pack:win` -> `dist/win-unpacked`), compilar `ScreenShot-Setup.exe` con Inno Setup (`iscc build/installer.iss`), incluir el paso condicional de firma digital con timestamp RFC 3161 (`signtool.exe sign /tr http://timestamp.digicert.com /td sha256 /fd sha256`), generar `SHA256SUMS.txt` consolidado y publicar todos los artefactos en GitHub Releases.
+- **FR-006**: Entregar `RELEASE_NOTES.md` (empaquetado también en el instalador), `docs/SIGNPATH.md` (guía para aplicar e integrar SignPath Foundation) y actualizar `README.md` y `docs/index.html` con instrucciones de instalación silenciosa, verificación SHA-256 y aviso de SmartScreen.
 
 ## Success Criteria
 
-- **SC-001**: Abrir ScreenShot dos veces seguidas produce 0 errores de caché y reutiliza la instancia en segundo plano.
-- **SC-002**: `pnpm dist:win` genera `dist/ScreenShot-Setup.exe` y `dist/ScreenShot-Portable.exe` sin errores, empaquetando `assets/logo.png` y mostrando el splash screen al abrir la app instalada.
+- **SC-001**: `ISCC.exe build/installer.iss` genera `dist/ScreenShot-Setup.exe` con las vistas completas del asistente en español e inglés, instalación sin admin por defecto, instalación silenciosa `/VERYSILENT`, rollback ante cancelación y desinstalación limpia con opción de conservar configuración.
+- **SC-002**: `SHA256SUMS.txt` se genera y adjunta automáticamente en GitHub Releases junto a los instaladores, y el actualizador integrado rechaza cualquier binario cuyo SHA-256 no coincida.

@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   platform: process.platform,
   version,
   triggerCapture: () => ipcRenderer.send('trigger-capture'),
+  checkForUpdates: () => ipcRenderer.send('check-updates'),
   minimizeToolbar: () => ipcRenderer.send('minimize-toolbar'),
   quitApp: () => ipcRenderer.send('quit-app'),
   closeEditor: () => ipcRenderer.send('close-editor'),

@@ -6,8 +6,10 @@
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
+    "icon:win": "node scripts/generate-ico.js",
+    "pack:win": "node scripts/generate-ico.js && electron-builder --win dir portable --publish never",
     "dist": "electron-builder --publish never",
-    "dist:win": "electron-builder --win --publish never",
+    "dist:win": "powershell -ExecutionPolicy Bypass -File scripts/build-win-installer.ps1",
     "dist:mac": "electron-builder --mac --publish never"
   },
   "keywords": [
@@ -37,10 +39,14 @@
       "assets/**/*",
       "package.json"
     ],
+    "extraResources": [
+      "LICENSE",
+      "RELEASE_NOTES.md"
+    ],
     "win": {
-      "icon": "assets/logo.png",
+      "icon": "build/icon.ico",
       "target": [
-        "nsis",
+        "dir",
         "portable"
       ]
     },
