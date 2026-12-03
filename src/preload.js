@@ -1,5 +1,8 @@
 const { contextBridge, ipcRenderer } = require('electron');
-const { version } = require('../package.json');
+
+const versionArg = process.argv.find((arg) => arg.startsWith('--app-version='));
+const rawVersion = versionArg ? versionArg.slice('--app-version='.length).trim() : '';
+const version = /^\d+\.\d+\.\d+/.test(rawVersion) ? rawVersion : '1.0.0';
 
 contextBridge.exposeInMainWorld('electronAPI', {
   platform: process.platform,
@@ -16,8 +19,13 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.on('screenshot-captured', (_event, dataUrl) => callback(dataUrl));
   },
   onCropInit: (callback) => {
-    ipcRenderer.on('crop-init', (_event, dataUrl) => callback(dataUrl));
+    ipcRenderer.on('crop-init', (_event, dataUrl) => {
+      if (typeof dataUrl === 'string' && dataUrl.startsWith('data:image/png;base64,')) {
+        callback(dataUrl);
+      }
+    });
   },
+  notifyCropReady: () => ipcRenderer.send('crop-ready'),
   completeCrop: (dataUrl) => ipcRenderer.send('crop-complete', dataUrl),
   cancelCrop: () => ipcRenderer.send('crop-cancel'),
   onPickerInit: (callback) => {

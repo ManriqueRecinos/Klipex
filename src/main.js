@@ -18,13 +18,21 @@ const fs = require('fs');
 
 const isMac = process.platform === 'darwin';
 
-app.disableHardwareAcceleration();
-
 let toolbarWindow = null;
 let editorWindow = null;
 let cropWindow = null;
 let pickerWindow = null;
 let tray = null;
+
+function createWebPreferences() {
+  return {
+    preload: path.join(__dirname, 'preload.js'),
+    contextIsolation: true,
+    nodeIntegration: false,
+    sandbox: true,
+    additionalArguments: [`--app-version=${app.getVersion()}`]
+  };
+}
 
 function createToolbarWindow() {
   const primaryDisplay = screen.getPrimaryDisplay();
@@ -49,11 +57,7 @@ function createToolbarWindow() {
     fullscreenable: false,
     skipTaskbar: true,
     hasShadow: false,
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
-      contextIsolation: true,
-      nodeIntegration: false
-    }
+    webPreferences: createWebPreferences()
   });
 
   if (isMac) {
@@ -235,11 +239,7 @@ function openEditorWindow(dataUrl) {
     titleBarStyle: isMac ? 'hidden' : 'default',
     trafficLightPosition: isMac ? { x: 12, y: 10 } : undefined,
     backgroundColor: '#081f2b',
-    webPreferences: {
-      preload: path.join(__dirname, 'preload.js'),
-      contextIsolation: true,
-      nodeIntegration: false
-    }
+    webPreferences: createWebPreferences()
   });
 
   editorWindow.maximize();
@@ -365,8 +365,8 @@ async function startRegionCapture() {
       height,
       show: false,
       frame: false,
-      transparent: true,
-      backgroundColor: '#00000000',
+      transparent: false,
+      backgroundColor: '#081f2b',
       alwaysOnTop: true,
       skipTaskbar: true,
       resizable: false,
@@ -374,11 +374,7 @@ async function startRegionCapture() {
       fullscreenable: false,
       hasShadow: false,
       enableLargerThanScreen: true,
-      webPreferences: {
-        preload: path.join(__dirname, 'preload.js'),
-        contextIsolation: true,
-        nodeIntegration: false
-      }
+      webPreferences: createWebPreferences()
     });
 
     if (isMac) {
@@ -386,16 +382,59 @@ async function startRegionCapture() {
     }
     cropWindow.setAlwaysOnTop(true, 'screen-saver');
     cropWindow.setBounds(targetDisplay.bounds);
+
+    let cropShown = false;
+    let fallbackTimer = null;
+    const activeCropWin = cropWindow;
+
+    const revealCropWindow = () => {
+      if (cropShown) return;
+      cropShown = true;
+      if (fallbackTimer) {
+        clearTimeout(fallbackTimer);
+        fallbackTimer = null;
+      }
+      ipcMain.removeListener('crop-ready', onCropReady);
+      if (activeCropWin && !activeCropWin.isDestroyed()) {
+        activeCropWin.show();
+        activeCropWin.focus();
+      }
+    };
+
+    const onCropReady = (event) => {
+      if (activeCropWin && !activeCropWin.isDestroyed() && event.sender === activeCropWin.webContents) {
+        revealCropWindow();
+      }
+    };
+
+    ipcMain.on('crop-ready', onCropReady);
+
+    cropWindow.webContents.on('before-input-event', (_event, input) => {
+      if (input.type !== 'keyDown') return;
+      const isEmergencyExit =
+        (input.key === 'Escape' && (!cropShown || input.shift)) ||
+        (input.key === 'F4' && input.alt);
+      if (isEmergencyExit && activeCropWin && !activeCropWin.isDestroyed()) {
+        activeCropWin.close();
+      }
+    });
+
     cropWindow.loadFile(path.join(__dirname, 'crop.html'));
     cropWindow.webContents.once('did-finish-load', () => {
-      if (cropWindow && !cropWindow.isDestroyed()) {
-        cropWindow.webContents.send('crop-init', dataUrl);
-        cropWindow.show();
-        cropWindow.focus();
+      if (activeCropWin && !activeCropWin.isDestroyed()) {
+        activeCropWin.webContents.send('crop-init', dataUrl);
+        fallbackTimer = setTimeout(revealCropWindow, 350);
       }
     });
     cropWindow.on('closed', () => {
-      cropWindow = null;
+      if (fallbackTimer) {
+        clearTimeout(fallbackTimer);
+        fallbackTimer = null;
+      }
+      ipcMain.removeListener('crop-ready', onCropReady);
+      if (cropWindow === activeCropWin) {
+        cropWindow = null;
+      }
     });
   } catch (err) {
     console.error('Error in startRegionCapture:', err);
@@ -445,11 +484,7 @@ async function startFullScreenCapture() {
       resizable: false,
       alwaysOnTop: true,
       backgroundColor: '#0f172a',
-      webPreferences: {
-        preload: path.join(__dirname, 'preload.js'),
-        contextIsolation: true,
-        nodeIntegration: false
-      }
+      webPreferences: createWebPreferences()
     });
 
     pickerWindow.loadFile(path.join(__dirname, 'picker.html'));

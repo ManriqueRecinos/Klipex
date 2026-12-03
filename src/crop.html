@@ -257,18 +257,32 @@
       }
     }
 
-    window.electronAPI.onCropInit((dataUrl) => {
-      const img = new Image();
-      img.onload = () => {
-        sourceImg = img;
-        bgCanvas.width = img.width;
-        bgCanvas.height = img.height;
-        drawCanvas.width = img.width;
-        drawCanvas.height = img.height;
-        bgCtx.drawImage(img, 0, 0);
-      };
-      img.src = dataUrl;
-    });
+    if (window.electronAPI && window.electronAPI.onCropInit) {
+      window.electronAPI.onCropInit((dataUrl) => {
+        const img = new Image();
+        img.onload = () => {
+          sourceImg = img;
+          bgCanvas.width = img.width;
+          bgCanvas.height = img.height;
+          drawCanvas.width = img.width;
+          drawCanvas.height = img.height;
+          bgCtx.drawImage(img, 0, 0);
+          requestAnimationFrame(() => {
+            if (window.electronAPI && window.electronAPI.notifyCropReady) {
+              window.electronAPI.notifyCropReady();
+            }
+          });
+        };
+        img.onerror = () => {
+          if (window.electronAPI && window.electronAPI.cancelCrop) {
+            window.electronAPI.cancelCrop();
+          } else {
+            window.close();
+          }
+        };
+        img.src = dataUrl;
+      });
+    }
 
     function toCanvas(cx, cy) {
       return {
@@ -852,7 +866,11 @@
       } else if (e.key.toLowerCase() === 'v') {
         setActiveTool('select');
       } else if (e.key === 'Escape') {
-        window.electronAPI.cancelCrop();
+        if (window.electronAPI && window.electronAPI.cancelCrop) {
+          window.electronAPI.cancelCrop();
+        } else {
+          window.close();
+        }
       }
     });
   </script>
