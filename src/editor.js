@@ -6,7 +6,7 @@ const strokeInput = document.getElementById('stroke-width');
 
 let baseImage = null;
 let currentTool = 'arrow';
-let currentColor = '#ef4444';
+let currentColor = '#3499cb';
 let currentWidth = 4;
 
 let annotations = [];
@@ -566,6 +566,41 @@ document.getElementById('menu-clear').addEventListener('click', clearAnnotations
 document.getElementById('menu-shortcuts').addEventListener('click', () => {
   showToast('Alt+S: Recorte · Ctrl+Shift+S: Pantalla completa');
 });
+
+// Interactive Menubar (click + hover switch + close on outside click)
+const menuItems = document.querySelectorAll('.menu-item');
+let menuBarActive = false;
+
+function closeAllMenus() {
+  menuBarActive = false;
+  menuItems.forEach((item) => item.classList.remove('open'));
+}
+
+menuItems.forEach((item) => {
+  const trigger = item.querySelector('.menu-trigger');
+  trigger.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const wasOpen = item.classList.contains('open');
+    closeAllMenus();
+    if (!wasOpen) {
+      item.classList.add('open');
+      menuBarActive = true;
+    }
+  });
+
+  item.addEventListener('mouseenter', () => {
+    if (menuBarActive) {
+      menuItems.forEach((i) => i.classList.remove('open'));
+      item.classList.add('open');
+    }
+  });
+
+  item.querySelectorAll('.menu-dropdown button').forEach((btn) => {
+    btn.addEventListener('click', () => closeAllMenus());
+  });
+});
+
+document.addEventListener('click', () => closeAllMenus());
 
 document.addEventListener('keydown', (e) => {
   if (document.activeElement === textInput) return;

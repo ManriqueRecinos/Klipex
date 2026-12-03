@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Captura y Anotación</title>
+  <link rel="stylesheet" href="theme.css" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
@@ -13,7 +14,7 @@
       cursor: crosshair;
       user-select: none;
       background: #000;
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      font-family: var(--font-sans);
     }
     #bg-canvas, #draw-canvas {
       position: fixed;
@@ -26,13 +27,13 @@
     #overlay {
       position: fixed;
       inset: 0;
-      background: rgba(0, 0, 0, 0.45);
+      background: rgba(8, 31, 43, 0.52);
       pointer-events: none;
     }
     #selection {
       position: fixed;
-      border: 2px solid #3b82f6;
-      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45);
+      border: 1.5px solid var(--color-shades-500);
+      box-shadow: 0 0 0 9999px rgba(8, 31, 43, 0.52);
       background: transparent;
       display: none;
       pointer-events: none;
@@ -40,11 +41,12 @@
     #size-badge {
       position: fixed;
       padding: 4px 8px;
-      background: rgba(15, 23, 42, 0.92);
-      color: #f8fafc;
-      font-size: 12px;
-      border-radius: 6px;
-      border: 1px solid rgba(255, 255, 255, 0.15);
+      background: var(--color-shades-100);
+      color: var(--color-shades-900);
+      font-size: 11px;
+      font-weight: 500;
+      border-radius: 0;
+      border: 1px solid var(--color-shades-300);
       display: none;
       pointer-events: none;
     }
@@ -53,12 +55,13 @@
       top: 16px;
       left: 50%;
       transform: translateX(-50%);
-      padding: 8px 16px;
-      background: rgba(15, 23, 42, 0.9);
-      color: #e2e8f0;
-      font-size: 13px;
-      border-radius: 999px;
-      border: 1px solid rgba(255, 255, 255, 0.15);
+      padding: 7px 16px;
+      background: var(--color-shades-100);
+      color: var(--color-shades-900);
+      font-size: 12px;
+      font-weight: 500;
+      border-radius: 0;
+      border: 1px solid var(--color-shades-300);
       pointer-events: none;
     }
     #floating-toolbar {
@@ -66,59 +69,65 @@
       display: none;
       align-items: center;
       gap: 4px;
-      padding: 6px 8px;
-      background: #0f172a;
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      border-radius: 10px;
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+      padding: 5px 6px;
+      background: var(--color-shades-100);
+      border: 1px solid var(--color-shades-300);
+      border-radius: 0;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.65);
       z-index: 30;
       cursor: grab;
     }
     .tb-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
       padding: 5px 8px;
-      border: 1px solid transparent;
-      border-radius: 6px;
-      background: rgba(255, 255, 255, 0.06);
-      color: #e2e8f0;
+      border: 1px solid var(--color-shades-200);
+      border-radius: 0;
+      background: var(--color-shades-100);
+      color: var(--color-shades-800);
+      font-family: var(--font-sans);
       font-size: 12px;
+      font-weight: 500;
       cursor: pointer;
+      transition: all 0.12s ease;
     }
-    .tb-btn:hover { background: rgba(255, 255, 255, 0.16); }
-    .tb-btn.active { background: #2563eb; color: #fff; border-color: #60a5fa; }
-    .tb-btn.success { background: #16a34a; color: #fff; }
-    .tb-btn.danger:hover { background: #ef4444; color: #fff; }
-    .tb-sep { width: 1px; height: 20px; background: rgba(255,255,255,0.15); margin: 0 2px; }
+    .tb-btn:hover { background: var(--color-shades-200); border-color: var(--color-shades-400); color: var(--color-shades-900); }
+    .tb-btn.active { background: var(--color-shades-500); color: var(--color-shades-100); border-color: var(--color-shades-600); font-weight: 600; }
+    .tb-btn.success { background: var(--color-shades-400); color: #fff; border-color: var(--color-shades-600); }
+    .tb-btn.success:hover { background: var(--color-shades-500); }
+    .tb-btn.danger:hover { background: #c83e3e; border-color: #e05252; color: #fff; }
+    .tb-sep { width: 1px; height: 20px; background: var(--color-shades-200); margin: 0 3px; }
     .color-dot {
-      width: 16px; height: 16px; border-radius: 50%;
-      border: 2px solid rgba(255,255,255,0.3); cursor: pointer;
+      width: 15px; height: 15px; border-radius: 0;
+      border: 1px solid var(--color-shades-300); cursor: pointer;
     }
-    .color-dot.active { border-color: #fff; transform: scale(1.15); }
+    .color-dot.active { border: 2px solid var(--color-shades-900); transform: scale(1.12); }
     .tb-drag {
       display: flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
-      border: none;
-      padding: 4px 7px;
-      color: #cbd5e1;
+      border: 1px solid var(--color-shades-200);
+      padding: 5px 6px;
+      color: var(--color-shades-700);
       font-size: 14px;
-      font-weight: 700;
-      letter-spacing: -1px;
       cursor: grab;
-      border-radius: 6px;
-      background: rgba(255, 255, 255, 0.1);
+      border-radius: 0;
+      background: var(--color-shades-200);
     }
-    .tb-drag:hover { color: #f8fafc; background: rgba(255, 255, 255, 0.14); }
+    .tb-drag:hover { color: var(--color-shades-900); background: var(--color-shades-300); }
     .tb-drag:active { cursor: grabbing; }
     #inline-text {
       position: fixed;
       display: none;
-      min-width: 140px;
+      min-width: 150px;
       padding: 4px 8px;
-      background: rgba(15, 23, 42, 0.9);
-      border: 1px solid #3b82f6;
-      border-radius: 4px;
-      color: #fff;
+      background: var(--color-shades-100);
+      border: 1px solid var(--color-shades-500);
+      border-radius: 0;
+      color: var(--color-shades-900);
+      font-family: var(--font-sans);
       font-size: 16px;
       font-weight: 600;
       outline: none;
@@ -145,10 +154,10 @@
     <button class="tb-btn" data-tool="step" title="1,2,3"><i data-lucide="list-ordered" style="width:15px;height:15px;"></i></button>
     <button class="tb-btn" data-tool="blur" title="Opacar"><i data-lucide="grid-3x3" style="width:15px;height:15px;"></i></button>
     <div class="tb-sep"></div>
-    <button class="color-dot active" data-color="#ef4444" style="background:#ef4444"></button>
+    <button class="color-dot active" data-color="#3499cb" style="background:#3499cb"></button>
+    <button class="color-dot" data-color="#89c0dc" style="background:#89c0dc"></button>
+    <button class="color-dot" data-color="#ef4444" style="background:#ef4444"></button>
     <button class="color-dot" data-color="#facc15" style="background:#facc15"></button>
-    <button class="color-dot" data-color="#22c55e" style="background:#22c55e"></button>
-    <button class="color-dot" data-color="#3b82f6" style="background:#3b82f6"></button>
     <div class="tb-sep"></div>
     <button class="tb-btn" id="btn-undo" title="Deshacer (Ctrl+Z)"><i data-lucide="undo-2" style="width:15px;height:15px;"></i></button>
     <button class="tb-btn active" id="btn-copy" title="Copiar (Ctrl+C)"><i data-lucide="copy" style="width:14px;height:14px;"></i> Copiar</button>
@@ -179,7 +188,7 @@
     let selBox = { x: 0, y: 0, w: 0, h: 0 };
 
     let currentTool = 'arrow';
-    let currentColor = '#ef4444';
+    let currentColor = '#3499cb';
     let stepCounter = 1;
     let annotations = [];
     let draft = null;
