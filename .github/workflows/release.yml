@@ -16,6 +16,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
+          path: .
           persist-credentials: false
 
       - name: Setup pnpm
