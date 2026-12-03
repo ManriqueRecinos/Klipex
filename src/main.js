@@ -127,7 +127,7 @@ app.whenReady().then(() => {
   createToolbarWindow();
 
   globalShortcut.register('CommandOrControl+Shift+S', () => {
-    startRegionCapture();
+    startFullScreenCapture();
   });
 
   globalShortcut.register('Alt+S', () => {
