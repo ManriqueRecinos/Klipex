@@ -18,6 +18,8 @@ const fs = require('fs');
 
 const isMac = process.platform === 'darwin';
 
+app.disableHardwareAcceleration();
+
 let toolbarWindow = null;
 let editorWindow = null;
 let cropWindow = null;
@@ -345,7 +347,10 @@ async function startRegionCapture() {
     }
 
     const match = sources.find((s) => String(s.display_id) === String(targetDisplay.id)) || sources[0];
-    if (!match) return;
+    if (!match || match.thumbnail.isEmpty()) {
+      console.error('Empty screen thumbnail in startRegionCapture');
+      return;
+    }
 
     const dataUrl = match.thumbnail.toDataURL();
 
@@ -358,6 +363,7 @@ async function startRegionCapture() {
       y,
       width,
       height,
+      show: false,
       frame: false,
       transparent: false,
       alwaysOnTop: true,
@@ -381,7 +387,11 @@ async function startRegionCapture() {
     cropWindow.setBounds(targetDisplay.bounds);
     cropWindow.loadFile(path.join(__dirname, 'crop.html'));
     cropWindow.webContents.once('did-finish-load', () => {
-      cropWindow.webContents.send('crop-init', dataUrl);
+      if (cropWindow && !cropWindow.isDestroyed()) {
+        cropWindow.webContents.send('crop-init', dataUrl);
+        cropWindow.show();
+        cropWindow.focus();
+      }
     });
     cropWindow.on('closed', () => {
       cropWindow = null;
