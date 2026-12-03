@@ -8,12 +8,18 @@ let baseImage = null;
 let currentTool = 'arrow';
 let currentColor = '#ef4444';
 let currentWidth = 4;
-let isDrawing = false;
-let startX = 0;
-let startY = 0;
-let snapshot = null;
-const history = [];
+
+let annotations = [];
+const history = [[]];
 const redoStack = [];
+
+let selectedId = null;
+let isDrawing = false;
+let dragMode = null; // 'move' | 'handle' | 'draw'
+let activeHandle = null;
+let dragStart = { x: 0, y: 0 };
+let draftShape = null;
+let snapshotBeforeDrag = null;
 
 function showToast(message) {
   toastEl.textContent = message;
@@ -24,39 +30,40 @@ function showToast(message) {
   }, 2200);
 }
 
+function cloneAnnotations(list) {
+  return JSON.parse(JSON.stringify(list));
+}
+
 function saveHistory() {
-  if (canvas.width === 0 || canvas.height === 0) return;
-  history.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
+  history.push(cloneAnnotations(annotations));
   redoStack.length = 0;
-  if (history.length > 30) {
-    history.shift();
-  }
+  if (history.length > 40) history.shift();
 }
 
 function undo() {
   if (history.length > 1) {
-    const popped = history.pop();
-    redoStack.push(popped);
-    const prev = history[history.length - 1];
-    ctx.putImageData(prev, 0, 0);
+    redoStack.push(history.pop());
+    annotations = cloneAnnotations(history[history.length - 1]);
+    selectedId = null;
+    render();
   }
 }
 
 function redo() {
   if (redoStack.length > 0) {
     const next = redoStack.pop();
-    history.push(next);
-    ctx.putImageData(next, 0, 0);
+    history.push(cloneAnnotations(next));
+    annotations = cloneAnnotations(next);
+    selectedId = null;
+    render();
   }
 }
 
 function clearAnnotations() {
-  if (!baseImage) return;
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(baseImage, 0, 0);
-  history.length = 0;
-  redoStack.length = 0;
+  annotations = [];
+  selectedId = null;
   saveHistory();
+  render();
 }
 
 function getCanvasCoords(e) {
@@ -69,83 +76,262 @@ function getCanvasCoords(e) {
   };
 }
 
-function drawArrow(fromX, fromY, toX, toY) {
-  const headLength = Math.max(12, currentWidth * 3.5);
-  const angle = Math.atan2(toY - fromY, toX - fromX);
+function getBounds(shape) {
+  if (shape.type === 'arrow' || shape.type === 'rect') {
+    const minX = Math.min(shape.x1, shape.x2);
+    const minY = Math.min(shape.y1, shape.y2);
+    const maxX = Math.max(shape.x1, shape.x2);
+    const maxY = Math.max(shape.y1, shape.y2);
+    return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
+  }
+  if (shape.type === 'pen' || shape.type === 'highlighter') {
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+    for (const p of shape.points) {
+      if (p.x < minX) minX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y > maxY) maxY = p.y;
+    }
+    return { x: minX, y: minY, w: Math.max(10, maxX - minX), h: Math.max(10, maxY - minY) };
+  }
+  if (shape.type === 'text') {
+    ctx.save();
+    ctx.font = `600 ${shape.fontSize}px sans-serif`;
+    const w = ctx.measureText(shape.text).width;
+    ctx.restore();
+    return { x: shape.x, y: shape.y - shape.fontSize, w: Math.max(20, w), h: shape.fontSize * 1.2 };
+  }
+  return { x: 0, y: 0, w: 0, h: 0 };
+}
 
+function getHandles(shape) {
+  if (shape.type === 'arrow') {
+    return [
+      { id: 'start', x: shape.x1, y: shape.y1 },
+      { id: 'end', x: shape.x2, y: shape.y2 }
+    ];
+  }
+  const b = getBounds(shape);
+  return [
+    { id: 'nw', x: b.x, y: b.y },
+    { id: 'ne', x: b.x + b.w, y: b.y },
+    { id: 'sw', x: b.x, y: b.y + b.h },
+    { id: 'se', x: b.x + b.w, y: b.y + b.h }
+  ];
+}
+
+function hitTestHandle(shape, x, y) {
+  const handles = getHandles(shape);
+  const r = 10;
+  for (const h of handles) {
+    if (Math.hypot(x - h.x, y - h.y) <= r) return h.id;
+  }
+  return null;
+}
+
+function hitTestShape(shape, x, y) {
+  const pad = 10;
+  const b = getBounds(shape);
+  return x >= b.x - pad && x <= b.x + b.w + pad && y >= b.y - pad && y <= b.y + b.h + pad;
+}
+
+function drawShape(shape) {
   ctx.save();
-  ctx.strokeStyle = currentColor;
-  ctx.fillStyle = currentColor;
-  ctx.lineWidth = currentWidth;
+  ctx.strokeStyle = shape.color;
+  ctx.fillStyle = shape.color;
+  ctx.lineWidth = shape.width;
   ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
 
-  ctx.beginPath();
-  ctx.moveTo(fromX, fromY);
-  ctx.lineTo(toX, toY);
-  ctx.stroke();
+  if (shape.type === 'arrow') {
+    const headLength = Math.max(12, shape.width * 3.5);
+    const angle = Math.atan2(shape.y2 - shape.y1, shape.x2 - shape.x1);
+    ctx.beginPath();
+    ctx.moveTo(shape.x1, shape.y1);
+    ctx.lineTo(shape.x2, shape.y2);
+    ctx.stroke();
 
-  ctx.beginPath();
-  ctx.moveTo(toX, toY);
-  ctx.lineTo(
-    toX - headLength * Math.cos(angle - Math.PI / 6),
-    toY - headLength * Math.sin(angle - Math.PI / 6)
-  );
-  ctx.lineTo(
-    toX - headLength * Math.cos(angle + Math.PI / 6),
-    toY - headLength * Math.sin(angle + Math.PI / 6)
-  );
-  ctx.closePath();
-  ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(shape.x2, shape.y2);
+    ctx.lineTo(
+      shape.x2 - headLength * Math.cos(angle - Math.PI / 6),
+      shape.y2 - headLength * Math.sin(angle - Math.PI / 6)
+    );
+    ctx.lineTo(
+      shape.x2 - headLength * Math.cos(angle + Math.PI / 6),
+      shape.y2 - headLength * Math.sin(angle + Math.PI / 6)
+    );
+    ctx.closePath();
+    ctx.fill();
+  } else if (shape.type === 'rect') {
+    ctx.strokeRect(shape.x1, shape.y1, shape.x2 - shape.x1, shape.y2 - shape.y1);
+  } else if (shape.type === 'pen' || shape.type === 'highlighter') {
+    if (shape.type === 'highlighter') {
+      ctx.globalAlpha = 0.35;
+      ctx.lineWidth = shape.width * 3;
+    }
+    if (shape.points.length > 0) {
+      ctx.beginPath();
+      ctx.moveTo(shape.points[0].x, shape.points[0].y);
+      for (let i = 1; i < shape.points.length; i++) {
+        ctx.lineTo(shape.points[i].x, shape.points[i].y);
+      }
+      ctx.stroke();
+    }
+  } else if (shape.type === 'text') {
+    ctx.font = `600 ${shape.fontSize}px sans-serif`;
+    ctx.fillText(shape.text, shape.x, shape.y);
+  }
   ctx.restore();
 }
 
-function drawRect(x1, y1, x2, y2) {
+function drawSelectionUI(shape) {
+  const b = getBounds(shape);
   ctx.save();
-  ctx.strokeStyle = currentColor;
-  ctx.lineWidth = currentWidth;
-  ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+  ctx.strokeStyle = '#3b82f6';
+  ctx.lineWidth = 1.5;
+  ctx.setLineDash([5, 4]);
+  if (shape.type !== 'arrow') {
+    ctx.strokeRect(b.x - 4, b.y - 4, b.w + 8, b.h + 8);
+  }
+  ctx.setLineDash([]);
+
+  for (const h of getHandles(shape)) {
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#3b82f6';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(h.x, h.y, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+  }
   ctx.restore();
 }
 
-// Receive screenshot from main process
+function render(includeSelection = true) {
+  if (!baseImage) return;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(baseImage, 0, 0);
+
+  for (const shape of annotations) {
+    drawShape(shape);
+  }
+  if (draftShape) {
+    drawShape(draftShape);
+  }
+  if (includeSelection && selectedId) {
+    const sel = annotations.find((s) => s.id === selectedId);
+    if (sel) drawSelectionUI(sel);
+  }
+}
+
 window.electronAPI.onScreenshotCaptured((dataUrl) => {
   const img = new Image();
   img.onload = () => {
     baseImage = img;
     canvas.width = img.width;
     canvas.height = img.height;
-    ctx.drawImage(img, 0, 0);
+    annotations = [];
     history.length = 0;
-    saveHistory();
+    history.push([]);
+    redoStack.length = 0;
+    selectedId = null;
+    render();
   };
   img.src = dataUrl;
 });
 
-// Tool selection
-document.querySelectorAll('.tool-btn').forEach((btn) => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('.tool-btn').forEach((b) => b.classList.remove('active'));
-    btn.classList.add('active');
-    currentTool = btn.dataset.tool;
+function setActiveTool(tool) {
+  currentTool = tool;
+  document.querySelectorAll('.tool-btn').forEach((b) => {
+    b.classList.toggle('active', b.dataset.tool === tool);
   });
+  canvas.style.cursor = tool === 'select' ? 'default' : 'crosshair';
+  if (tool !== 'select') {
+    selectedId = null;
+    render();
+  }
+}
+
+document.querySelectorAll('.tool-btn').forEach((btn) => {
+  btn.addEventListener('click', () => setActiveTool(btn.dataset.tool));
 });
 
-// Color selection
 document.querySelectorAll('.color-dot').forEach((dot) => {
   dot.addEventListener('click', () => {
     document.querySelectorAll('.color-dot').forEach((d) => d.classList.remove('active'));
     dot.classList.add('active');
     currentColor = dot.dataset.color;
+    if (selectedId) {
+      const sel = annotations.find((s) => s.id === selectedId);
+      if (sel) {
+        sel.color = currentColor;
+        saveHistory();
+        render();
+      }
+    }
   });
 });
 
 strokeInput.addEventListener('input', (e) => {
   currentWidth = Number(e.target.value);
+  if (selectedId) {
+    const sel = annotations.find((s) => s.id === selectedId);
+    if (sel) {
+      if (sel.type === 'text') {
+        sel.fontSize = Math.max(16, currentWidth * 4);
+      } else {
+        sel.width = currentWidth;
+      }
+      render();
+    }
+  }
 });
 
-// Canvas mouse events
+strokeInput.addEventListener('change', () => {
+  if (selectedId) saveHistory();
+});
+
 canvas.addEventListener('mousedown', (e) => {
   const { x, y } = getCanvasCoords(e);
+
+  if (currentTool === 'select') {
+    if (selectedId) {
+      const sel = annotations.find((s) => s.id === selectedId);
+      if (sel) {
+        const handleId = hitTestHandle(sel, x, y);
+        if (handleId) {
+          isDrawing = true;
+          dragMode = 'handle';
+          activeHandle = handleId;
+          dragStart = { x, y };
+          snapshotBeforeDrag = cloneAnnotations(sel);
+          return;
+        }
+      }
+    }
+
+    let found = null;
+    for (let i = annotations.length - 1; i >= 0; i--) {
+      if (hitTestShape(annotations[i], x, y)) {
+        found = annotations[i];
+        break;
+      }
+    }
+
+    if (found) {
+      selectedId = found.id;
+      isDrawing = true;
+      dragMode = 'move';
+      dragStart = { x, y };
+      snapshotBeforeDrag = cloneAnnotations(found);
+      render();
+    } else {
+      selectedId = null;
+      render();
+    }
+    return;
+  }
 
   if (currentTool === 'text') {
     const rect = canvas.getBoundingClientRect();
@@ -161,23 +347,13 @@ canvas.addEventListener('mousedown', (e) => {
   }
 
   isDrawing = true;
-  startX = x;
-  startY = y;
-  snapshot = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  dragMode = 'draw';
+  const id = Date.now() + Math.random();
 
-  if (currentTool === 'pen' || currentTool === 'highlighter') {
-    ctx.save();
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.strokeStyle = currentColor;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    if (currentTool === 'highlighter') {
-      ctx.globalAlpha = 0.35;
-      ctx.lineWidth = currentWidth * 3;
-    } else {
-      ctx.lineWidth = currentWidth;
-    }
+  if (currentTool === 'arrow' || currentTool === 'rect') {
+    draftShape = { id, type: currentTool, color: currentColor, width: currentWidth, x1: x, y1: y, x2: x, y2: y };
+  } else if (currentTool === 'pen' || currentTool === 'highlighter') {
+    draftShape = { id, type: currentTool, color: currentColor, width: currentWidth, points: [{ x, y }] };
   }
 });
 
@@ -185,41 +361,101 @@ canvas.addEventListener('mousemove', (e) => {
   if (!isDrawing) return;
   const { x, y } = getCanvasCoords(e);
 
-  if (currentTool === 'pen' || currentTool === 'highlighter') {
-    ctx.lineTo(x, y);
-    ctx.stroke();
-  } else {
-    ctx.putImageData(snapshot, 0, 0);
-    if (currentTool === 'arrow') {
-      drawArrow(startX, startY, x, y);
-    } else if (currentTool === 'rect') {
-      drawRect(startX, startY, x, y);
+  if (dragMode === 'draw' && draftShape) {
+    if (draftShape.type === 'arrow' || draftShape.type === 'rect') {
+      draftShape.x2 = x;
+      draftShape.y2 = y;
+    } else if (draftShape.type === 'pen' || draftShape.type === 'highlighter') {
+      draftShape.points.push({ x, y });
     }
+    render();
+    return;
+  }
+
+  const sel = annotations.find((s) => s.id === selectedId);
+  if (!sel || !snapshotBeforeDrag) return;
+
+  if (dragMode === 'move') {
+    const dx = x - dragStart.x;
+    const dy = y - dragStart.y;
+    if (sel.type === 'arrow' || sel.type === 'rect') {
+      sel.x1 = snapshotBeforeDrag.x1 + dx;
+      sel.y1 = snapshotBeforeDrag.y1 + dy;
+      sel.x2 = snapshotBeforeDrag.x2 + dx;
+      sel.y2 = snapshotBeforeDrag.y2 + dy;
+    } else if (sel.type === 'pen' || sel.type === 'highlighter') {
+      sel.points = snapshotBeforeDrag.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
+    } else if (sel.type === 'text') {
+      sel.x = snapshotBeforeDrag.x + dx;
+      sel.y = snapshotBeforeDrag.y + dy;
+    }
+    render();
+  } else if (dragMode === 'handle') {
+    if (sel.type === 'arrow') {
+      if (activeHandle === 'start') {
+        sel.x1 = x;
+        sel.y1 = y;
+      } else {
+        sel.x2 = x;
+        sel.y2 = y;
+      }
+    } else if (sel.type === 'rect') {
+      const b = getBounds(snapshotBeforeDrag);
+      if (activeHandle.includes('w')) sel.x1 = x;
+      if (activeHandle.includes('e')) sel.x2 = x;
+      if (activeHandle.includes('n')) sel.y1 = y;
+      if (activeHandle.includes('s')) sel.y2 = y;
+      if (!activeHandle.includes('w') && !activeHandle.includes('e')) { sel.x1 = b.x; sel.x2 = b.x + b.w; }
+    } else if (sel.type === 'text') {
+      const dy = Math.abs(y - snapshotBeforeDrag.y);
+      sel.fontSize = Math.max(12, Math.round(dy));
+    } else if (sel.type === 'pen' || sel.type === 'highlighter') {
+      const b = getBounds(snapshotBeforeDrag);
+      const scaleX = Math.max(0.2, (x - b.x) / Math.max(1, b.w));
+      const scaleY = Math.max(0.2, (y - b.y) / Math.max(1, b.h));
+      sel.points = snapshotBeforeDrag.points.map((p) => ({
+        x: b.x + (p.x - b.x) * scaleX,
+        y: b.y + (p.y - b.y) * scaleY
+      }));
+    }
+    render();
   }
 });
 
 canvas.addEventListener('mouseup', () => {
   if (!isDrawing) return;
   isDrawing = false;
-  if (currentTool === 'pen' || currentTool === 'highlighter') {
-    ctx.restore();
+
+  if (dragMode === 'draw' && draftShape) {
+    annotations.push(draftShape);
+    draftShape = null;
+    saveHistory();
+    render();
+  } else if (dragMode === 'move' || dragMode === 'handle') {
+    saveHistory();
   }
-  saveHistory();
+
+  dragMode = null;
+  activeHandle = null;
+  snapshotBeforeDrag = null;
 });
 
-// Text input commit
 textInput.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') {
     const text = textInput.value.trim();
     if (text) {
-      const x = Number(textInput.dataset.canvasX);
-      const y = Number(textInput.dataset.canvasY);
-      ctx.save();
-      ctx.fillStyle = currentColor;
-      ctx.font = `600 ${Math.max(18, currentWidth * 4)}px sans-serif`;
-      ctx.fillText(text, x, y);
-      ctx.restore();
+      annotations.push({
+        id: Date.now() + Math.random(),
+        type: 'text',
+        color: currentColor,
+        width: currentWidth,
+        fontSize: Math.max(18, currentWidth * 4),
+        x: Number(textInput.dataset.canvasX),
+        y: Number(textInput.dataset.canvasY),
+        text
+      });
       saveHistory();
+      render();
     }
     textInput.classList.add('hidden');
   } else if (e.key === 'Escape') {
@@ -227,25 +463,21 @@ textInput.addEventListener('keydown', (e) => {
   }
 });
 
-// Actions
 async function handleCopy() {
+  render(false);
   const dataUrl = canvas.toDataURL('image/png');
+  render(true);
   const res = await window.electronAPI.copyImage(dataUrl);
-  if (res.ok) {
-    showToast('Captura copiada al portapapeles');
-  } else {
-    showToast('Error al copiar la captura');
-  }
+  showToast(res.ok ? 'Captura copiada al portapapeles' : 'Error al copiar la captura');
 }
 
 async function handleSave() {
+  render(false);
   const dataUrl = canvas.toDataURL('image/png');
+  render(true);
   const res = await window.electronAPI.saveImage(dataUrl);
-  if (res.ok) {
-    showToast('Captura guardada correctamente');
-  } else if (!res.canceled) {
-    showToast('Error al guardar la captura');
-  }
+  if (res.ok) showToast('Captura guardada correctamente');
+  else if (!res.canceled) showToast('Error al guardar la captura');
 }
 
 document.getElementById('btn-undo').addEventListener('click', undo);
@@ -256,7 +488,6 @@ document.getElementById('btn-close').addEventListener('click', () => {
   window.electronAPI.closeEditor();
 });
 
-// Keyboard shortcuts
 document.addEventListener('keydown', (e) => {
   if (document.activeElement === textInput) return;
 
@@ -272,6 +503,14 @@ document.addEventListener('keydown', (e) => {
   } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
     e.preventDefault();
     handleSave();
+  } else if ((e.key === 'Delete' || e.key === 'Backspace') && selectedId) {
+    e.preventDefault();
+    annotations = annotations.filter((s) => s.id !== selectedId);
+    selectedId = null;
+    saveHistory();
+    render();
+  } else if (e.key.toLowerCase() === 'v') {
+    setActiveTool('select');
   } else if (e.key === 'Escape') {
     window.electronAPI.closeEditor();
   }
