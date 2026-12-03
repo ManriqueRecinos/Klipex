@@ -72,6 +72,7 @@
       border-radius: 10px;
       box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
       z-index: 30;
+      cursor: grab;
     }
     .tb-btn {
       padding: 5px 8px;
@@ -429,6 +430,36 @@
     document.getElementById('btn-copy').addEventListener('click', doCopy);
     document.getElementById('btn-save').addEventListener('click', doSave);
     document.getElementById('btn-close').addEventListener('click', () => window.electronAPI.cancelCrop());
+
+    // Drag floating toolbar freely
+    let isDraggingToolbar = false;
+    let tbOffsetX = 0;
+    let tbOffsetY = 0;
+
+    toolbar.addEventListener('mousedown', (e) => {
+      if (e.target.closest('button')) return;
+      isDraggingToolbar = true;
+      toolbar.style.cursor = 'grabbing';
+      const rect = toolbar.getBoundingClientRect();
+      tbOffsetX = e.clientX - rect.left;
+      tbOffsetY = e.clientY - rect.top;
+      e.stopPropagation();
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!isDraggingToolbar) return;
+      const newLeft = Math.min(window.innerWidth - toolbar.offsetWidth - 8, Math.max(8, e.clientX - tbOffsetX));
+      const newTop = Math.min(window.innerHeight - toolbar.offsetHeight - 8, Math.max(8, e.clientY - tbOffsetY));
+      toolbar.style.left = `${newLeft}px`;
+      toolbar.style.top = `${newTop}px`;
+    });
+
+    window.addEventListener('mouseup', () => {
+      if (isDraggingToolbar) {
+        isDraggingToolbar = false;
+        toolbar.style.cursor = 'grab';
+      }
+    });
 
     window.addEventListener('keydown', (e) => {
       if (document.activeElement === inlineText) return;
