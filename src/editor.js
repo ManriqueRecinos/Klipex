@@ -13,6 +13,7 @@ let startX = 0;
 let startY = 0;
 let snapshot = null;
 const history = [];
+const redoStack = [];
 
 function showToast(message) {
   toastEl.textContent = message;
@@ -26,6 +27,7 @@ function showToast(message) {
 function saveHistory() {
   if (canvas.width === 0 || canvas.height === 0) return;
   history.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
+  redoStack.length = 0;
   if (history.length > 30) {
     history.shift();
   }
@@ -33,9 +35,18 @@ function saveHistory() {
 
 function undo() {
   if (history.length > 1) {
-    history.pop();
+    const popped = history.pop();
+    redoStack.push(popped);
     const prev = history[history.length - 1];
     ctx.putImageData(prev, 0, 0);
+  }
+}
+
+function redo() {
+  if (redoStack.length > 0) {
+    const next = redoStack.pop();
+    history.push(next);
+    ctx.putImageData(next, 0, 0);
   }
 }
 
@@ -44,6 +55,7 @@ function clearAnnotations() {
   ctx.clearRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(baseImage, 0, 0);
   history.length = 0;
+  redoStack.length = 0;
   saveHistory();
 }
 
@@ -251,6 +263,9 @@ document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
     e.preventDefault();
     undo();
+  } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+    e.preventDefault();
+    redo();
   } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
     e.preventDefault();
     handleCopy();
