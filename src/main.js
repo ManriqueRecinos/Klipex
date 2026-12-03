@@ -277,6 +277,8 @@ async function startRegionCapture() {
       }
     });
 
+    cropWindow.setAlwaysOnTop(true, 'screen-saver');
+    cropWindow.setBounds(targetDisplay.bounds);
     cropWindow.setFullScreen(true);
     cropWindow.loadFile(path.join(__dirname, 'crop.html'));
     cropWindow.webContents.once('did-finish-load', () => {
