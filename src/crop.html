@@ -135,28 +135,32 @@
   <div class="hint" id="hint">Arrastra para seleccionar el área · Esc para cancelar</div>
 
   <div id="floating-toolbar">
-    <div class="tb-drag" id="tb-drag" title="Mantén presionado para mover">⋮⋮</div>
-    <button class="tb-btn active" data-tool="arrow" title="Flecha">↗</button>
-    <button class="tb-btn" data-tool="rect" title="Recuadro">▢</button>
-    <button class="tb-btn" data-tool="pen" title="Lápiz">✎</button>
-    <button class="tb-btn" data-tool="text" title="Texto">T</button>
-    <button class="tb-btn" data-tool="step" title="1,2,3">1,2,3</button>
-    <button class="tb-btn" data-tool="blur" title="Opacar">▦</button>
+    <button type="button" class="tb-drag" id="tb-drag" title="Mantén presionado para mover">
+      <i data-lucide="grip-vertical" style="width:16px;height:16px;"></i>
+    </button>
+    <button class="tb-btn active" data-tool="arrow" title="Flecha"><i data-lucide="arrow-up-right" style="width:15px;height:15px;"></i></button>
+    <button class="tb-btn" data-tool="rect" title="Recuadro"><i data-lucide="square" style="width:15px;height:15px;"></i></button>
+    <button class="tb-btn" data-tool="pen" title="Lápiz"><i data-lucide="pencil" style="width:15px;height:15px;"></i></button>
+    <button class="tb-btn" data-tool="text" title="Texto"><i data-lucide="type" style="width:15px;height:15px;"></i></button>
+    <button class="tb-btn" data-tool="step" title="1,2,3"><i data-lucide="list-ordered" style="width:15px;height:15px;"></i></button>
+    <button class="tb-btn" data-tool="blur" title="Opacar"><i data-lucide="grid-3x3" style="width:15px;height:15px;"></i></button>
     <div class="tb-sep"></div>
     <button class="color-dot active" data-color="#ef4444" style="background:#ef4444"></button>
     <button class="color-dot" data-color="#facc15" style="background:#facc15"></button>
     <button class="color-dot" data-color="#22c55e" style="background:#22c55e"></button>
     <button class="color-dot" data-color="#3b82f6" style="background:#3b82f6"></button>
     <div class="tb-sep"></div>
-    <button class="tb-btn" id="btn-undo" title="Deshacer (Ctrl+Z)">↶</button>
-    <button class="tb-btn active" id="btn-copy" title="Copiar (Ctrl+C)">Copiar</button>
-    <button class="tb-btn success" id="btn-save" title="Guardar PNG (Ctrl+S)">Guardar</button>
-    <button class="tb-btn danger" id="btn-close" title="Cancelar (Esc)">✕</button>
+    <button class="tb-btn" id="btn-undo" title="Deshacer (Ctrl+Z)"><i data-lucide="undo-2" style="width:15px;height:15px;"></i></button>
+    <button class="tb-btn active" id="btn-copy" title="Copiar (Ctrl+C)"><i data-lucide="copy" style="width:14px;height:14px;"></i> Copiar</button>
+    <button class="tb-btn success" id="btn-save" title="Guardar PNG (Ctrl+S)"><i data-lucide="save" style="width:14px;height:14px;"></i> Guardar</button>
+    <button class="tb-btn danger" id="btn-close" title="Cancelar (Esc)"><i data-lucide="x" style="width:15px;height:15px;"></i></button>
   </div>
 
   <input id="inline-text" type="text" placeholder="Escribe y Enter..." />
 
+  <script src="./vendor/lucide.min.js"></script>
   <script>
+    if (window.lucide) window.lucide.createIcons();
     const bgCanvas = document.getElementById('bg-canvas');
     const bgCtx = bgCanvas.getContext('2d');
     const drawCanvas = document.getElementById('draw-canvas');

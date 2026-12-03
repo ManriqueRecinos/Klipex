@@ -553,6 +553,20 @@ document.getElementById('btn-close').addEventListener('click', () => {
   window.electronAPI.closeEditor();
 });
 
+document.getElementById('win-min').addEventListener('click', () => window.electronAPI.windowMinimize());
+document.getElementById('win-max').addEventListener('click', () => window.electronAPI.windowMaximize());
+document.getElementById('win-close').addEventListener('click', () => window.electronAPI.closeEditor());
+
+document.getElementById('menu-copy').addEventListener('click', handleCopy);
+document.getElementById('menu-save').addEventListener('click', handleSave);
+document.getElementById('menu-close').addEventListener('click', () => window.electronAPI.closeEditor());
+document.getElementById('menu-undo').addEventListener('click', undo);
+document.getElementById('menu-redo').addEventListener('click', redo);
+document.getElementById('menu-clear').addEventListener('click', clearAnnotations);
+document.getElementById('menu-shortcuts').addEventListener('click', () => {
+  showToast('Alt+S: Recorte · Ctrl+Shift+S: Pantalla completa');
+});
+
 document.addEventListener('keydown', (e) => {
   if (document.activeElement === textInput) return;
 

@@ -407,6 +407,18 @@ ipcMain.on('close-editor', () => {
   }
 });
 
+ipcMain.on('editor-minimize', () => {
+  if (editorWindow && !editorWindow.isDestroyed()) {
+    editorWindow.minimize();
+  }
+});
+
+ipcMain.on('editor-maximize', () => {
+  if (editorWindow && !editorWindow.isDestroyed()) {
+    editorWindow.isMaximized() ? editorWindow.unmaximize() : editorWindow.maximize();
+  }
+});
+
 ipcMain.handle('copy-image', async (_event, dataUrl) => {
   try {
     const img = nativeImage.createFromDataURL(dataUrl);

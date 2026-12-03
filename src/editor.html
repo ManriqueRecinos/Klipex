@@ -7,6 +7,46 @@
   <link rel="stylesheet" href="editor.css" />
 </head>
 <body>
+  <div class="titlebar">
+    <div class="titlebar-left">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span>ScreenShot Editor</span>
+      </div>
+      <nav class="menubar">
+        <div class="menu-item">
+          <button class="menu-trigger">Archivo</button>
+          <div class="menu-dropdown">
+            <button id="menu-copy">Copiar al portapapeles <span>Ctrl+C</span></button>
+            <button id="menu-save">Guardar como PNG <span>Ctrl+S</span></button>
+            <hr />
+            <button id="menu-close">Cerrar editor <span>Esc</span></button>
+          </div>
+        </div>
+        <div class="menu-item">
+          <button class="menu-trigger">Edición</button>
+          <div class="menu-dropdown">
+            <button id="menu-undo">Deshacer <span>Ctrl+Z</span></button>
+            <button id="menu-redo">Rehacer <span>Ctrl+Y</span></button>
+            <hr />
+            <button id="menu-clear">Limpiar todo</button>
+          </div>
+        </div>
+        <div class="menu-item">
+          <button class="menu-trigger">Configuración</button>
+          <div class="menu-dropdown">
+            <button id="menu-shortcuts">Atajos: Alt+S (Recorte) · Ctrl+Shift+S (Pantalla)</button>
+          </div>
+        </div>
+      </nav>
+    </div>
+    <div class="window-controls">
+      <button id="win-min" class="win-btn" title="Minimizar">—</button>
+      <button id="win-max" class="win-btn" title="Maximizar / Restaurar">▢</button>
+      <button id="win-close" class="win-btn danger" title="Cerrar">✕</button>
+    </div>
+  </div>
+
   <header class="topbar">
     <div class="brand">
       <span class="brand-dot"></span>

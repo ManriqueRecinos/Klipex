@@ -5,6 +5,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   minimizeToolbar: () => ipcRenderer.send('minimize-toolbar'),
   quitApp: () => ipcRenderer.send('quit-app'),
   closeEditor: () => ipcRenderer.send('close-editor'),
+  windowMinimize: () => ipcRenderer.send('editor-minimize'),
+  windowMaximize: () => ipcRenderer.send('editor-maximize'),
   copyImage: (dataUrl) => ipcRenderer.invoke('copy-image', dataUrl),
   saveImage: (dataUrl) => ipcRenderer.invoke('save-image', dataUrl),
   onScreenshotCaptured: (callback) => {
