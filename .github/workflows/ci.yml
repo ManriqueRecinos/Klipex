@@ -31,4 +31,5 @@ jobs:
         run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Syntax check
-        run: node --check src/main.js src/preload.js src/editor.js
+        run: |
+          for f in src/main.js src/preload.js src/editor.js; do node --check "$f"; done
