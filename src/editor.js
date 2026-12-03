@@ -12,6 +12,7 @@ let currentWidth = 4;
 let annotations = [];
 const history = [[]];
 const redoStack = [];
+let stepCounter = 1;
 
 let selectedId = null;
 let isDrawing = false;
@@ -62,6 +63,7 @@ function redo() {
 function clearAnnotations() {
   annotations = [];
   selectedId = null;
+  stepCounter = 1;
   saveHistory();
   render();
 }
@@ -77,12 +79,16 @@ function getCanvasCoords(e) {
 }
 
 function getBounds(shape) {
-  if (shape.type === 'arrow' || shape.type === 'rect') {
+  if (shape.type === 'arrow' || shape.type === 'rect' || shape.type === 'blur') {
     const minX = Math.min(shape.x1, shape.x2);
     const minY = Math.min(shape.y1, shape.y2);
     const maxX = Math.max(shape.x1, shape.x2);
     const maxY = Math.max(shape.y1, shape.y2);
     return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
+  }
+  if (shape.type === 'step') {
+    const r = shape.radius || 18;
+    return { x: shape.x - r, y: shape.y - r, w: r * 2, h: r * 2 };
   }
   if (shape.type === 'pen' || shape.type === 'highlighter') {
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -181,6 +187,38 @@ function drawShape(shape) {
   } else if (shape.type === 'text') {
     ctx.font = `600 ${shape.fontSize}px sans-serif`;
     ctx.fillText(shape.text, shape.x, shape.y);
+  } else if (shape.type === 'step') {
+    const r = shape.radius || 18;
+    ctx.beginPath();
+    ctx.arc(shape.x, shape.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = shape.color;
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = '#ffffff';
+    ctx.stroke();
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `700 ${Math.round(r * 1.05)}px sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(String(shape.number), shape.x, shape.y + 1);
+  } else if (shape.type === 'blur' && baseImage) {
+    const bx = Math.min(shape.x1, shape.x2);
+    const by = Math.min(shape.y1, shape.y2);
+    const bw = Math.abs(shape.x2 - shape.x1);
+    const bh = Math.abs(shape.y2 - shape.y1);
+    if (bw > 4 && bh > 4) {
+      const pixelSize = Math.max(8, shape.width * 3);
+      const smallW = Math.max(1, Math.floor(bw / pixelSize));
+      const smallH = Math.max(1, Math.floor(bh / pixelSize));
+      const off = document.createElement('canvas');
+      off.width = smallW;
+      off.height = smallH;
+      const octx = off.getContext('2d');
+      octx.drawImage(baseImage, bx, by, bw, bh, 0, 0, smallW, smallH);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(off, 0, 0, smallW, smallH, bx, by, bw, bh);
+      ctx.imageSmoothingEnabled = true;
+    }
   }
   ctx.restore();
 }
@@ -346,11 +384,27 @@ canvas.addEventListener('mousedown', (e) => {
     return;
   }
 
+  if (currentTool === 'step') {
+    annotations.push({
+      id: Date.now() + Math.random(),
+      type: 'step',
+      color: currentColor,
+      width: currentWidth,
+      radius: Math.max(14, currentWidth * 3.5),
+      number: stepCounter++,
+      x,
+      y
+    });
+    saveHistory();
+    render();
+    return;
+  }
+
   isDrawing = true;
   dragMode = 'draw';
   const id = Date.now() + Math.random();
 
-  if (currentTool === 'arrow' || currentTool === 'rect') {
+  if (currentTool === 'arrow' || currentTool === 'rect' || currentTool === 'blur') {
     draftShape = { id, type: currentTool, color: currentColor, width: currentWidth, x1: x, y1: y, x2: x, y2: y };
   } else if (currentTool === 'pen' || currentTool === 'highlighter') {
     draftShape = { id, type: currentTool, color: currentColor, width: currentWidth, points: [{ x, y }] };
@@ -362,7 +416,7 @@ canvas.addEventListener('mousemove', (e) => {
   const { x, y } = getCanvasCoords(e);
 
   if (dragMode === 'draw' && draftShape) {
-    if (draftShape.type === 'arrow' || draftShape.type === 'rect') {
+    if (draftShape.type === 'arrow' || draftShape.type === 'rect' || draftShape.type === 'blur') {
       draftShape.x2 = x;
       draftShape.y2 = y;
     } else if (draftShape.type === 'pen' || draftShape.type === 'highlighter') {
@@ -378,14 +432,14 @@ canvas.addEventListener('mousemove', (e) => {
   if (dragMode === 'move') {
     const dx = x - dragStart.x;
     const dy = y - dragStart.y;
-    if (sel.type === 'arrow' || sel.type === 'rect') {
+    if (sel.type === 'arrow' || sel.type === 'rect' || sel.type === 'blur') {
       sel.x1 = snapshotBeforeDrag.x1 + dx;
       sel.y1 = snapshotBeforeDrag.y1 + dy;
       sel.x2 = snapshotBeforeDrag.x2 + dx;
       sel.y2 = snapshotBeforeDrag.y2 + dy;
     } else if (sel.type === 'pen' || sel.type === 'highlighter') {
       sel.points = snapshotBeforeDrag.points.map((p) => ({ x: p.x + dx, y: p.y + dy }));
-    } else if (sel.type === 'text') {
+    } else if (sel.type === 'text' || sel.type === 'step') {
       sel.x = snapshotBeforeDrag.x + dx;
       sel.y = snapshotBeforeDrag.y + dy;
     }
@@ -399,13 +453,15 @@ canvas.addEventListener('mousemove', (e) => {
         sel.x2 = x;
         sel.y2 = y;
       }
-    } else if (sel.type === 'rect') {
+    } else if (sel.type === 'rect' || sel.type === 'blur') {
       const b = getBounds(snapshotBeforeDrag);
       if (activeHandle.includes('w')) sel.x1 = x;
       if (activeHandle.includes('e')) sel.x2 = x;
       if (activeHandle.includes('n')) sel.y1 = y;
       if (activeHandle.includes('s')) sel.y2 = y;
       if (!activeHandle.includes('w') && !activeHandle.includes('e')) { sel.x1 = b.x; sel.x2 = b.x + b.w; }
+    } else if (sel.type === 'step') {
+      sel.radius = Math.max(12, Math.round(Math.hypot(x - sel.x, y - sel.y)));
     } else if (sel.type === 'text') {
       const dy = Math.abs(y - snapshotBeforeDrag.y);
       sel.fontSize = Math.max(12, Math.round(dy));
