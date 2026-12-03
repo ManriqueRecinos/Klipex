@@ -11,10 +11,12 @@ const {
   Tray,
   Menu,
   systemPreferences,
-  shell
+  shell,
+  session
 } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const { pathToFileURL } = require('url');
 const { loadSettings, updateSettings, checkForUpdates } = require('./updater');
 
 const isMac = process.platform === 'darwin';
@@ -407,8 +409,44 @@ function openEditorWindow(dataUrl) {
   });
 }
 
+const APP_SRC_FILE_URL_PREFIX = pathToFileURL(path.resolve(__dirname) + path.sep).href;
+const MAX_PNG_DATA_URL_LENGTH = 80 * 1024 * 1024; // 80 MB máx
+
+function isTrustedSender(event) {
+  try {
+    const senderUrl = event?.senderFrame?.url || event?.sender?.getURL() || '';
+    return senderUrl.startsWith(APP_SRC_FILE_URL_PREFIX);
+  } catch (_err) {
+    return false;
+  }
+}
+
+function isValidPngDataUrl(dataUrl) {
+  return (
+    typeof dataUrl === 'string' &&
+    dataUrl.startsWith('data:image/png;base64,') &&
+    dataUrl.length > 22 &&
+    dataUrl.length <= MAX_PNG_DATA_URL_LENGTH
+  );
+}
+
+app.on('web-contents-created', (_event, contents) => {
+  contents.on('will-navigate', (event) => {
+    event.preventDefault();
+  });
+  contents.setWindowOpenHandler(() => ({ action: 'deny' }));
+});
+
 if (hasSingleInstanceLock) {
   app.whenReady().then(async () => {
+    // Bloquear todos los permisos web innecesarios y cualquier conexión saliente desde las vistas HTML
+    session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
+    session.defaultSession.setPermissionCheckHandler(() => false);
+    session.defaultSession.webRequest.onBeforeRequest((details, callback) => {
+      const allowed = details.url.startsWith('file:') || details.url.startsWith('data:') || details.url.startsWith('devtools:');
+      callback({ cancel: !allowed });
+    });
+
     setupMacAppMenu();
     createTray();
 
@@ -463,35 +501,41 @@ app.on('window-all-closed', () => {
 });
 
 // IPC Handlers
-ipcMain.on('check-updates', () => {
+ipcMain.on('check-updates', (event) => {
+  if (!isTrustedSender(event)) return;
   checkForUpdates({ manual: true });
 });
 
-ipcMain.on('trigger-capture', () => {
+ipcMain.on('trigger-capture', (event) => {
+  if (!isTrustedSender(event)) return;
   startRegionCapture();
 });
 
-ipcMain.on('crop-complete', (_event, dataUrl) => {
+ipcMain.on('crop-complete', (event, dataUrl) => {
+  if (!isTrustedSender(event) || !isValidPngDataUrl(dataUrl)) return;
   if (cropWindow && !cropWindow.isDestroyed()) {
     cropWindow.close();
   }
   openEditorWindow(dataUrl);
 });
 
-ipcMain.on('crop-cancel', () => {
+ipcMain.on('crop-cancel', (event) => {
+  if (!isTrustedSender(event)) return;
   if (cropWindow && !cropWindow.isDestroyed()) {
     cropWindow.close();
   }
 });
 
-ipcMain.on('picker-select', async (_event, sourceId) => {
+ipcMain.on('picker-select', async (event, sourceId) => {
+  if (!isTrustedSender(event) || typeof sourceId !== 'string' || sourceId.length > 128) return;
   if (pickerWindow && !pickerWindow.isDestroyed()) {
     pickerWindow.close();
   }
   await captureDisplayBySourceId(sourceId);
 });
 
-ipcMain.on('picker-cancel', () => {
+ipcMain.on('picker-cancel', (event) => {
+  if (!isTrustedSender(event)) return;
   if (pickerWindow && !pickerWindow.isDestroyed()) {
     pickerWindow.close();
   }
@@ -717,35 +761,43 @@ async function captureDisplayBySourceId(sourceId) {
   }
 }
 
-ipcMain.on('quit-app', () => {
+ipcMain.on('quit-app', (event) => {
+  if (!isTrustedSender(event)) return;
   app.quit();
 });
 
-ipcMain.on('minimize-toolbar', () => {
+ipcMain.on('minimize-toolbar', (event) => {
+  if (!isTrustedSender(event)) return;
   if (toolbarWindow && !toolbarWindow.isDestroyed()) {
     toolbarWindow.hide();
   }
 });
 
-ipcMain.on('close-editor', () => {
+ipcMain.on('close-editor', (event) => {
+  if (!isTrustedSender(event)) return;
   if (editorWindow && !editorWindow.isDestroyed()) {
     editorWindow.close();
   }
 });
 
-ipcMain.on('editor-minimize', () => {
+ipcMain.on('editor-minimize', (event) => {
+  if (!isTrustedSender(event)) return;
   if (editorWindow && !editorWindow.isDestroyed()) {
     editorWindow.minimize();
   }
 });
 
-ipcMain.on('editor-maximize', () => {
+ipcMain.on('editor-maximize', (event) => {
+  if (!isTrustedSender(event)) return;
   if (editorWindow && !editorWindow.isDestroyed()) {
     editorWindow.isMaximized() ? editorWindow.unmaximize() : editorWindow.maximize();
   }
 });
 
-ipcMain.handle('copy-image', async (_event, dataUrl) => {
+ipcMain.handle('copy-image', async (event, dataUrl) => {
+  if (!isTrustedSender(event) || !isValidPngDataUrl(dataUrl)) {
+    return { ok: false, error: 'Invalid image payload' };
+  }
   try {
     const img = nativeImage.createFromDataURL(dataUrl);
     clipboard.writeImage(img);
@@ -756,13 +808,17 @@ ipcMain.handle('copy-image', async (_event, dataUrl) => {
   }
 });
 
-ipcMain.handle('save-image', async (_event, dataUrl) => {
+ipcMain.handle('save-image', async (event, dataUrl) => {
+  if (!isTrustedSender(event) || !isValidPngDataUrl(dataUrl)) {
+    return { ok: false, error: 'Invalid image payload' };
+  }
   try {
     const now = new Date();
     const pad = (n) => String(n).padStart(2, '0');
     const defaultName = `ScreenShot-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}.png`;
 
-    const { canceled, filePath } = await dialog.showSaveDialog(editorWindow, {
+    const parentWin = BrowserWindow.fromWebContents(event.sender) || (editorWindow && !editorWindow.isDestroyed() ? editorWindow : undefined);
+    const { canceled, filePath } = await dialog.showSaveDialog(parentWin, {
       title: 'Guardar captura de pantalla',
       defaultPath: path.join(app.getPath('pictures'), defaultName),
       filters: [{ name: 'PNG Image', extensions: ['png'] }]
@@ -772,7 +828,7 @@ ipcMain.handle('save-image', async (_event, dataUrl) => {
       return { ok: false, canceled: true };
     }
 
-    const base64Data = dataUrl.replace(/^data:image\/png;base64,/, '');
+    const base64Data = dataUrl.slice('data:image/png;base64,'.length);
     fs.writeFileSync(filePath, Buffer.from(base64Data, 'base64'));
     return { ok: true, filePath };
   } catch (err) {

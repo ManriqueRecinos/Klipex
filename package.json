@@ -21,6 +21,9 @@
   ],
   "license": "MIT",
   "pnpm": {
+    "onlyBuiltDependencies": [
+      "electron"
+    ],
     "overrides": {
       "tar": "^8.0.2",
       "minimatch@>=7.0.0 <11.0.8": "^11.0.8"
@@ -34,6 +37,15 @@
     "appId": "com.manriquerecinos.screenshot",
     "productName": "ScreenShot",
     "icon": "assets/logo.png",
+    "asar": true,
+    "electronFuses": {
+      "runAsNode": false,
+      "enableCookieEncryption": true,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true
+    },
     "files": [
       "src/**/*",
       "assets/**/*",

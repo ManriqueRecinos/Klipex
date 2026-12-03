@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Seleccionar pantalla</title>
   <link rel="stylesheet" href="theme.css" />
@@ -83,10 +84,16 @@
       screens.forEach((scr, idx) => {
         const card = document.createElement('div');
         card.className = 'card';
-        card.innerHTML = `
-          <img src="${scr.thumbnail}" alt="${scr.name}" />
-          <span>${scr.name || `Pantalla ${idx + 1}`}</span>
-        `;
+        const imgEl = document.createElement('img');
+        if (typeof scr.thumbnail === 'string' && scr.thumbnail.startsWith('data:image/png;base64,')) {
+          imgEl.src = scr.thumbnail;
+        }
+        const labelText = typeof scr.name === 'string' && scr.name.trim() ? scr.name : `Pantalla ${idx + 1}`;
+        imgEl.alt = labelText;
+        const spanEl = document.createElement('span');
+        spanEl.textContent = labelText;
+        card.appendChild(imgEl);
+        card.appendChild(spanEl);
         card.addEventListener('click', () => {
           window.electronAPI.selectDisplay(scr.id);
         });

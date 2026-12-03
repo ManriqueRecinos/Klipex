@@ -85,12 +85,10 @@ CloseApplications=yes
 CloseApplicationsFilter=*.exe,*.dll
 RestartApplications=yes
 
-; Configuración condicional de firma digital (SignPath Foundation o signtool local)
-; Para compilar firmado pasar: ISCC.exe /DSignToolCmd="signtool.exe sign /tr http://timestamp.digicert.com /td sha256 /fd sha256 $f" build\installer.iss
-#ifdef SignToolCmd
-SignTool=customsign $f
-SignedUninstaller=yes
-#endif
+; Nota sobre firma digital:
+; La firma Authenticode + Timestamp RFC 3161 se aplica exclusivamente desde el
+; pipeline auditable de GitHub Actions / SignPath Foundation con signtool.exe oficial,
+; evitando ejecutar comandos arbitrarios inyectados por preprocesador.
 
 [Languages]
 Name: "spanish"; MessagesFile: "compiler:Languages\Spanish.isl"

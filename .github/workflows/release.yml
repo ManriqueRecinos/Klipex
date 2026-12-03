@@ -5,8 +5,9 @@ on:
     tags:
       - 'v*'
 
+# Mínimo privilegio por defecto: los jobs de compilación SOLO tienen lectura
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-windows:
@@ -14,6 +15,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -26,11 +29,10 @@ jobs:
           node-version: 22
           cache: 'pnpm'
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Install dependencies (postinstall scripts blocked)
+        run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Prepare optional Authenticode certificate (if configured)
-        id: cert
         shell: pwsh
         env:
           WINDOWS_PFX_BASE64: ${{ secrets.WINDOWS_PFX_BASE64 }}
@@ -40,10 +42,9 @@ jobs:
             $pfxPath = Join-Path $env:RUNNER_TEMP "codesign.pfx"
             [System.IO.File]::WriteAllBytes($pfxPath, [System.Convert]::FromBase64String($env:WINDOWS_PFX_BASE64))
             "WINDOWS_PFX_PATH=$pfxPath" | Out-File -FilePath $env:GITHUB_ENV -Append
-            "SIGNTOOL_COMMAND=signtool.exe sign /f `"$pfxPath`" /p `"$env:WINDOWS_PFX_PASSWORD`" /tr http://timestamp.digicert.com /td sha256 /fd sha256 `$f" | Out-File -FilePath $env:GITHUB_ENV -Append
-            Write-Host "Certificado Authenticode cargado con timestamp RFC 3161."
+            Write-Host "Certificado Authenticode cargado en memoria temporal."
           } else {
-            Write-Host "Sin certificado configurado aún; compilando instalador sin firma (listo para SignPath Foundation)."
+            Write-Host "Sin certificado local configurado; compilando instalador limpio (listo para SignPath Foundation)."
           }
 
       - name: Build Windows Inno Setup Installer & Portable
@@ -52,8 +53,15 @@ jobs:
           WINDOWS_PFX_PASSWORD: ${{ secrets.WINDOWS_PFX_PASSWORD }}
         run: pnpm dist:win
 
+      - name: Cleanup temporary certificate if present
+        if: always()
+        shell: pwsh
+        run: |
+          $pfxPath = Join-Path $env:RUNNER_TEMP "codesign.pfx"
+          if (Test-Path -LiteralPath $pfxPath) { Remove-Item -LiteralPath $pfxPath -Force }
+
       # =========================================================================
-      # Paso listo para SignPath Foundation (descomentar tras aprobar el proyecto
+      # Paso oficial para SignPath Foundation (descomentar tras aprobación
       # según las instrucciones en docs/SIGNPATH.md):
       #
       # - name: Submit installer to SignPath Foundation
@@ -70,7 +78,6 @@ jobs:
       # =========================================================================
 
       - name: Upload Windows artifacts
-        id: upload-win
         uses: actions/upload-artifact@v4
         with:
           name: release-windows
@@ -84,6 +91,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -96,8 +105,8 @@ jobs:
           node-version: 22
           cache: 'pnpm'
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Install dependencies (postinstall scripts blocked)
+        run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Build macOS packages (.dmg & .zip)
         env:
@@ -118,6 +127,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -130,8 +141,8 @@ jobs:
           node-version: 22
           cache: 'pnpm'
 
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+      - name: Install dependencies (postinstall scripts blocked)
+        run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Build Linux AppImage
         env:
@@ -149,6 +160,8 @@ jobs:
   publish-release:
     needs: [build-windows, build-macos, build-linux]
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Download all platform artifacts
         uses: actions/download-artifact@v4
@@ -163,42 +176,53 @@ jobs:
           echo "=== SHA256SUMS.txt ==="
           cat SHA256SUMS.txt
 
-      - name: Publish GitHub Release with Markdown notes & SHA-256 sums
-        uses: softprops/action-gh-release@v2
-        with:
-          name: "🚀 ScreenShot ${{ github.ref_name }} — Capturas Rápidas y Anotaciones Vectoriales"
-          body: |
-            ## ✨ ScreenShot `${{ github.ref_name }}`
+      - name: Publish GitHub Release using official GitHub CLI (no third-party write actions)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          if [[ ! "$TAG_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Invalid tag format: $TAG_NAME"
+            exit 1
+          fi
 
-            Aplicación de escritorio **open-source** para capturas de pantalla instantáneas en segundo plano y anotaciones vectoriales en **Windows 10/11 (64 bits), macOS y Linux** — 100% en memoria, con soporte integrado de actualizaciones y cero telemetría.
+          TITLE="🚀 ScreenShot ${TAG_NAME} — Capturas Rápidas y Anotaciones Vectoriales"
+          cat <<EOF > release-notes.md
+          ## ✨ ScreenShot \`${TAG_NAME}\`
 
-            ---
+          Aplicación de escritorio **open-source** para capturas de pantalla instantáneas en segundo plano y anotaciones vectoriales en **Windows 10/11 (64 bits), macOS y Linux** — 100% en memoria, endurecida con *Electron Fuses*, sin conexiones de red no solicitadas y cero telemetría.
 
-            ### 📦 Descargas Oficiales
+          ---
 
-            | Sistema Operativo | Archivo | Descripción |
-            | :--- | :--- | :--- |
-            | **Windows 10/11 x64 (Recomendado)** | `ScreenShot-Setup.exe` | Instalador **Inno Setup** (ES/EN) sin requerir Admin, con rollback y desinstalador limpio |
-            | **Windows 10/11 x64 (Portable)** | `ScreenShot-Portable.exe` | Ejecutable autónomo sin instalación |
-            | **macOS (Apple Silicon)** | `ScreenShot-macOS-arm64.dmg` | Instalador nativo para chips M1 / M2 / M3 / M4 |
-            | **macOS (Intel)** | `ScreenShot-macOS-x64.dmg` | Instalador nativo para procesadores Intel |
-            | **Linux (x86_64)** | `ScreenShot-Linux-x86_64.AppImage` | Paquete universal AppImage |
-            | **Sumas de verificación** | `SHA256SUMS.txt` | Hashes criptográficos SHA-256 de todos los paquetes |
+          ### 📦 Descargas Oficiales
 
-            > **Nota sobre Windows SmartScreen**: Mientras se completa la acreditación de firma gratuita open-source con *SignPath Foundation*, Windows puede mostrar el aviso *"Windows protegió su PC"*. Haz clic en **Más información → Ejecutar de todas formas**, y verifica opcionalmente el hash con `Get-FileHash .\ScreenShot-Setup.exe -Algorithm SHA256`.
+          | Sistema Operativo | Archivo | Descripción |
+          | :--- | :--- | :--- |
+          | **Windows 10/11 x64 (Recomendado)** | \`ScreenShot-Setup.exe\` | Instalador **Inno Setup** (ES/EN) sin requerir Admin, con rollback y desinstalador limpio |
+          | **Windows 10/11 x64 (Portable)** | \`ScreenShot-Portable.exe\` | Ejecutable autónomo sin instalación |
+          | **macOS (Apple Silicon)** | \`ScreenShot-macOS-arm64.dmg\` | Instalador nativo para chips M1 / M2 / M3 / M4 |
+          | **macOS (Intel)** | \`ScreenShot-macOS-x64.dmg\` | Instalador nativo para procesadores Intel |
+          | **Linux (x86_64)** | \`ScreenShot-Linux-x86_64.AppImage\` | Paquete universal AppImage |
+          | **Sumas de verificación** | \`SHA256SUMS.txt\` | Hashes criptográficos SHA-256 de todos los paquetes |
 
-            ---
+          > **Nota sobre Windows SmartScreen**: Mientras se completa la acreditación de firma gratuita open-source con *SignPath Foundation*, Windows puede mostrar el aviso *"Windows protegió su PC"*. Haz clic en **Más información → Ejecutar de todas formas**, y verifica opcionalmente el hash con \`Get-FileHash .\ScreenShot-Setup.exe -Algorithm SHA256\`.
 
-            ### 🚀 Características Destacadas
+          ---
 
-            - **Asistente de instalación estándar (Inno Setup 6)**: Vistas de Bienvenida, Licencia MIT, Carpeta por usuario, Opciones adicionales limpias, Resumen, Progreso con Cancelar/Rollback, Log automático e instalación silenciosa (`/VERYSILENT`).
-            - **Actualizaciones integradas verificadas por SHA-256**: Comprueba e instala nuevas versiones desde el icono de la bandeja del sistema (`Buscar actualizaciones...`) validando `SHA256SUMS.txt` por HTTPS.
-            - **Ejecución real en segundo plano (System Tray)** y **Pantalla de carga** con identidad oficial.
-            - **Captura por recorte (`Alt + S` / `⌥ + S`)** y **Pantalla completa (`Ctrl + Shift + S` / `⌘ + Shift + S`)** con editor vectorial completo en memoria.
-          files: |
-            release-assets/ScreenShot-Setup.exe
-            release-assets/ScreenShot-Portable.exe
-            release-assets/ScreenShot-macOS-*.dmg
-            release-assets/ScreenShot-macOS-*.zip
-            release-assets/ScreenShot-Linux-*.AppImage
-            release-assets/SHA256SUMS.txt
+          ### 🛡️ Seguridad y Características Destacadas
+
+          - **Binario endurecido contra abusos (Electron Fuses)**: \`ELECTRON_RUN_AS_NODE\` desactivado, \`NODE_OPTIONS\` bloqueado, validación de integridad embebida sobre \`app.asar\` y bloqueo de red en todas las vistas HTML (\`CSP connect-src 'none'\`).
+          - **Asistente estándar (Inno Setup 6)**: Vistas de Bienvenida, Licencia MIT, Carpeta por usuario, Opciones adicionales limpias, Resumen, Progreso con Cancelar/Rollback e instalación silenciosa (\`/VERYSILENT\`).
+          - **Verificador de actualizaciones con SHA-256**: 100% manual por defecto, valida \`SHA256SUMS.txt\` por HTTPS y abre siempre el asistente visible para revisión del usuario.
+          - **Captura por recorte (\`Alt + S\` / \`⌥ + S\`)** y **Pantalla completa (\`Ctrl + Shift + S\` / \`⌘ + Shift + S\`)** con editor vectorial completo en memoria.
+          EOF
+
+          sed -i 's/^          //' release-notes.md
+
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release edit "$TAG_NAME" --title "$TITLE" --notes-file release-notes.md
+            gh release upload "$TAG_NAME" release-assets/* --clobber
+          else
+            gh release create "$TAG_NAME" release-assets/* --title "$TITLE" --notes-file release-notes.md
+          fi
