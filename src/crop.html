@@ -183,6 +183,17 @@
 
     function renderAnnotations() {
       drawCtx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
+      const scaleX = bgCanvas.width / window.innerWidth;
+      const scaleY = bgCanvas.height / window.innerHeight;
+      drawCtx.save();
+      drawCtx.beginPath();
+      drawCtx.rect(
+        selBox.x * scaleX,
+        selBox.y * scaleY,
+        selBox.w * scaleX,
+        selBox.h * scaleY
+      );
+      drawCtx.clip();
       const all = draft ? [...annotations, draft] : annotations;
       for (const s of all) {
         drawCtx.save();
@@ -241,6 +252,7 @@
         }
         drawCtx.restore();
       }
+      drawCtx.restore();
     }
 
     function exportCroppedDataUrl() {
@@ -270,6 +282,15 @@
         selection.style.top = `${startY}px`;
         selection.style.width = '0px';
         selection.style.height = '0px';
+        return;
+      }
+
+      if (
+        e.clientX < selBox.x ||
+        e.clientX > selBox.x + selBox.w ||
+        e.clientY < selBox.y ||
+        e.clientY > selBox.y + selBox.h
+      ) {
         return;
       }
 
@@ -317,7 +338,9 @@
         return;
       }
 
-      const pt = toCanvas(e.clientX, e.clientY);
+      const clampedX = Math.min(selBox.x + selBox.w, Math.max(selBox.x, e.clientX));
+      const clampedY = Math.min(selBox.y + selBox.h, Math.max(selBox.y, e.clientY));
+      const pt = toCanvas(clampedX, clampedY);
       if (draft.type === 'pen') draft.points.push(pt);
       else { draft.x2 = pt.x; draft.y2 = pt.y; }
       renderAnnotations();
