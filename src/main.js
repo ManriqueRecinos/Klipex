@@ -344,7 +344,7 @@ async function captureScreen() {
   try {
     if (wasToolbarVisible) {
       toolbarWindow.hide();
-      await new Promise((resolve) => setTimeout(resolve, 180));
+      await new Promise((resolve) => setTimeout(resolve, 60));
     }
 
     const primaryDisplay = screen.getPrimaryDisplay();
@@ -369,7 +369,7 @@ async function captureScreen() {
     }
 
     const primarySource = sources[0];
-    const dataUrl = primarySource.thumbnail.toDataURL();
+    const dataUrl = `data:image/jpeg;base64,${primarySource.thumbnail.toJPEG(95).toString('base64')}`;
     openEditorWindow(dataUrl);
   } catch (err) {
     console.error('Error capturing screen:', err);
@@ -547,7 +547,7 @@ async function startRegionCapture() {
   try {
     if (wasToolbarVisible) {
       toolbarWindow.hide();
-      await new Promise((resolve) => setTimeout(resolve, 180));
+      await new Promise((resolve) => setTimeout(resolve, 60));
     }
 
     const cursorPoint = screen.getCursorScreenPoint();
@@ -573,7 +573,7 @@ async function startRegionCapture() {
       return;
     }
 
-    const dataUrl = match.thumbnail.toDataURL();
+    const dataUrl = `data:image/jpeg;base64,${match.thumbnail.toJPEG(95).toString('base64')}`;
 
     if (cropWindow && !cropWindow.isDestroyed()) {
       cropWindow.close();
@@ -731,7 +731,7 @@ async function captureDisplayBySourceId(sourceId) {
   try {
     if (wasToolbarVisible) {
       toolbarWindow.hide();
-      await new Promise((resolve) => setTimeout(resolve, 180));
+      await new Promise((resolve) => setTimeout(resolve, 60));
     }
 
     const primaryDisplay = screen.getPrimaryDisplay();
@@ -752,7 +752,7 @@ async function captureDisplayBySourceId(sourceId) {
 
     const target = sources.find((s) => s.id === sourceId) || sources[0];
     if (!target) return;
-    openEditorWindow(target.thumbnail.toDataURL());
+    openEditorWindow(`data:image/jpeg;base64,${target.thumbnail.toJPEG(95).toString('base64')}`);
   } catch (err) {
     console.error('Error capturing selected display:', err);
     if (wasToolbarVisible && toolbarWindow && !toolbarWindow.isDestroyed()) {

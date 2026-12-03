@@ -21,7 +21,10 @@ contextBridge.exposeInMainWorld('electronAPI', {
   },
   onCropInit: (callback) => {
     ipcRenderer.on('crop-init', (_event, dataUrl) => {
-      if (typeof dataUrl === 'string' && dataUrl.startsWith('data:image/png;base64,')) {
+      if (
+        typeof dataUrl === 'string' &&
+        (dataUrl.startsWith('data:image/png;base64,') || dataUrl.startsWith('data:image/jpeg;base64,'))
+      ) {
         callback(dataUrl);
       }
     });

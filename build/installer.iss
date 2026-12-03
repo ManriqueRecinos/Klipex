@@ -54,7 +54,7 @@ UninstallDisplayName={#MyAppName}
 
 OutputDir=..\dist
 OutputBaseFilename=ScreenShot-Setup
-Compression=lzma2/fast
+Compression=lzma2/ultra64
 SolidCompression=yes
 
 SetupLogging=yes
@@ -93,7 +93,11 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Name: "autostart"; Description: "{cm:TaskAutostart}"; GroupDescription: "{cm:GroupShortcuts}"; Flags: unchecked
 
 [Files]
-Source: "{#MyUnpackedDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#MyUnpackedDir}\*"; DestDir: "{app}"; Excludes: "locales\*"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#MyUnpackedDir}\locales\en-US.pak"; DestDir: "{app}\locales"; Flags: ignoreversion
+Source: "{#MyUnpackedDir}\locales\en-GB.pak"; DestDir: "{app}\locales"; Flags: ignoreversion
+Source: "{#MyUnpackedDir}\locales\es.pak"; DestDir: "{app}\locales"; Flags: ignoreversion
+Source: "{#MyUnpackedDir}\locales\es-419.pak"; DestDir: "{app}\locales"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 Source: "..\RELEASE_NOTES.md"; DestDir: "{app}"; Flags: ignoreversion
 
