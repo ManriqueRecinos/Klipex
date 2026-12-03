@@ -2,18 +2,39 @@
 
 ¡Gracias por querer contribuir a **ScreenShot**!
 
-## Flujo de trabajo (Fork & Pull Request)
+## Pasos para contribuir (Fork & Pull Request)
 
-1. Haz un **Fork** del repositorio.
-2. Crea una rama para tu cambio: `git checkout -b feat/mi-mejora`
-3. Instala dependencias con `pnpm install`.
-4. Verifica que no haya errores de sintaxis:
+1. Haz un **Fork** de este repositorio en GitHub.
+2. Clona tu fork localmente:
+   ```bash
+   git clone https://github.com/<tu-usuario>/ScreenShot.git
+   cd ScreenShot
+   ```
+3. Crea una rama descriptiva para tu cambio:
+   ```bash
+   git checkout -b feat/mi-mejora
+   ```
+4. Instala las dependencias con **pnpm**:
+   ```bash
+   pnpm install
+   ```
+5. Prueba la aplicación localmente:
+   ```bash
+   pnpm start
+   ```
+6. Verifica que no haya errores de sintaxis antes de subir:
    ```bash
    node --check src/main.js src/preload.js src/editor.js
    ```
-5. Haz commit de tus cambios y abre un **Pull Request** hacia `main`.
+7. Haz commit y push a tu fork:
+   ```bash
+   git add .
+   git commit -m "feat: descripción breve de tu mejora"
+   git push origin feat/mi-mejora
+   ```
+8. Abre un **Pull Request** hacia la rama `main` explicando qué cambia tu PR.
 
 ## Reglas de seguridad
-- Mantén `contextIsolation: true` y `nodeIntegration: false` en cualquier nueva ventana.
-- Expón únicamente los canales IPC necesarios en `src/preload.js`.
+- Mantén `contextIsolation: true` y `nodeIntegration: false` en cualquier nueva ventana `BrowserWindow`.
+- Expón únicamente los canales IPC necesarios en `src/preload.js` usando `contextBridge`.
 - No incluyas credenciales, tokens ni archivos binarios innecesarios.
