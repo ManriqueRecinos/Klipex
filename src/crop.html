@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Seleccionar área</title>
+  <title>Captura y Anotación</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
@@ -15,13 +15,14 @@
       background: #000;
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     }
-    #bg-canvas {
+    #bg-canvas, #draw-canvas {
       position: fixed;
       inset: 0;
       width: 100%;
       height: 100%;
       display: block;
     }
+    #draw-canvas { pointer-events: none; }
     #overlay {
       position: fixed;
       inset: 0;
@@ -39,7 +40,7 @@
     #size-badge {
       position: fixed;
       padding: 4px 8px;
-      background: rgba(15, 23, 42, 0.9);
+      background: rgba(15, 23, 42, 0.92);
       color: #f8fafc;
       font-size: 12px;
       border-radius: 6px;
@@ -53,115 +54,372 @@
       left: 50%;
       transform: translateX(-50%);
       padding: 8px 16px;
-      background: rgba(15, 23, 42, 0.88);
+      background: rgba(15, 23, 42, 0.9);
       color: #e2e8f0;
       font-size: 13px;
       border-radius: 999px;
       border: 1px solid rgba(255, 255, 255, 0.15);
       pointer-events: none;
     }
+    #floating-toolbar {
+      position: fixed;
+      display: none;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 8px;
+      background: #0f172a;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 10px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+      z-index: 30;
+    }
+    .tb-btn {
+      padding: 5px 8px;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.06);
+      color: #e2e8f0;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .tb-btn:hover { background: rgba(255, 255, 255, 0.16); }
+    .tb-btn.active { background: #2563eb; color: #fff; border-color: #60a5fa; }
+    .tb-btn.success { background: #16a34a; color: #fff; }
+    .tb-btn.danger:hover { background: #ef4444; color: #fff; }
+    .tb-sep { width: 1px; height: 20px; background: rgba(255,255,255,0.15); margin: 0 2px; }
+    .color-dot {
+      width: 16px; height: 16px; border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.3); cursor: pointer;
+    }
+    .color-dot.active { border-color: #fff; transform: scale(1.15); }
+    #inline-text {
+      position: fixed;
+      display: none;
+      min-width: 140px;
+      padding: 4px 8px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid #3b82f6;
+      border-radius: 4px;
+      color: #fff;
+      font-size: 16px;
+      font-weight: 600;
+      outline: none;
+      z-index: 40;
+    }
   </style>
 </head>
 <body>
   <canvas id="bg-canvas"></canvas>
+  <canvas id="draw-canvas"></canvas>
   <div id="overlay"></div>
   <div id="selection"></div>
   <div id="size-badge"></div>
-  <div class="hint">Arrastra para seleccionar el área · Esc para cancelar</div>
+  <div class="hint" id="hint">Arrastra para seleccionar el área · Esc para cancelar</div>
+
+  <div id="floating-toolbar">
+    <button class="tb-btn active" data-tool="arrow" title="Flecha">↗</button>
+    <button class="tb-btn" data-tool="rect" title="Recuadro">▢</button>
+    <button class="tb-btn" data-tool="pen" title="Lápiz">✎</button>
+    <button class="tb-btn" data-tool="text" title="Texto">T</button>
+    <button class="tb-btn" data-tool="step" title="1,2,3">1,2,3</button>
+    <button class="tb-btn" data-tool="blur" title="Opacar">▦</button>
+    <div class="tb-sep"></div>
+    <button class="color-dot active" data-color="#ef4444" style="background:#ef4444"></button>
+    <button class="color-dot" data-color="#facc15" style="background:#facc15"></button>
+    <button class="color-dot" data-color="#22c55e" style="background:#22c55e"></button>
+    <button class="color-dot" data-color="#3b82f6" style="background:#3b82f6"></button>
+    <div class="tb-sep"></div>
+    <button class="tb-btn" id="btn-undo" title="Deshacer (Ctrl+Z)">↶</button>
+    <button class="tb-btn active" id="btn-copy" title="Copiar (Ctrl+C)">Copiar</button>
+    <button class="tb-btn success" id="btn-save" title="Guardar PNG (Ctrl+S)">Guardar</button>
+    <button class="tb-btn danger" id="btn-close" title="Cancelar (Esc)">✕</button>
+  </div>
+
+  <input id="inline-text" type="text" placeholder="Escribe y Enter..." />
 
   <script>
-    const canvas = document.getElementById('bg-canvas');
-    const ctx = canvas.getContext('2d');
+    const bgCanvas = document.getElementById('bg-canvas');
+    const bgCtx = bgCanvas.getContext('2d');
+    const drawCanvas = document.getElementById('draw-canvas');
+    const drawCtx = drawCanvas.getContext('2d');
     const overlay = document.getElementById('overlay');
     const selection = document.getElementById('selection');
     const sizeBadge = document.getElementById('size-badge');
+    const hint = document.getElementById('hint');
+    const toolbar = document.getElementById('floating-toolbar');
+    const inlineText = document.getElementById('inline-text');
 
     let sourceImg = null;
+    let phase = 'select'; // 'select' | 'annotate'
     let isDragging = false;
-    let startX = 0;
-    let startY = 0;
+    let startX = 0, startY = 0;
+    let selBox = { x: 0, y: 0, w: 0, h: 0 };
+
+    let currentTool = 'arrow';
+    let currentColor = '#ef4444';
+    let stepCounter = 1;
+    let annotations = [];
+    let draft = null;
 
     window.electronAPI.onCropInit((dataUrl) => {
       const img = new Image();
       img.onload = () => {
         sourceImg = img;
-        canvas.width = img.width;
-        canvas.height = img.height;
-        ctx.drawImage(img, 0, 0);
+        bgCanvas.width = img.width;
+        bgCanvas.height = img.height;
+        drawCanvas.width = img.width;
+        drawCanvas.height = img.height;
+        bgCtx.drawImage(img, 0, 0);
       };
       img.src = dataUrl;
     });
 
+    function toCanvas(cx, cy) {
+      return {
+        x: (cx / window.innerWidth) * bgCanvas.width,
+        y: (cy / window.innerHeight) * bgCanvas.height
+      };
+    }
+
+    function renderAnnotations() {
+      drawCtx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
+      const all = draft ? [...annotations, draft] : annotations;
+      for (const s of all) {
+        drawCtx.save();
+        drawCtx.strokeStyle = s.color;
+        drawCtx.fillStyle = s.color;
+        drawCtx.lineWidth = 4;
+        drawCtx.lineCap = 'round';
+        drawCtx.lineJoin = 'round';
+        if (s.type === 'arrow') {
+          const head = 16;
+          const ang = Math.atan2(s.y2 - s.y1, s.x2 - s.x1);
+          drawCtx.beginPath();
+          drawCtx.moveTo(s.x1, s.y1);
+          drawCtx.lineTo(s.x2, s.y2);
+          drawCtx.stroke();
+          drawCtx.beginPath();
+          drawCtx.moveTo(s.x2, s.y2);
+          drawCtx.lineTo(s.x2 - head * Math.cos(ang - Math.PI / 6), s.y2 - head * Math.sin(ang - Math.PI / 6));
+          drawCtx.lineTo(s.x2 - head * Math.cos(ang + Math.PI / 6), s.y2 - head * Math.sin(ang + Math.PI / 6));
+          drawCtx.closePath();
+          drawCtx.fill();
+        } else if (s.type === 'rect') {
+          drawCtx.strokeRect(s.x1, s.y1, s.x2 - s.x1, s.y2 - s.y1);
+        } else if (s.type === 'pen' && s.points.length) {
+          drawCtx.beginPath();
+          drawCtx.moveTo(s.points[0].x, s.points[0].y);
+          for (let i = 1; i < s.points.length; i++) drawCtx.lineTo(s.points[i].x, s.points[i].y);
+          drawCtx.stroke();
+        } else if (s.type === 'text') {
+          drawCtx.font = '600 22px sans-serif';
+          drawCtx.fillText(s.text, s.x, s.y);
+        } else if (s.type === 'step') {
+          drawCtx.beginPath();
+          drawCtx.arc(s.x, s.y, 18, 0, Math.PI * 2);
+          drawCtx.fill();
+          drawCtx.lineWidth = 2;
+          drawCtx.strokeStyle = '#fff';
+          drawCtx.stroke();
+          drawCtx.fillStyle = '#fff';
+          drawCtx.font = '700 18px sans-serif';
+          drawCtx.textAlign = 'center';
+          drawCtx.textBaseline = 'middle';
+          drawCtx.fillText(String(s.number), s.x, s.y + 1);
+        } else if (s.type === 'blur' && sourceImg) {
+          const bx = Math.min(s.x1, s.x2), by = Math.min(s.y1, s.y2);
+          const bw = Math.abs(s.x2 - s.x1), bh = Math.abs(s.y2 - s.y1);
+          if (bw > 4 && bh > 4) {
+            const sw = Math.max(1, Math.floor(bw / 12)), sh = Math.max(1, Math.floor(bh / 12));
+            const off = document.createElement('canvas');
+            off.width = sw; off.height = sh;
+            off.getContext('2d').drawImage(sourceImg, bx, by, bw, bh, 0, 0, sw, sh);
+            drawCtx.imageSmoothingEnabled = false;
+            drawCtx.drawImage(off, 0, 0, sw, sh, bx, by, bw, bh);
+            drawCtx.imageSmoothingEnabled = true;
+          }
+        }
+        drawCtx.restore();
+      }
+    }
+
+    function exportCroppedDataUrl() {
+      const scaleX = bgCanvas.width / window.innerWidth;
+      const scaleY = bgCanvas.height / window.innerHeight;
+      const out = document.createElement('canvas');
+      out.width = Math.round(selBox.w * scaleX);
+      out.height = Math.round(selBox.h * scaleY);
+      const octx = out.getContext('2d');
+      const sx = Math.round(selBox.x * scaleX);
+      const sy = Math.round(selBox.y * scaleY);
+      octx.drawImage(bgCanvas, sx, sy, out.width, out.height, 0, 0, out.width, out.height);
+      octx.drawImage(drawCanvas, sx, sy, out.width, out.height, 0, 0, out.width, out.height);
+      return out.toDataURL('image/png');
+    }
+
     window.addEventListener('mousedown', (e) => {
-      if (!sourceImg) return;
+      if (!sourceImg || e.target.closest('#floating-toolbar') || e.target === inlineText) return;
+
+      if (phase === 'select') {
+        isDragging = true;
+        startX = e.clientX;
+        startY = e.clientY;
+        overlay.style.display = 'none';
+        selection.style.display = 'block';
+        selection.style.left = `${startX}px`;
+        selection.style.top = `${startY}px`;
+        selection.style.width = '0px';
+        selection.style.height = '0px';
+        return;
+      }
+
+      const pt = toCanvas(e.clientX, e.clientY);
+      if (currentTool === 'step') {
+        annotations.push({ type: 'step', color: currentColor, number: stepCounter++, x: pt.x, y: pt.y });
+        renderAnnotations();
+        return;
+      }
+      if (currentTool === 'text') {
+        inlineText.style.left = `${e.clientX}px`;
+        inlineText.style.top = `${e.clientY}px`;
+        inlineText.style.color = currentColor;
+        inlineText.dataset.cx = pt.x;
+        inlineText.dataset.cy = pt.y;
+        inlineText.value = '';
+        inlineText.style.display = 'block';
+        inlineText.focus();
+        return;
+      }
+
       isDragging = true;
-      startX = e.clientX;
-      startY = e.clientY;
-      overlay.style.display = 'none';
-      selection.style.display = 'block';
-      selection.style.left = `${startX}px`;
-      selection.style.top = `${startY}px`;
-      selection.style.width = '0px';
-      selection.style.height = '0px';
+      if (currentTool === 'pen') {
+        draft = { type: 'pen', color: currentColor, points: [pt] };
+      } else {
+        draft = { type: currentTool, color: currentColor, x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y };
+      }
     });
 
     window.addEventListener('mousemove', (e) => {
       if (!isDragging) return;
-      const x = Math.min(startX, e.clientX);
-      const y = Math.min(startY, e.clientY);
-      const w = Math.abs(e.clientX - startX);
-      const h = Math.abs(e.clientY - startY);
+      if (phase === 'select') {
+        const x = Math.min(startX, e.clientX);
+        const y = Math.min(startY, e.clientY);
+        const w = Math.abs(e.clientX - startX);
+        const h = Math.abs(e.clientY - startY);
+        selection.style.left = `${x}px`;
+        selection.style.top = `${y}px`;
+        selection.style.width = `${w}px`;
+        selection.style.height = `${h}px`;
+        sizeBadge.style.display = 'block';
+        sizeBadge.style.left = `${x}px`;
+        sizeBadge.style.top = `${Math.max(8, y - 28)}px`;
+        sizeBadge.textContent = `${w} × ${h}`;
+        return;
+      }
 
-      selection.style.left = `${x}px`;
-      selection.style.top = `${y}px`;
-      selection.style.width = `${w}px`;
-      selection.style.height = `${h}px`;
-
-      sizeBadge.style.display = 'block';
-      sizeBadge.style.left = `${x}px`;
-      sizeBadge.style.top = `${Math.max(8, y - 28)}px`;
-      sizeBadge.textContent = `${w} × ${h}`;
+      const pt = toCanvas(e.clientX, e.clientY);
+      if (draft.type === 'pen') draft.points.push(pt);
+      else { draft.x2 = pt.x; draft.y2 = pt.y; }
+      renderAnnotations();
     });
 
     window.addEventListener('mouseup', (e) => {
       if (!isDragging) return;
       isDragging = false;
 
-      const x = Math.min(startX, e.clientX);
-      const y = Math.min(startY, e.clientY);
-      const w = Math.abs(e.clientX - startX);
-      const h = Math.abs(e.clientY - startY);
-
-      if (w < 10 || h < 10) {
-        window.electronAPI.cancelCrop();
+      if (phase === 'select') {
+        const x = Math.min(startX, e.clientX);
+        const y = Math.min(startY, e.clientY);
+        const w = Math.abs(e.clientX - startX);
+        const h = Math.abs(e.clientY - startY);
+        if (w < 12 || h < 12) {
+          window.electronAPI.cancelCrop();
+          return;
+        }
+        selBox = { x, y, w, h };
+        phase = 'annotate';
+        hint.style.display = 'none';
+        toolbar.style.display = 'flex';
+        const tbTop = y + h + 10 + 44 < window.innerHeight ? y + h + 10 : Math.max(10, y - 50);
+        toolbar.style.left = `${Math.min(window.innerWidth - 520, Math.max(10, x))}px`;
+        toolbar.style.top = `${tbTop}px`;
         return;
       }
 
-      const scaleX = sourceImg.width / window.innerWidth;
-      const scaleY = sourceImg.height / window.innerHeight;
-
-      const cropCanvas = document.createElement('canvas');
-      cropCanvas.width = Math.round(w * scaleX);
-      cropCanvas.height = Math.round(h * scaleY);
-      const cropCtx = cropCanvas.getContext('2d');
-
-      cropCtx.drawImage(
-        sourceImg,
-        Math.round(x * scaleX),
-        Math.round(y * scaleY),
-        cropCanvas.width,
-        cropCanvas.height,
-        0,
-        0,
-        cropCanvas.width,
-        cropCanvas.height
-      );
-
-      window.electronAPI.completeCrop(cropCanvas.toDataURL('image/png'));
+      if (draft) {
+        annotations.push(draft);
+        draft = null;
+        renderAnnotations();
+      }
     });
 
+    inlineText.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        const txt = inlineText.value.trim();
+        if (txt) {
+          annotations.push({
+            type: 'text',
+            color: currentColor,
+            x: Number(inlineText.dataset.cx),
+            y: Number(inlineText.dataset.cy),
+            text: txt
+          });
+          renderAnnotations();
+        }
+        inlineText.style.display = 'none';
+      } else if (e.key === 'Escape') {
+        inlineText.style.display = 'none';
+      }
+    });
+
+    document.querySelectorAll('#floating-toolbar [data-tool]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('#floating-toolbar [data-tool]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentTool = btn.dataset.tool;
+      });
+    });
+
+    document.querySelectorAll('#floating-toolbar .color-dot').forEach((dot) => {
+      dot.addEventListener('click', () => {
+        document.querySelectorAll('#floating-toolbar .color-dot').forEach((d) => d.classList.remove('active'));
+        dot.classList.add('active');
+        currentColor = dot.dataset.color;
+      });
+    });
+
+    document.getElementById('btn-undo').addEventListener('click', () => {
+      annotations.pop();
+      renderAnnotations();
+    });
+
+    async function doCopy() {
+      await window.electronAPI.copyImage(exportCroppedDataUrl());
+      window.electronAPI.cancelCrop();
+    }
+
+    async function doSave() {
+      const res = await window.electronAPI.saveImage(exportCroppedDataUrl());
+      if (res.ok) window.electronAPI.cancelCrop();
+    }
+
+    document.getElementById('btn-copy').addEventListener('click', doCopy);
+    document.getElementById('btn-save').addEventListener('click', doSave);
+    document.getElementById('btn-close').addEventListener('click', () => window.electronAPI.cancelCrop());
+
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape') {
+      if (document.activeElement === inlineText) return;
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        annotations.pop();
+        renderAnnotations();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
+        e.preventDefault();
+        doCopy();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        doSave();
+      } else if (e.key === 'Escape') {
         window.electronAPI.cancelCrop();
       }
     });
