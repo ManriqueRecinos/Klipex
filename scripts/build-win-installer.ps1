@@ -45,6 +45,7 @@ if ($env:WINDOWS_PFX_PATH -and $env:WINDOWS_PFX_PASSWORD -and (Test-Path -Litera
 $isccCandidates = @(
     "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
     "C:\Program Files\Inno Setup 6\ISCC.exe",
+    "C:\ProgramData\Chocolatey\bin\ISCC.exe",
     (Join-Path $env:LOCALAPPDATA "Programs\Inno Setup 6\ISCC.exe")
 )
 $isccPath = $isccCandidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
@@ -70,12 +71,7 @@ if ($env:WINDOWS_PFX_PATH -and $env:WINDOWS_PFX_PASSWORD -and (Test-Path -Litera
 }
 
 Write-Host "==> 4/4 Calculando hashes SHA-256 en dist\SHA256SUMS.txt..." -ForegroundColor Cyan
-$sumsPath = Join-Path $RepoRoot "dist\SHA256SUMS.txt"
-$lines = @()
-Get-ChildItem -Path (Join-Path $RepoRoot "dist") -Filter "ScreenShot-*.exe" -File | Sort-Object Name | ForEach-Object {
-    $h = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-    $lines += "$h  $($_.Name)"
+node -e "const fs=require('fs'),path=require('path'),crypto=require('crypto');const d=path.resolve('dist');const files=fs.readdirSync(d).filter(f=>/^ScreenShot-.*\.exe$/i.test(f)).sort();const lines=files.map(f=>{const h=crypto.createHash('sha256').update(fs.readFileSync(path.join(d,f))).digest('hex');return h+'  '+f;});fs.writeFileSync(path.join(d,'SHA256SUMS.txt'),lines.join('\n')+'\n','utf8');console.log(lines.join('\n'));"
+if ($LASTEXITCODE -ne 0) {
+    throw "Fallo al generar dist\SHA256SUMS.txt"
 }
-[System.IO.File]::WriteAllLines($sumsPath, $lines, (New-Object System.Text.UTF8Encoding($false)))
-Write-Host "Generado $sumsPath`:" -ForegroundColor Green
-$lines | ForEach-Object { Write-Host "  $_" }
