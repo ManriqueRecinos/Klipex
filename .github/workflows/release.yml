@@ -13,6 +13,11 @@ jobs:
   build-windows:
     runs-on: windows-latest
     steps:
+      - name: Prepare Windows workspace
+        shell: pwsh
+        working-directory: ${{ runner.temp }}
+        run: New-Item -ItemType Directory -Force -Path $env:GITHUB_WORKSPACE | Out-Null
+
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
