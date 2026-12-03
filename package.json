@@ -15,5 +15,10 @@
   "license": "MIT",
   "devDependencies": {
     "electron": "^35.0.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "electron"
+    ]
   }
 }
