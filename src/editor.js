@@ -150,25 +150,34 @@ function drawShape(shape) {
   ctx.lineJoin = 'round';
 
   if (shape.type === 'arrow') {
-    const headLength = Math.max(12, shape.width * 3.5);
+    const headLength = Math.max(14, shape.width * 3.8);
     const angle = Math.atan2(shape.y2 - shape.y1, shape.x2 - shape.x1);
-    ctx.beginPath();
-    ctx.moveTo(shape.x1, shape.y1);
-    ctx.lineTo(shape.x2, shape.y2);
-    ctx.stroke();
+    const len = Math.hypot(shape.x2 - shape.x1, shape.y2 - shape.y1);
+    if (len > 4) {
+      const baseX = shape.x2 - (headLength * 0.75) * Math.cos(angle);
+      const baseY = shape.y2 - (headLength * 0.75) * Math.sin(angle);
+      ctx.beginPath();
+      ctx.moveTo(shape.x1, shape.y1);
+      ctx.lineTo(baseX, baseY);
+      ctx.stroke();
 
-    ctx.beginPath();
-    ctx.moveTo(shape.x2, shape.y2);
-    ctx.lineTo(
-      shape.x2 - headLength * Math.cos(angle - Math.PI / 6),
-      shape.y2 - headLength * Math.sin(angle - Math.PI / 6)
-    );
-    ctx.lineTo(
-      shape.x2 - headLength * Math.cos(angle + Math.PI / 6),
-      shape.y2 - headLength * Math.sin(angle + Math.PI / 6)
-    );
-    ctx.closePath();
-    ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(shape.x2, shape.y2);
+      ctx.lineTo(
+        shape.x2 - headLength * Math.cos(angle - Math.PI / 7),
+        shape.y2 - headLength * Math.sin(angle - Math.PI / 7)
+      );
+      ctx.lineTo(
+        shape.x2 - headLength * 0.65 * Math.cos(angle),
+        shape.y2 - headLength * 0.65 * Math.sin(angle)
+      );
+      ctx.lineTo(
+        shape.x2 - headLength * Math.cos(angle + Math.PI / 7),
+        shape.y2 - headLength * Math.sin(angle + Math.PI / 7)
+      );
+      ctx.closePath();
+      ctx.fill();
+    }
   } else if (shape.type === 'rect') {
     ctx.strokeRect(shape.x1, shape.y1, shape.x2 - shape.x1, shape.y2 - shape.y1);
   } else if (shape.type === 'pen' || shape.type === 'highlighter') {

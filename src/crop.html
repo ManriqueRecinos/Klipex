@@ -97,13 +97,16 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      padding: 4px 6px;
-      color: #94a3b8;
+      flex-shrink: 0;
+      border: none;
+      padding: 4px 7px;
+      color: #cbd5e1;
       font-size: 14px;
-      letter-spacing: -2px;
+      font-weight: 700;
+      letter-spacing: -1px;
       cursor: grab;
       border-radius: 6px;
-      background: rgba(255, 255, 255, 0.05);
+      background: rgba(255, 255, 255, 0.1);
     }
     .tb-drag:hover { color: #f8fafc; background: rgba(255, 255, 255, 0.14); }
     .tb-drag:active { cursor: grabbing; }
@@ -219,18 +222,25 @@
         drawCtx.lineCap = 'round';
         drawCtx.lineJoin = 'round';
         if (s.type === 'arrow') {
-          const head = 16;
+          const head = 18;
           const ang = Math.atan2(s.y2 - s.y1, s.x2 - s.x1);
-          drawCtx.beginPath();
-          drawCtx.moveTo(s.x1, s.y1);
-          drawCtx.lineTo(s.x2, s.y2);
-          drawCtx.stroke();
-          drawCtx.beginPath();
-          drawCtx.moveTo(s.x2, s.y2);
-          drawCtx.lineTo(s.x2 - head * Math.cos(ang - Math.PI / 6), s.y2 - head * Math.sin(ang - Math.PI / 6));
-          drawCtx.lineTo(s.x2 - head * Math.cos(ang + Math.PI / 6), s.y2 - head * Math.sin(ang + Math.PI / 6));
-          drawCtx.closePath();
-          drawCtx.fill();
+          const len = Math.hypot(s.x2 - s.x1, s.y2 - s.y1);
+          if (len > 4) {
+            const baseX = s.x2 - (head * 0.75) * Math.cos(ang);
+            const baseY = s.y2 - (head * 0.75) * Math.sin(ang);
+            drawCtx.beginPath();
+            drawCtx.moveTo(s.x1, s.y1);
+            drawCtx.lineTo(baseX, baseY);
+            drawCtx.stroke();
+
+            drawCtx.beginPath();
+            drawCtx.moveTo(s.x2, s.y2);
+            drawCtx.lineTo(s.x2 - head * Math.cos(ang - Math.PI / 7), s.y2 - head * Math.sin(ang - Math.PI / 7));
+            drawCtx.lineTo(s.x2 - head * 0.65 * Math.cos(ang), s.y2 - head * 0.65 * Math.sin(ang));
+            drawCtx.lineTo(s.x2 - head * Math.cos(ang + Math.PI / 7), s.y2 - head * Math.sin(ang + Math.PI / 7));
+            drawCtx.closePath();
+            drawCtx.fill();
+          }
         } else if (s.type === 'rect') {
           drawCtx.strokeRect(s.x1, s.y1, s.x2 - s.x1, s.y2 - s.y1);
         } else if (s.type === 'pen' && s.points.length) {
