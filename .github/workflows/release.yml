@@ -188,41 +188,44 @@ jobs:
           fi
 
           TITLE="🚀 ScreenShot ${TAG_NAME} — Capturas Rápidas y Anotaciones Vectoriales"
-          cat <<EOF > release-notes.md
-          ## ✨ ScreenShot \`${TAG_NAME}\`
 
-          Aplicación de escritorio **open-source** para capturas de pantalla instantáneas en segundo plano y anotaciones vectoriales en **Windows 10/11 (64 bits), macOS y Linux** — 100% en memoria, endurecida con *Electron Fuses*, sin conexiones de red no solicitadas y cero telemetría.
+          {
+            echo "## ✨ ScreenShot \`${TAG_NAME}\`"
+            echo ""
+            echo "Aplicación de escritorio **open-source** para capturas de pantalla instantáneas en segundo plano y anotaciones vectoriales en **Windows 10/11 (64 bits), macOS y Linux** — 100% en memoria, endurecida con *Electron Fuses*, sin conexiones de red no solicitadas y cero telemetría."
+            echo ""
+            echo "---"
+            echo ""
+            echo "### 📦 Descargas Oficiales"
+            echo ""
+            echo "| Sistema Operativo | Archivo | Descripción |"
+            echo "| :--- | :--- | :--- |"
+            echo "| **Windows 10/11 x64 (Recomendado)** | \`ScreenShot-Setup.exe\` | Instalador **Inno Setup** (ES/EN) sin requerir Admin, con rollback y desinstalador limpio |"
+            echo "| **Windows 10/11 x64 (Portable)** | \`ScreenShot-Portable.exe\` | Ejecutable autónomo sin instalación |"
+            echo "| **macOS (Apple Silicon)** | \`ScreenShot-macOS-arm64.dmg\` | Instalador nativo para chips M1 / M2 / M3 / M4 |"
+            echo "| **macOS (Intel)** | \`ScreenShot-macOS-x64.dmg\` | Instalador nativo para procesadores Intel |"
+            echo "| **Linux (x86_64)** | \`ScreenShot-Linux-x86_64.AppImage\` | Paquete universal AppImage |"
+            echo "| **Sumas de verificación** | \`SHA256SUMS.txt\` | Hashes criptográficos SHA-256 de todos los paquetes |"
+            echo ""
+            echo "> **Nota sobre Windows SmartScreen**: Mientras se completa la acreditación de firma gratuita open-source con *SignPath Foundation*, Windows puede mostrar el aviso *\"Windows protegió su PC\"*. Haz clic en **Más información → Ejecutar de todas formas**, y verifica opcionalmente el hash con \`Get-FileHash .\\ScreenShot-Setup.exe -Algorithm SHA256\`."
+            echo ""
+            echo "---"
+            echo ""
+            echo "### 🛡️ Seguridad y Características Destacadas"
+            echo ""
+            echo "- **Binario endurecido contra abusos (Electron Fuses)**: \`ELECTRON_RUN_AS_NODE\` desactivado, \`NODE_OPTIONS\` bloqueado, validación de integridad embebida sobre \`app.asar\` y bloqueo de red en todas las vistas HTML (\`CSP connect-src 'none'\`)."
+            echo "- **Asistente estándar (Inno Setup 6)**: Vistas de Bienvenida, Licencia MIT, Carpeta por usuario, Opciones adicionales limpias, Resumen, Progreso con Cancelar/Rollback e instalación silenciosa (\`/VERYSILENT\`)."
+            echo "- **Verificador de actualizaciones con SHA-256**: 100% manual por defecto, valida \`SHA256SUMS.txt\` por HTTPS y abre siempre el asistente visible para revisión del usuario."
+            echo "- **Captura por recorte (\`Alt + S\` / \`⌥ + S\`)** y **Pantalla completa (\`Ctrl + Shift + S\` / \`⌘ + Shift + S\`)** con editor vectorial completo en memoria."
+          } > release-notes.md
 
-          ---
+          # Limpiar cualquier Draft huérfano previo con este tag (incluyendo drafts sin tag que apunten a versiones anteriores)
+          DRAFT_IDS=$(gh api "repos/${GH_REPO}/releases" --jq '.[] | select(.draft == true or .tag_name == "'"${TAG_NAME}"'") | .id')
+          for id in $DRAFT_IDS; do
+            gh api -X DELETE "repos/${GH_REPO}/releases/${id}" || true
+          done
 
-          ### 📦 Descargas Oficiales
-
-          | Sistema Operativo | Archivo | Descripción |
-          | :--- | :--- | :--- |
-          | **Windows 10/11 x64 (Recomendado)** | \`ScreenShot-Setup.exe\` | Instalador **Inno Setup** (ES/EN) sin requerir Admin, con rollback y desinstalador limpio |
-          | **Windows 10/11 x64 (Portable)** | \`ScreenShot-Portable.exe\` | Ejecutable autónomo sin instalación |
-          | **macOS (Apple Silicon)** | \`ScreenShot-macOS-arm64.dmg\` | Instalador nativo para chips M1 / M2 / M3 / M4 |
-          | **macOS (Intel)** | \`ScreenShot-macOS-x64.dmg\` | Instalador nativo para procesadores Intel |
-          | **Linux (x86_64)** | \`ScreenShot-Linux-x86_64.AppImage\` | Paquete universal AppImage |
-          | **Sumas de verificación** | \`SHA256SUMS.txt\` | Hashes criptográficos SHA-256 de todos los paquetes |
-
-          > **Nota sobre Windows SmartScreen**: Mientras se completa la acreditación de firma gratuita open-source con *SignPath Foundation*, Windows puede mostrar el aviso *"Windows protegió su PC"*. Haz clic en **Más información → Ejecutar de todas formas**, y verifica opcionalmente el hash con \`Get-FileHash .\ScreenShot-Setup.exe -Algorithm SHA256\`.
-
-          ---
-
-          ### 🛡️ Seguridad y Características Destacadas
-
-          - **Binario endurecido contra abusos (Electron Fuses)**: \`ELECTRON_RUN_AS_NODE\` desactivado, \`NODE_OPTIONS\` bloqueado, validación de integridad embebida sobre \`app.asar\` y bloqueo de red en todas las vistas HTML (\`CSP connect-src 'none'\`).
-          - **Asistente estándar (Inno Setup 6)**: Vistas de Bienvenida, Licencia MIT, Carpeta por usuario, Opciones adicionales limpias, Resumen, Progreso con Cancelar/Rollback e instalación silenciosa (\`/VERYSILENT\`).
-          - **Verificador de actualizaciones con SHA-256**: 100% manual por defecto, valida \`SHA256SUMS.txt\` por HTTPS y abre siempre el asistente visible para revisión del usuario.
-          - **Captura por recorte (\`Alt + S\` / \`⌥ + S\`)** y **Pantalla completa (\`Ctrl + Shift + S\` / \`⌘ + Shift + S\`)** con editor vectorial completo en memoria.
-          EOF
-
-          sed -i 's/^          //' release-notes.md
-
-          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
-            gh release edit "$TAG_NAME" --title "$TITLE" --notes-file release-notes.md
-            gh release upload "$TAG_NAME" release-assets/* --clobber
-          else
-            gh release create "$TAG_NAME" release-assets/* --title "$TITLE" --notes-file release-notes.md
-          fi
+          gh release create "$TAG_NAME" release-assets/* \
+            --title "$TITLE" \
+            --notes-file release-notes.md \
+            --latest

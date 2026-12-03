@@ -19,34 +19,62 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  check-pages:
+    runs-on: ubuntu-latest
+    outputs:
+      ready: ${{ steps.probe.outputs.ready }}
+    steps:
+      - name: Verify GitHub Pages configuration
+        id: probe
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          RESPONSE=$(curl -s -w "\n%{http_code}" \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            "https://api.github.com/repos/${{ github.repository }}/pages")
+          HTTP_CODE=$(echo "$RESPONSE" | tail -n1)
+          BODY=$(echo "$RESPONSE" | sed '$d')
+
+          if [ "$HTTP_CODE" = "200" ]; then
+            BUILD_TYPE=$(echo "$BODY" | grep -o '"build_type"[[:space:]]*:[[:space:]]*"[^"]*"' | head -n1 | cut -d'"' -f4)
+            if [ "$BUILD_TYPE" = "workflow" ]; then
+              echo "ready=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "ready=false" >> "$GITHUB_OUTPUT"
+              echo "GitHub Pages está activo en modo rama ($BUILD_TYPE); sirviendo directamente desde /docs." >> "$GITHUB_STEP_SUMMARY"
+            fi
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "### Falta activar GitHub Pages una sola vez en Settings"
+              echo "1. Ve a **Settings → Pages** en este repositorio."
+              echo "2. En **Build and deployment → Source**, elige **GitHub Actions** (o **Deploy from a branch → main → /docs**)."
+              echo "3. Si elegiste *GitHub Actions*, haz clic en **Re-run all jobs** aquí."
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   deploy:
+    needs: check-pages
+    if: needs.check-pages.outputs.ready == 'true'
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
-      - name: Configure Pages (auto-enable when permitted)
-        id: pages_config
-        continue-on-error: true
-        uses: actions/configure-pages@v5
         with:
-          enablement: true
+          persist-credentials: false
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
 
       - name: Upload static site artifact
-        if: steps.pages_config.outcome == 'success'
         uses: actions/upload-pages-artifact@v3
         with:
           path: './docs'
 
       - name: Deploy to GitHub Pages
         id: deployment
-        if: steps.pages_config.outcome == 'success'
         uses: actions/deploy-pages@v4
-
-      - name: Notice if manual Pages activation is required
-        if: steps.pages_config.outcome != 'success'
-        run: |
-          {
-            echo "### GitHub Pages requiere activación inicial única en Settings"
-            echo "GitHub bloqueó la auto-creación con \`GITHUB_TOKEN\`. Actívalo una sola vez en **Settings → Pages → Source: GitHub Actions** y re-ejecuta este workflow."
-          } >> "$GITHUB_STEP_SUMMARY"
