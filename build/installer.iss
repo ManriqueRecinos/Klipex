@@ -13,8 +13,8 @@
 #endif
 
 #define MyAppPublisher "ManriqueRecinos"
-#define MyAppURL "https://github.com/ManriqueRecinos/ScreenShot"
-#define MyAppReleasesURL "https://github.com/ManriqueRecinos/ScreenShot/releases/latest"
+#define MyAppURL "https://github.com/ManriqueRecinos/Klipex-Captura-edita-y-pega."
+#define MyAppReleasesURL "https://github.com/ManriqueRecinos/Klipex-Captura-edita-y-pega./releases/latest"
 #define MyAppExeName "Klipex.exe"
 #define MyUnpackedDir "..\dist\win-unpacked"
 

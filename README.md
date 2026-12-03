@@ -10,16 +10,16 @@ Aplicación de escritorio open-source para capturas de pantalla rápidas en segu
 
 ## Descarga e Instalación
 
-Visita el **[Sitio Web de Descarga](https://manriquerecinos.github.io/ScreenShot/)** o descarga directamente desde GitHub Releases (solo por HTTPS):
+Visita el **[Sitio Web de Descarga](https://manriquerecinos.github.io/Klipex-Captura-edita-y-pega./)** o descarga directamente desde GitHub Releases (solo por HTTPS):
 
 | Plataforma | Instalador / Archivo | Descripción |
 |------------|----------------------|-------------|
-| **Windows 10/11 x64 (Recomendado)** | [**Klipex-Setup.exe**](https://github.com/ManriqueRecinos/ScreenShot/releases/latest/download/Klipex-Setup.exe) | Instalador **Inno Setup** (Español / Inglés) por usuario sin Admin, con rollback y desinstalador |
-| **Windows 10/11 x64 (Portable)** | [**Klipex-Portable.exe**](https://github.com/ManriqueRecinos/ScreenShot/releases/latest/download/Klipex-Portable.exe) | Ejecutable único autónomo sin instalación |
-| **macOS (Apple Silicon)** | [**Klipex-macOS-arm64.dmg**](https://github.com/ManriqueRecinos/ScreenShot/releases/latest/download/Klipex-macOS-arm64.dmg) | Instalador `.dmg` para chips M1 / M2 / M3 / M4 |
-| **macOS (Intel)** | [**Klipex-macOS-x64.dmg**](https://github.com/ManriqueRecinos/ScreenShot/releases/latest/download/Klipex-macOS-x64.dmg) | Instalador `.dmg` para procesadores Intel |
-| **Linux (x86_64)** | [**Klipex-Linux-x86_64.AppImage**](https://github.com/ManriqueRecinos/ScreenShot/releases/latest/download/Klipex-Linux-x86_64.AppImage) | Paquete universal AppImage |
-| **Sumas SHA-256** | [**SHA256SUMS.txt**](https://github.com/ManriqueRecinos/ScreenShot/releases/latest/download/SHA256SUMS.txt) | Hashes criptográficos de todos los archivos publicados |
+| **Windows 10/11 x64 (Recomendado)** | [**Klipex-Setup.exe**](https://github.com/ManriqueRecinos/Klipex-Captura-edita-y-pega./releases/latest/download/Klipex-Setup.exe) | Instalador **Inno Setup** (Español / Inglés) por usuario sin Admin, con rollback y desinstalador |
+| **Windows 10/11 x64 (Portable)** | [**Klipex-Portable.exe**](https://github.com/ManriqueRecinos/Klipex-Captura-edita-y-pega./releases/latest/download/Klipex-Portable.exe) | Ejecutable único autónomo sin instalación |
+| **macOS (Apple Silicon)** | [**Klipex-macOS-arm64.dmg**](https://github.com/ManriqueRecinos/Klipex-Captura-edita-y-pega./releases/latest/download/Klipex-macOS-arm64.dmg) | Instalador `.dmg` para chips M1 / M2 / M3 / M4 |
+| **macOS (Intel)** | [**Klipex-macOS-x64.dmg**](https://github.com/ManriqueRecinos/Klipex-Captura-edita-y-pega./releases/latest/download/Klipex-macOS-x64.dmg) | Instalador `.dmg` para procesadores Intel |
+| **Linux (x86_64)** | [**Klipex-Linux-x86_64.AppImage**](https://github.com/ManriqueRecinos/Klipex-Captura-edita-y-pega./releases/latest/download/Klipex-Linux-x86_64.AppImage) | Paquete universal AppImage |
+| **Sumas SHA-256** | [**SHA256SUMS.txt**](https://github.com/ManriqueRecinos/Klipex-Captura-edita-y-pega./releases/latest/download/SHA256SUMS.txt) | Hashes criptográficos de todos los archivos publicados |
 
 ### Cómo instalar en Windows
 1. Descarga `ScreenShot-Setup.exe` y ejecútalo.

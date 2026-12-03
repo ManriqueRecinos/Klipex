@@ -5,9 +5,9 @@ const path = require('path');
 const crypto = require('crypto');
 const { spawn } = require('child_process');
 
-const GITHUB_API_URL = 'https://api.github.com/repos/ManriqueRecinos/ScreenShot/releases/latest';
-const GITHUB_RELEASE_DL_PREFIX = 'https://github.com/ManriqueRecinos/ScreenShot/releases/download/';
-const GITHUB_RELEASES_HTML_PREFIX = 'https://github.com/ManriqueRecinos/ScreenShot/releases/';
+const GITHUB_API_URL = 'https://api.github.com/repos/ManriqueRecinos/Klipex-Captura-edita-y-pega./releases/latest';
+const GITHUB_RELEASE_DL_PREFIX = 'https://github.com/ManriqueRecinos/Klipex-Captura-edita-y-pega./releases/download/';
+const GITHUB_RELEASES_HTML_PREFIX = 'https://github.com/ManriqueRecinos/Klipex-Captura-edita-y-pega./releases/';
 
 const ALLOWED_REDIRECT_CDN_HOSTS = new Set([
   'objects.githubusercontent.com',
