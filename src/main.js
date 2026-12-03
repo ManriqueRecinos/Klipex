@@ -17,12 +17,33 @@ const path = require('path');
 const fs = require('fs');
 
 const isMac = process.platform === 'darwin';
+const isWin = process.platform === 'win32';
+const isHiddenStartup = process.argv.includes('--hidden');
+const SPLASH_MIN_DURATION_MS = 1400;
 
+let splashWindow = null;
 let toolbarWindow = null;
 let editorWindow = null;
 let cropWindow = null;
 let pickerWindow = null;
 let tray = null;
+
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
+if (!hasSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (splashWindow && !splashWindow.isDestroyed()) {
+      splashWindow.focus();
+      return;
+    }
+    showToolbarWindow();
+  });
+}
+
+function getAppIconPath() {
+  return path.join(__dirname, '..', 'assets', 'logo.png');
+}
 
 function createWebPreferences() {
   return {
@@ -34,7 +55,46 @@ function createWebPreferences() {
   };
 }
 
-function createToolbarWindow() {
+function createSplashWindow() {
+  if (splashWindow && !splashWindow.isDestroyed()) {
+    return splashWindow;
+  }
+
+  splashWindow = new BrowserWindow({
+    width: 380,
+    height: 260,
+    center: true,
+    frame: false,
+    resizable: false,
+    movable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    backgroundColor: '#081f2b',
+    icon: getAppIconPath(),
+    webPreferences: createWebPreferences()
+  });
+
+  splashWindow.loadFile(path.join(__dirname, 'splash.html'));
+
+  splashWindow.on('closed', () => {
+    splashWindow = null;
+  });
+
+  return splashWindow;
+}
+
+function createToolbarWindow({ show = true } = {}) {
+  if (toolbarWindow && !toolbarWindow.isDestroyed()) {
+    if (show) {
+      toolbarWindow.show();
+      toolbarWindow.focus();
+    }
+    return Promise.resolve();
+  }
+
   const primaryDisplay = screen.getPrimaryDisplay();
   const { width, height } = primaryDisplay.workAreaSize;
 
@@ -46,6 +106,7 @@ function createToolbarWindow() {
     height: toolbarHeight,
     x: width - toolbarWidth - 16,
     y: Math.round((height - toolbarHeight) / 2),
+    show: false,
     frame: false,
     transparent: true,
     backgroundColor: '#00000000',
@@ -57,6 +118,7 @@ function createToolbarWindow() {
     fullscreenable: false,
     skipTaskbar: true,
     hasShadow: false,
+    icon: getAppIconPath(),
     webPreferences: createWebPreferences()
   });
 
@@ -65,11 +127,31 @@ function createToolbarWindow() {
     toolbarWindow.setAlwaysOnTop(true, 'floating');
   }
 
+  const loadedPromise = new Promise((resolve) => {
+    toolbarWindow.webContents.once('did-finish-load', () => {
+      if (show && toolbarWindow && !toolbarWindow.isDestroyed()) {
+        toolbarWindow.show();
+      }
+      resolve();
+    });
+  });
+
   toolbarWindow.loadFile(path.join(__dirname, 'toolbar.html'));
 
   toolbarWindow.on('closed', () => {
     toolbarWindow = null;
   });
+
+  return loadedPromise;
+}
+
+function showToolbarWindow() {
+  if (toolbarWindow && !toolbarWindow.isDestroyed()) {
+    toolbarWindow.show();
+    toolbarWindow.focus();
+  } else {
+    createToolbarWindow({ show: true });
+  }
 }
 
 async function ensureMacScreenPermission() {
@@ -145,53 +227,107 @@ function setupMacAppMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
-function createTray() {
-  const iconSvg = isMac
-    ? `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="#000000" stroke-width="1.8"/><circle cx="8" cy="8" r="2.8" fill="#000000"/></svg>`
-    : `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="#3499cb"/><circle cx="8" cy="8" r="3" fill="#ffffff"/></svg>`;
-  const icon = nativeImage.createFromDataURL(
-    `data:image/svg+xml;base64,${Buffer.from(iconSvg).toString('base64')}`
-  );
+function buildTrayIcon() {
   if (isMac) {
+    const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="#000000" stroke-width="1.8"/><circle cx="8" cy="8" r="2.8" fill="#000000"/></svg>`;
+    const icon = nativeImage.createFromDataURL(
+      `data:image/svg+xml;base64,${Buffer.from(iconSvg).toString('base64')}`
+    );
     icon.setTemplateImage(true);
+    return icon;
   }
-  tray = new Tray(icon);
-  tray.setToolTip(isMac ? 'ScreenShot (⌥S / ⌘⇧S)' : 'ScreenShot (Alt+S / Ctrl+Shift+S)');
 
-  const contextMenu = Menu.buildFromTemplate([
+  const logoPath = getAppIconPath();
+  if (fs.existsSync(logoPath)) {
+    const logoImg = nativeImage.createFromPath(logoPath);
+    if (!logoImg.isEmpty()) {
+      // logo.png (1024x1024) tiene ~22% de margen transparente: recortamos al contenido
+      const { width: w, height: h } = logoImg.getSize();
+      const inset = Math.round(w * 0.215);
+      const cropped = logoImg.crop({ x: inset, y: inset, width: w - inset * 2, height: h - inset * 2 });
+      const trayIcon = nativeImage.createEmpty();
+      [[1, 16], [1.25, 20], [1.5, 24], [2, 32]].forEach(([scaleFactor, size]) => {
+        trayIcon.addRepresentation({
+          scaleFactor,
+          buffer: cropped.resize({ width: size, height: size, quality: 'best' }).toPNG()
+        });
+      });
+      return trayIcon;
+    }
+  }
+
+  const fallbackSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16"><circle cx="8" cy="8" r="7" fill="#3499cb"/><circle cx="8" cy="8" r="3" fill="#ffffff"/></svg>`;
+  return nativeImage.createFromDataURL(
+    `data:image/svg+xml;base64,${Buffer.from(fallbackSvg).toString('base64')}`
+  );
+}
+
+function refreshTrayMenu() {
+  if (!tray) return;
+
+  const canConfigureLogin = (isWin || isMac) && app.isPackaged;
+  const loginChecked = canConfigureLogin
+    ? Boolean(app.getLoginItemSettings({ args: ['--hidden'] }).openAtLogin)
+    : false;
+
+  const menuTemplate = [
     {
       label: 'Mostrar barra flotante',
-      click: () => {
-        if (toolbarWindow && !toolbarWindow.isDestroyed()) {
-          toolbarWindow.show();
-        } else {
-          createToolbarWindow();
-        }
-      }
+      click: () => showToolbarWindow()
     },
     { label: 'Capturar recorte (Alt+S)', click: () => startRegionCapture() },
-    { label: 'Capturar pantalla (Ctrl+Shift+S)', click: () => startFullScreenCapture() },
+    { label: 'Capturar pantalla (Ctrl+Shift+S)', click: () => startFullScreenCapture() }
+  ];
+
+  if (isWin || isMac) {
+    menuTemplate.push(
+      { type: 'separator' },
+      {
+        label: app.isPackaged ? 'Iniciar con el sistema' : 'Iniciar con el sistema (solo versión instalada)',
+        type: 'checkbox',
+        checked: loginChecked,
+        enabled: canConfigureLogin,
+        click: (menuItem) => {
+          app.setLoginItemSettings({
+            openAtLogin: menuItem.checked,
+            args: ['--hidden']
+          });
+          refreshTrayMenu();
+        }
+      }
+    );
+  }
+
+  menuTemplate.push(
     { type: 'separator' },
     { label: 'Salir', click: () => app.quit() }
-  ]);
+  );
 
-  tray.setContextMenu(contextMenu);
+  tray.setContextMenu(Menu.buildFromTemplate(menuTemplate));
+}
+
+function createTray() {
+  tray = new Tray(buildTrayIcon());
+  tray.setToolTip(isMac ? 'ScreenShot (⌥S / ⌘⇧S)' : 'ScreenShot (Alt+S / Ctrl+Shift+S)');
+  refreshTrayMenu();
+
   tray.on('click', () => {
     if (toolbarWindow && !toolbarWindow.isDestroyed()) {
-      toolbarWindow.isVisible() ? toolbarWindow.hide() : toolbarWindow.show();
+      toolbarWindow.isVisible() ? toolbarWindow.hide() : showToolbarWindow();
+    } else {
+      showToolbarWindow();
     }
   });
 }
 
 async function captureScreen() {
   if (!(await ensureMacScreenPermission())) return;
+  const wasToolbarVisible = Boolean(toolbarWindow && !toolbarWindow.isDestroyed() && toolbarWindow.isVisible());
   try {
-    if (toolbarWindow && !toolbarWindow.isDestroyed()) {
+    if (wasToolbarVisible) {
       toolbarWindow.hide();
+      await new Promise((resolve) => setTimeout(resolve, 180));
     }
-
-    // Small delay so the toolbar is completely hidden before capture
-    await new Promise((resolve) => setTimeout(resolve, 180));
 
     const primaryDisplay = screen.getPrimaryDisplay();
     const { width, height } = primaryDisplay.size;
@@ -205,7 +341,7 @@ async function captureScreen() {
       }
     });
 
-    if (toolbarWindow && !toolbarWindow.isDestroyed()) {
+    if (wasToolbarVisible && toolbarWindow && !toolbarWindow.isDestroyed()) {
       toolbarWindow.showInactive();
     }
 
@@ -219,7 +355,7 @@ async function captureScreen() {
     openEditorWindow(dataUrl);
   } catch (err) {
     console.error('Error capturing screen:', err);
-    if (toolbarWindow && !toolbarWindow.isDestroyed()) {
+    if (wasToolbarVisible && toolbarWindow && !toolbarWindow.isDestroyed()) {
       toolbarWindow.showInactive();
     }
   }
@@ -239,6 +375,7 @@ function openEditorWindow(dataUrl) {
     titleBarStyle: isMac ? 'hidden' : 'default',
     trafficLightPosition: isMac ? { x: 12, y: 10 } : undefined,
     backgroundColor: '#081f2b',
+    icon: getAppIconPath(),
     webPreferences: createWebPreferences()
   });
 
@@ -254,40 +391,48 @@ function openEditorWindow(dataUrl) {
   });
 }
 
-app.whenReady().then(() => {
-  setupMacAppMenu();
-  createToolbarWindow();
-  createTray();
+if (hasSingleInstanceLock) {
+  app.whenReady().then(async () => {
+    setupMacAppMenu();
+    createTray();
 
-  globalShortcut.register('CommandOrControl+Shift+S', () => {
-    startFullScreenCapture();
-  });
+    globalShortcut.register('CommandOrControl+Shift+S', () => {
+      startFullScreenCapture();
+    });
 
-  globalShortcut.register('Alt+S', () => {
-    startRegionCapture();
-  });
+    globalShortcut.register('Alt+S', () => {
+      startRegionCapture();
+    });
 
-  globalShortcut.register('CommandOrControl+Shift+A', () => {
-    startFullScreenCapture();
-  });
+    globalShortcut.register('CommandOrControl+Shift+A', () => {
+      startFullScreenCapture();
+    });
 
-  app.on('activate', () => {
-    if (toolbarWindow && !toolbarWindow.isDestroyed()) {
-      toolbarWindow.show();
-    } else if (BrowserWindow.getAllWindows().length === 0) {
-      createToolbarWindow();
+    if (isHiddenStartup) {
+      await createToolbarWindow({ show: false });
+    } else {
+      createSplashWindow();
+      const minSplashDelay = new Promise((resolve) => setTimeout(resolve, SPLASH_MIN_DURATION_MS));
+      const toolbarReady = createToolbarWindow({ show: false });
+      await Promise.all([toolbarReady, minSplashDelay]);
+      if (splashWindow && !splashWindow.isDestroyed()) {
+        splashWindow.close();
+      }
+      showToolbarWindow();
     }
+
+    app.on('activate', () => {
+      showToolbarWindow();
+    });
   });
-});
+}
 
 app.on('will-quit', () => {
   globalShortcut.unregisterAll();
 });
 
 app.on('window-all-closed', () => {
-  if (process.platform !== 'darwin') {
-    app.quit();
-  }
+  // Keep ScreenShot alive in the System Tray across all platforms until explicit Quit.
 });
 
 // IPC Handlers
@@ -323,11 +468,12 @@ ipcMain.on('picker-cancel', () => {
 
 async function startRegionCapture() {
   if (!(await ensureMacScreenPermission())) return;
+  const wasToolbarVisible = Boolean(toolbarWindow && !toolbarWindow.isDestroyed() && toolbarWindow.isVisible());
   try {
-    if (toolbarWindow && !toolbarWindow.isDestroyed()) {
+    if (wasToolbarVisible) {
       toolbarWindow.hide();
+      await new Promise((resolve) => setTimeout(resolve, 180));
     }
-    await new Promise((resolve) => setTimeout(resolve, 180));
 
     const cursorPoint = screen.getCursorScreenPoint();
     const targetDisplay = screen.getDisplayNearestPoint(cursorPoint);
@@ -342,7 +488,7 @@ async function startRegionCapture() {
       }
     });
 
-    if (toolbarWindow && !toolbarWindow.isDestroyed()) {
+    if (wasToolbarVisible && toolbarWindow && !toolbarWindow.isDestroyed()) {
       toolbarWindow.showInactive();
     }
 
@@ -374,6 +520,7 @@ async function startRegionCapture() {
       fullscreenable: false,
       hasShadow: false,
       enableLargerThanScreen: true,
+      icon: getAppIconPath(),
       webPreferences: createWebPreferences()
     });
 
@@ -438,7 +585,7 @@ async function startRegionCapture() {
     });
   } catch (err) {
     console.error('Error in startRegionCapture:', err);
-    if (toolbarWindow && !toolbarWindow.isDestroyed()) {
+    if (wasToolbarVisible && toolbarWindow && !toolbarWindow.isDestroyed()) {
       toolbarWindow.showInactive();
     }
   }
@@ -452,18 +599,19 @@ async function startFullScreenCapture() {
     return;
   }
 
+  const wasToolbarVisible = Boolean(toolbarWindow && !toolbarWindow.isDestroyed() && toolbarWindow.isVisible());
   try {
-    if (toolbarWindow && !toolbarWindow.isDestroyed()) {
+    if (wasToolbarVisible) {
       toolbarWindow.hide();
+      await new Promise((resolve) => setTimeout(resolve, 150));
     }
-    await new Promise((resolve) => setTimeout(resolve, 150));
 
     const sources = await desktopCapturer.getSources({
       types: ['screen'],
       thumbnailSize: { width: 420, height: 260 }
     });
 
-    if (toolbarWindow && !toolbarWindow.isDestroyed()) {
+    if (wasToolbarVisible && toolbarWindow && !toolbarWindow.isDestroyed()) {
       toolbarWindow.showInactive();
     }
 
@@ -484,6 +632,7 @@ async function startFullScreenCapture() {
       resizable: false,
       alwaysOnTop: true,
       backgroundColor: '#0f172a',
+      icon: getAppIconPath(),
       webPreferences: createWebPreferences()
     });
 
@@ -496,18 +645,19 @@ async function startFullScreenCapture() {
     });
   } catch (err) {
     console.error('Error in startFullScreenCapture:', err);
-    if (toolbarWindow && !toolbarWindow.isDestroyed()) {
+    if (wasToolbarVisible && toolbarWindow && !toolbarWindow.isDestroyed()) {
       toolbarWindow.showInactive();
     }
   }
 }
 
 async function captureDisplayBySourceId(sourceId) {
+  const wasToolbarVisible = Boolean(toolbarWindow && !toolbarWindow.isDestroyed() && toolbarWindow.isVisible());
   try {
-    if (toolbarWindow && !toolbarWindow.isDestroyed()) {
+    if (wasToolbarVisible) {
       toolbarWindow.hide();
+      await new Promise((resolve) => setTimeout(resolve, 180));
     }
-    await new Promise((resolve) => setTimeout(resolve, 180));
 
     const primaryDisplay = screen.getPrimaryDisplay();
     const { width, height } = primaryDisplay.size;
@@ -521,7 +671,7 @@ async function captureDisplayBySourceId(sourceId) {
       }
     });
 
-    if (toolbarWindow && !toolbarWindow.isDestroyed()) {
+    if (wasToolbarVisible && toolbarWindow && !toolbarWindow.isDestroyed()) {
       toolbarWindow.showInactive();
     }
 
@@ -530,7 +680,7 @@ async function captureDisplayBySourceId(sourceId) {
     openEditorWindow(target.thumbnail.toDataURL());
   } catch (err) {
     console.error('Error capturing selected display:', err);
-    if (toolbarWindow && !toolbarWindow.isDestroyed()) {
+    if (wasToolbarVisible && toolbarWindow && !toolbarWindow.isDestroyed()) {
       toolbarWindow.showInactive();
     }
   }

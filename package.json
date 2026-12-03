@@ -25,22 +25,42 @@
   "build": {
     "appId": "com.manriquerecinos.screenshot",
     "productName": "ScreenShot",
+    "icon": "assets/logo.png",
     "files": [
       "src/**/*",
+      "assets/**/*",
       "package.json"
     ],
     "win": {
+      "icon": "assets/logo.png",
       "target": [
-        "portable",
-        "nsis"
+        "nsis",
+        "portable"
       ]
     },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "ScreenShot",
+      "runAfterFinish": true,
+      "artifactName": "ScreenShot-Setup.${ext}"
+    },
+    "portable": {
+      "artifactName": "ScreenShot-Portable.${ext}"
+    },
     "linux": {
+      "icon": "assets/logo.png",
+      "artifactName": "ScreenShot-Linux-${arch}.${ext}",
       "target": [
         "AppImage"
       ]
     },
     "mac": {
+      "icon": "assets/logo.png",
+      "artifactName": "ScreenShot-macOS-${arch}.${ext}",
       "category": "public.app-category.photography",
       "hardenedRuntime": true,
       "gatekeeperAssess": false,

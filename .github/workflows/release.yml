@@ -49,7 +49,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            dist/*.exe
-            dist/*.dmg
-            dist/*.zip
-            dist/*.AppImage
+            dist/ScreenShot-Setup.exe
+            dist/ScreenShot-Portable.exe
+            dist/ScreenShot-macOS-*.dmg
+            dist/ScreenShot-macOS-*.zip
+            dist/ScreenShot-Linux-*.AppImage

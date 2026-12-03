@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ScreenShot — Capturas Rápidas y Anotaciones Vectoriales</title>
+  <meta name="description" content="Descarga el instalador oficial de ScreenShot para Windows, macOS y Linux. Capturas de pantalla instantáneas en segundo plano con anotaciones vectoriales." />
+  <link rel="icon" type="image/png" href="./logo.png" />
+  <style>
+    :root {
+      --shades-900: #d9eaf2;
+      --shades-800: #b2d5e6;
+      --shades-700: #89c0dc;
+      --shades-600: #5facd3;
+      --shades-500: #3499cb;
+      --shades-400: #277ba5;
+      --shades-300: #1c5d7d;
+      --shades-200: #113e55;
+      --shades-100: #081f2b;
+      --bg-deep: #05151d;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background:
+        radial-gradient(circle at 50% 0%, rgba(52, 153, 203, 0.2), transparent 52%),
+        var(--bg-deep);
+      color: var(--shades-900);
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+
+    .container {
+      max-width: 980px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 22px 0;
+      border-bottom: 1px solid var(--shades-200);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: #ffffff;
+      font-weight: 700;
+      font-size: 18px;
+    }
+
+    .brand img {
+      width: 34px;
+      height: 34px;
+    }
+
+    .nav-link {
+      color: var(--shades-800);
+      text-decoration: none;
+      font-size: 14px;
+      border: 1px solid var(--shades-300);
+      background: var(--shades-100);
+      padding: 7px 14px;
+      transition: all 0.15s ease;
+    }
+
+    .nav-link:hover {
+      border-color: var(--shades-500);
+      color: #ffffff;
+    }
+
+    .hero {
+      text-align: center;
+      padding: 72px 0 56px;
+    }
+
+    .hero-logo {
+      width: 92px;
+      height: 92px;
+      margin-bottom: 18px;
+      filter: drop-shadow(0 12px 26px rgba(0, 0, 0, 0.5));
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 12px;
+      background: var(--shades-100);
+      border: 1px solid var(--shades-300);
+      color: var(--shades-700);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin-bottom: 16px;
+    }
+
+    h1 {
+      font-size: clamp(32px, 5vw, 48px);
+      line-height: 1.15;
+      color: #ffffff;
+      margin-bottom: 16px;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      max-width: 640px;
+      margin: 0 auto 32px;
+      color: var(--shades-800);
+      font-size: 17px;
+    }
+
+    .cta-group {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 28px;
+      background: var(--shades-500);
+      border: 1px solid var(--shades-600);
+      color: var(--shades-100);
+      font-size: 16px;
+      font-weight: 700;
+      text-decoration: none;
+      transition: all 0.15s ease;
+    }
+
+    .btn-primary:hover {
+      background: var(--shades-600);
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 14px 22px;
+      background: var(--shades-100);
+      border: 1px solid var(--shades-300);
+      color: var(--shades-900);
+      font-size: 15px;
+      font-weight: 600;
+      text-decoration: none;
+      transition: all 0.15s ease;
+    }
+
+    .btn-secondary:hover {
+      border-color: var(--shades-500);
+      background: var(--shades-200);
+    }
+
+    .cta-note {
+      font-size: 13px;
+      color: var(--shades-700);
+    }
+
+    .downloads-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      margin: 44px 0 64px;
+    }
+
+    .dl-card {
+      background: var(--shades-100);
+      border: 1px solid var(--shades-200);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .dl-card.recommended {
+      border-color: var(--shades-500);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+    }
+
+    .dl-card h3 {
+      color: #ffffff;
+      font-size: 16px;
+      margin-bottom: 4px;
+    }
+
+    .dl-card p {
+      font-size: 13px;
+      color: var(--shades-700);
+    }
+
+    .dl-card a {
+      display: inline-block;
+      text-align: center;
+      padding: 9px 14px;
+      background: var(--shades-200);
+      border: 1px solid var(--shades-300);
+      color: #ffffff;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .dl-card a:hover {
+      background: var(--shades-400);
+      border-color: var(--shades-600);
+    }
+
+    .features {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 18px;
+      margin-bottom: 72px;
+    }
+
+    .feature-box {
+      background: rgba(8, 31, 43, 0.72);
+      border: 1px solid var(--shades-200);
+      padding: 22px;
+    }
+
+    .feature-box h4 {
+      color: #ffffff;
+      margin-bottom: 8px;
+      font-size: 16px;
+    }
+
+    .feature-box p {
+      font-size: 14px;
+      color: var(--shades-800);
+    }
+
+    kbd {
+      display: inline-block;
+      padding: 2px 6px;
+      font-size: 12px;
+      background: var(--shades-200);
+      border: 1px solid var(--shades-400);
+      color: #ffffff;
+    }
+
+    footer {
+      border-top: 1px solid var(--shades-200);
+      padding: 26px 0 40px;
+      text-align: center;
+      font-size: 13px;
+      color: var(--shades-700);
+    }
+
+    footer a {
+      color: var(--shades-600);
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav>
+      <a class="brand" href="./">
+        <img src="./logo.png" alt="ScreenShot Logo" />
+        <span>ScreenShot</span>
+      </a>
+      <a class="nav-link" href="https://github.com/ManriqueRecinos/ScreenShot" target="_blank" rel="noopener">Ver en GitHub</a>
+    </nav>
+
+    <section class="hero">
+      <img class="hero-logo" src="./logo.png" alt="ScreenShot Icon" />
+      <div><span class="badge">v1.0.0 · Open Source · Sin Autoguardado</span></div>
+      <h1>Capturas rápidas y anotaciones vectoriales en segundo plano</h1>
+      <p class="subtitle">
+        Instálala como aplicación nativa de escritorio. Permanece ligera en la bandeja del sistema lista para recortar con <kbd>Alt + S</kbd>, anotar al vuelo y copiar al portapapeles.
+      </p>
+
+      <div class="cta-group">
+        <a id="primary-download" class="btn-primary" href="https://github.com/ManriqueRecinos/ScreenShot/releases/latest/download/ScreenShot-Setup.exe">
+          ⬇ Descargar Instalador para Windows (.exe)
+        </a>
+        <a class="btn-secondary" href="https://github.com/ManriqueRecinos/ScreenShot/releases/latest" target="_blank" rel="noopener">
+          Todas las descargas
+        </a>
+      </div>
+      <p id="cta-subnote" class="cta-note">Incluye asistente de instalación, acceso directo e inicio opcional con el sistema.</p>
+    </section>
+
+    <section class="downloads-grid">
+      <div class="dl-card" id="card-win-setup">
+        <div>
+          <h3>Windows — Instalador</h3>
+          <p>Asistente completo NSIS con acceso directo en Escritorio, Menú Inicio y ejecución en segundo plano.</p>
+        </div>
+        <a href="https://github.com/ManriqueRecinos/ScreenShot/releases/latest/download/ScreenShot-Setup.exe">ScreenShot-Setup.exe</a>
+      </div>
+
+      <div class="dl-card" id="card-win-portable">
+        <div>
+          <h3>Windows — Portable</h3>
+          <p>Ejecutable único sin instalación para llevar en USB o ejecutar al instante.</p>
+        </div>
+        <a href="https://github.com/ManriqueRecinos/ScreenShot/releases/latest/download/ScreenShot-Portable.exe">ScreenShot-Portable.exe</a>
+      </div>
+
+      <div class="dl-card" id="card-mac">
+        <div>
+          <h3>macOS (Apple Silicon / Intel)</h3>
+          <p>Imagen de disco nativa con soporte para barra superior y permisos de captura.</p>
+        </div>
+        <a href="https://github.com/ManriqueRecinos/ScreenShot/releases/latest/download/ScreenShot-macOS-arm64.dmg">ScreenShot-macOS-arm64.dmg</a>
+      </div>
+
+      <div class="dl-card" id="card-linux">
+        <div>
+          <h3>Linux — AppImage</h3>
+          <p>Paquete universal ejecutable para distribuciones x86_64.</p>
+        </div>
+        <a href="https://github.com/ManriqueRecinos/ScreenShot/releases/latest/download/ScreenShot-Linux-x86_64.AppImage">ScreenShot-Linux.AppImage</a>
+      </div>
+    </section>
+
+    <section class="features">
+      <div class="feature-box">
+        <h4>Siempre lista en segundo plano</h4>
+        <p>Vive en la bandeja del sistema (System Tray) con bloqueo de instancia única y opción de iniciar automáticamente al encender tu PC.</p>
+      </div>
+      <div class="feature-box">
+        <h4>Recorte instantáneo (<kbd>Alt + S</kbd>)</h4>
+        <p>Selecciona cualquier región de la pantalla y dibuja flechas, recuadros, textos, pasos numerados (`1,2,3`) o difuminado directamente sobre el recorte.</p>
+      </div>
+      <div class="feature-box">
+        <h4>100% en memoria y editable</h4>
+        <p>Mueve, redimensiona o cambia el color de tus anotaciones con <kbd>V</kbd>, deshaz con <kbd>Ctrl + Z</kbd> y exporta solo cuando pulses <kbd>Ctrl + C</kbd> o <kbd>Ctrl + S</kbd>.</p>
+      </div>
+    </section>
+
+    <footer>
+      Desarrollado bajo licencia MIT · <a href="https://github.com/ManriqueRecinos/ScreenShot/releases/latest">GitHub Releases</a>
+    </footer>
+  </div>
+
+  <script>
+    (function detectOS() {
+      const ua = navigator.userAgent || '';
+      const btn = document.getElementById('primary-download');
+      const base = 'https://github.com/ManriqueRecinos/ScreenShot/releases/latest/download/';
+
+      if (/Mac/i.test(ua)) {
+        btn.href = base + 'ScreenShot-macOS-arm64.dmg';
+        btn.textContent = '⬇ Descargar para macOS (.dmg)';
+        document.getElementById('card-mac').classList.add('recommended');
+      } else if (/Linux/i.test(ua) && !/Android/i.test(ua)) {
+        btn.href = base + 'ScreenShot-Linux-x86_64.AppImage';
+        btn.textContent = '⬇ Descargar para Linux (.AppImage)';
+        document.getElementById('card-linux').classList.add('recommended');
+      } else {
+        document.getElementById('card-win-setup').classList.add('recommended');
+      }
+    })();
+  </script>
+</body>
+</html>

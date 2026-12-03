@@ -2,15 +2,35 @@
 
 # ScreenShot `v1.0.0`
 
-Aplicación de escritorio open-source para capturas de pantalla rápidas y anotaciones vectoriales en **Windows, macOS y Linux**.
+Aplicación de escritorio open-source para capturas de pantalla rápidas en segundo plano y anotaciones vectoriales en **Windows, macOS y Linux**.
 
 <br clear="left" />
 
 ---
 
+## Descarga e Instalación Directa
+
+Descarga el instalador todo-en-uno para tu sistema operativo (o visita el **[Sitio Web de Descarga](https://manriquerecinos.github.io/ScreenShot/)**):
+
+| Plataforma | Instalador / Paquete | Descripción |
+|------------|----------------------|-------------|
+| **Windows (Recomendado)** | [**ScreenShot-Setup.exe**](https://github.com/ManriqueRecinos/ScreenShot/releases/latest/download/ScreenShot-Setup.exe) | Instalador con asistente, accesos directos y ejecución en segundo plano |
+| **Windows (Portable)** | [**ScreenShot-Portable.exe**](https://github.com/ManriqueRecinos/ScreenShot/releases/latest/download/ScreenShot-Portable.exe) | Ejecutable único sin instalación |
+| **macOS (Apple Silicon)** | [**ScreenShot-macOS-arm64.dmg**](https://github.com/ManriqueRecinos/ScreenShot/releases/latest/download/ScreenShot-macOS-arm64.dmg) | Instalador nativo `.dmg` para chips M1/M2/M3/M4 |
+| **macOS (Intel)** | [**ScreenShot-macOS-x64.dmg**](https://github.com/ManriqueRecinos/ScreenShot/releases/latest/download/ScreenShot-macOS-x64.dmg) | Instalador nativo `.dmg` para procesadores Intel |
+| **Linux (x86_64)** | [**ScreenShot-Linux-x86_64.AppImage**](https://github.com/ManriqueRecinos/ScreenShot/releases/latest/download/ScreenShot-Linux-x86_64.AppImage) | Paquete universal AppImage |
+
+También puedes ver todas las versiones en [**GitHub Releases**](https://github.com/ManriqueRecinos/ScreenShot/releases/latest).
+
+---
+
 ## Características principales
 
-- **Barra flotante minimalista**: Siempre visible y minimizable a segundo plano (System Tray / barra superior).
+- **Pantalla de carga e identidad nativa**: Inicio limpio con logo oficial y barra flotante minimalista.
+- **Ejecución real en segundo plano (System Tray)**:
+  - Bloqueo de instancia única (sin duplicados ni conflictos de caché).
+  - Permanece activa en la bandeja del sistema aunque cierres todas las ventanas.
+  - Opción **Iniciar con el sistema** desde el icono de la bandeja para tener tus atajos listos al encender tu PC.
 - **Captura por recorte (`Alt + S` / `⌥ + S`)**: Selecciona cualquier área (incluyendo la barra de tareas) y anota directamente sobre el recorte con una barra flotante movible (`⋮⋮`).
 - **Captura de pantalla completa (`Ctrl + Shift + S` / `⌘ + Shift + S`)**: Captura toda la pantalla (con selector visual si tienes múltiples monitores).
 - **Editor vectorial completo**:
@@ -30,17 +50,13 @@ pnpm install
 pnpm start
 ```
 
-## Generar ejecutables
+## Generar instaladores localmente
 
 ```bash
-pnpm dist:win   # Windows (.exe portable e instalador NSIS)
-pnpm dist:mac   # macOS (.dmg y .zip para arm64 y x64)
+pnpm dist:win   # Genera dist/ScreenShot-Setup.exe y dist/ScreenShot-Portable.exe
+pnpm dist:mac   # Genera .dmg y .zip para arm64 y x64
 pnpm dist       # Plataforma actual
 ```
-
-## Descarga directa
-
-Puedes descargar los ejecutables listos para usar desde la sección de [Releases](https://github.com/ManriqueRecinos/ScreenShot/releases).
 
 ## Contribuir y Seguridad
 
