@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ScreenShot Editor</title>
+  <link rel="stylesheet" href="editor.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span>ScreenShot</span>
+    </div>
+
+    <div class="tools-group" role="toolbar" aria-label="Herramientas de anotación">
+      <button class="tool-btn active" data-tool="arrow" title="Flecha">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="5" y1="19" x2="19" y2="5"/>
+          <polyline points="9 5 19 5 19 15"/>
+        </svg>
+        <span>Flecha</span>
+      </button>
+
+      <button class="tool-btn" data-tool="rect" title="Rectángulo">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+        </svg>
+        <span>Recuadro</span>
+      </button>
+
+      <button class="tool-btn" data-tool="pen" title="Lápiz libre">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 19l7-7 3 3-7 7-3-3z"/>
+          <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/>
+        </svg>
+        <span>Lápiz</span>
+      </button>
+
+      <button class="tool-btn" data-tool="highlighter" title="Resaltador">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 11l-6 6v3h9l3-3"/>
+          <path d="M22 12l-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/>
+        </svg>
+        <span>Resaltar</span>
+      </button>
+
+      <button class="tool-btn" data-tool="text" title="Texto">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="4 7 4 4 20 4 20 7"/>
+          <line x1="9" y1="20" x2="15" y2="20"/>
+          <line x1="12" y1="4" x2="12" y2="20"/>
+        </svg>
+        <span>Texto</span>
+      </button>
+    </div>
+
+    <div class="style-group">
+      <div class="colors" id="color-palette" title="Color">
+        <button class="color-dot active" data-color="#ef4444" style="background:#ef4444" aria-label="Rojo"></button>
+        <button class="color-dot" data-color="#facc15" style="background:#facc15" aria-label="Amarillo"></button>
+        <button class="color-dot" data-color="#22c55e" style="background:#22c55e" aria-label="Verde"></button>
+        <button class="color-dot" data-color="#3b82f6" style="background:#3b82f6" aria-label="Azul"></button>
+        <button class="color-dot" data-color="#ffffff" style="background:#ffffff" aria-label="Blanco"></button>
+        <button class="color-dot" data-color="#0f172a" style="background:#0f172a" aria-label="Negro"></button>
+      </div>
+
+      <label class="stroke-control" title="Grosor">
+        <span>Grosor</span>
+        <input id="stroke-width" type="range" min="2" max="16" value="4" />
+      </label>
+    </div>
+
+    <div class="actions-group">
+      <button id="btn-undo" class="action-btn" title="Deshacer (Ctrl+Z)">Deshacer</button>
+      <button id="btn-clear" class="action-btn" title="Limpiar anotaciones">Limpiar</button>
+      <button id="btn-copy" class="action-btn primary" title="Copiar al portapapeles (Ctrl+C)">Copiar</button>
+      <button id="btn-save" class="action-btn success" title="Guardar como PNG (Ctrl+S)">Guardar PNG</button>
+      <button id="btn-close" class="action-btn danger" title="Cerrar (Esc)">✕</button>
+    </div>
+  </header>
+
+  <main class="canvas-stage">
+    <div class="canvas-wrapper">
+      <canvas id="editor-canvas"></canvas>
+      <input id="text-input" type="text" class="floating-text-input hidden" placeholder="Escribe y presiona Enter..." />
+    </div>
+  </main>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="editor.js"></script>
+</body>
+</html>

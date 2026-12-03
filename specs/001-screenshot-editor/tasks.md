@@ -25,9 +25,9 @@
 
 **Goal**: Editor en `<canvas>` con herramientas de Flecha, Rectángulo, Texto, Lápiz libre, Resaltador, colores, grosor y Deshacer.
 
-- [ ] T007 [US2] Crear estructura HTML del editor con barra superior de herramientas y lienzo `<canvas>` en `src/editor.html`
-- [ ] T008 [P] [US2] Crear estilos oscuros y barra de herramientas del editor en `src/editor.css`
-- [ ] T009 [US2] Implementar motor de dibujo en `src/editor.js` (carga de imagen base, herramientas Flecha, Rectángulo, Texto, Lápiz libre, Resaltador, selector de color, grosor y pila de Deshacer `Ctrl+Z` / Limpiar)
+- [x] T007 [US2] Crear estructura HTML del editor con barra superior de herramientas y lienzo `<canvas>` en `src/editor.html`
+- [x] T008 [P] [US2] Crear estilos oscuros y barra de herramientas del editor en `src/editor.css`
+- [x] T009 [US2] Implementar motor de dibujo en `src/editor.js` (carga de imagen base, herramientas Flecha, Rectángulo, Texto, Lápiz libre, Resaltador, selector de color, grosor y pila de Deshacer `Ctrl+Z` / Limpiar)
 
 ---
 
@@ -35,13 +35,13 @@
 
 **Goal**: Copiar la captura anotada al portapapeles o guardarla como archivo `.png` con un clic.
 
-- [ ] T010 [US3] Conectar botones **Copiar** y **Guardar PNG** en `src/editor.js` con `window.electronAPI.copyImage` y `window.electronAPI.saveImage` (y feedback visual tipo toast)
-- [ ] T011 [US3] Agregar atajos de teclado en el editor (`Ctrl+C` copiar, `Ctrl+S` guardar, `Esc` cerrar) en `src/editor.js`
+- [x] T010 [US3] Conectar botones **Copiar** y **Guardar PNG** en `src/editor.js` con `window.electronAPI.copyImage` y `window.electronAPI.saveImage` (y feedback visual tipo toast)
+- [x] T011 [US3] Agregar atajos de teclado en el editor (`Ctrl+C` copiar, `Ctrl+S` guardar, `Esc` cerrar) en `src/editor.js`
 
 ---
 
 ## Phase 5: Instalación y Verificación
 
-- [ ] T012 Instalar dependencias ejecutando `npm install` en `/home/antigravity/ManriqueRecinos/ScreenShot`
-- [ ] T013 Verificar sintaxis de todos los scripts (`node --check src/main.js src/preload.js src/editor.js`)
-- [ ] T014 Hacer commit y push de la implementación completa
+- [x] T012 Instalar dependencias ejecutando `npm install` en `/home/antigravity/ManriqueRecinos/ScreenShot`
+- [x] T013 Verificar sintaxis de todos los scripts (`node --check src/main.js src/preload.js src/editor.js`)
+- [x] T014 Hacer commit y push de la implementación completa

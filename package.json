@@ -1,0 +1,19 @@
+{
+  "name": "screenshot-rec",
+  "version": "1.0.0",
+  "description": "Aplicación de escritorio estilo ScreenRec para capturas de pantalla y anotaciones rápidas",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "keywords": [
+    "electron",
+    "screenshot",
+    "screenrec",
+    "annotations"
+  ],
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^35.0.0"
+  }
+}
