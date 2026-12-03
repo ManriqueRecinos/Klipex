@@ -269,7 +269,9 @@ async function startRegionCapture() {
       alwaysOnTop: true,
       skipTaskbar: true,
       resizable: false,
-      fullscreenable: true,
+      movable: false,
+      fullscreenable: false,
+      enableLargerThanScreen: true,
       webPreferences: {
         preload: path.join(__dirname, 'preload.js'),
         contextIsolation: true,
@@ -279,7 +281,6 @@ async function startRegionCapture() {
 
     cropWindow.setAlwaysOnTop(true, 'screen-saver');
     cropWindow.setBounds(targetDisplay.bounds);
-    cropWindow.setFullScreen(true);
     cropWindow.loadFile(path.join(__dirname, 'crop.html'));
     cropWindow.webContents.once('did-finish-load', () => {
       cropWindow.webContents.send('crop-init', dataUrl);
