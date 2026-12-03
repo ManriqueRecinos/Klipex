@@ -8,8 +8,8 @@
 ## User Scenarios & Testing
 
 ### User Story 1 — Barra Flotante Minimalista y Modos de Captura (Priority: P1)
-- **Barra flotante**: Ventana `alwaysOnTop`, transparente y sin bordes ni artefactos rectangulares en Windows.
-- **`Alt + S` (Captura por recorte inline)**: Permite seleccionar un área en pantalla y muestra una barra flotante de anotación directamente junto al recorte (sin abrir ventana aparte), restringiendo todas las anotaciones estrictamente dentro del cuadro seleccionado.
+- **Barra flotante y segundo plano**: Ventana `alwaysOnTop`, transparente y sin artefactos; al minimizar (`-`) se oculta a la bandeja del sistema (System Tray) manteniendo los atajos activos.
+- **`Alt + S` (Captura por recorte inline)**: Cubre toda la pantalla incluyendo la barra de tareas de Windows, permite seleccionar un área y muestra una barra flotante movible (botón `⋮⋮`) directamente junto al recorte, restringiendo todas las anotaciones estrictamente dentro del cuadro seleccionado.
 - **`Ctrl + Shift + S` / `Ctrl + Shift + A` (Pantalla completa)**: Captura toda la pantalla; si hay múltiples monitores, abre un selector visual de pantalla.
 
 ### User Story 2 — Editor Vectorial de Anotaciones (Priority: P1)

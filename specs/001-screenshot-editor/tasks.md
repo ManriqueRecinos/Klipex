@@ -10,3 +10,4 @@
 - [x] T008 Agregar Deshacer (`Ctrl + Z`) y Rehacer (`Ctrl + Y`)
 - [x] T009 Agregar exportación al portapapeles (`Ctrl + C`) y Guardar PNG (`Ctrl + S`) sin autoguardado
 - [x] T010 Agregar seguridad open-source (`LICENSE`, `SECURITY.md`, `CONTRIBUTING.md`, CI workflow y PR template)
+- [x] T011 Minimizar barra flotante a System Tray, cubrir barra de tareas en `Alt + S` y agregar botón `⋮⋮` para mover libremente la barra inline
