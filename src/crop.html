@@ -93,6 +93,20 @@
       border: 2px solid rgba(255,255,255,0.3); cursor: pointer;
     }
     .color-dot.active { border-color: #fff; transform: scale(1.15); }
+    .tb-drag {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 4px 6px;
+      color: #94a3b8;
+      font-size: 14px;
+      letter-spacing: -2px;
+      cursor: grab;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.05);
+    }
+    .tb-drag:hover { color: #f8fafc; background: rgba(255, 255, 255, 0.14); }
+    .tb-drag:active { cursor: grabbing; }
     #inline-text {
       position: fixed;
       display: none;
@@ -118,6 +132,7 @@
   <div class="hint" id="hint">Arrastra para seleccionar el área · Esc para cancelar</div>
 
   <div id="floating-toolbar">
+    <div class="tb-drag" id="tb-drag" title="Mantén presionado para mover">⋮⋮</div>
     <button class="tb-btn active" data-tool="arrow" title="Flecha">↗</button>
     <button class="tb-btn" data-tool="rect" title="Recuadro">▢</button>
     <button class="tb-btn" data-tool="pen" title="Lápiz">✎</button>
@@ -437,7 +452,7 @@
     let tbOffsetY = 0;
 
     toolbar.addEventListener('mousedown', (e) => {
-      if (e.target.closest('button')) return;
+      if (e.target.closest('button') && !e.target.closest('#tb-drag')) return;
       isDraggingToolbar = true;
       toolbar.style.cursor = 'grabbing';
       const rect = toolbar.getBoundingClientRect();
