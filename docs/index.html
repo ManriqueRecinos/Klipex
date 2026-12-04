@@ -373,5 +373,16 @@
       }
     })();
   </script>
+  <script>
+    fetch('https://api.github.com/repos/ManriqueRecinos/Klipex/releases/latest')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data && data.tag_name) {
+          const badge = document.querySelector('.badge');
+          if (badge) badge.textContent = `${data.tag_name} · Open Source · Sin Autoguardado`;
+        }
+      })
+      .catch(() => {});
+  </script>
 </body>
 </html>
