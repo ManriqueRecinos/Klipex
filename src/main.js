@@ -361,6 +361,8 @@ function refreshTrayMenu() {
     },
     { label: 'Capturar recorte (Alt+S)', click: () => startRegionCapture() },
     { label: 'Capturar pantalla (Ctrl+Shift+S)', click: () => startFullScreenCapture() },
+    { label: 'Ver imágenes en cola', click: () => ipcMain.emit('queue:open', { sender: toolbarWindow?.webContents }) },
+    { label: 'Configuraciones', click: () => ipcMain.emit('settings:open', { sender: toolbarWindow?.webContents }) },
     { type: 'separator' },
     {
       label: 'Buscar actualizaciones...',
