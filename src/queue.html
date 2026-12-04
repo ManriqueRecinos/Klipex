@@ -131,7 +131,6 @@
     <h1 data-i18n="queue_title">Cola de capturas</h1>
     <div class="meta">
       <span id="count-label" class="count"></span>
-      <button id="btn-close" class="close-btn" title="Cerrar">✕</button>
     </div>
   </header>
 
@@ -193,7 +192,6 @@
     document.getElementById('btn-next').addEventListener('click', () => {
       requestAnimationFrame(() => { track.scrollLeft += 222; });
     });
-    document.getElementById('btn-close').addEventListener('click', () => window.close());
 
     window.electronAPI.onQueueUpdated((items) => render(items));
     window.electronAPI.onSettingsUpdated((s) => {
