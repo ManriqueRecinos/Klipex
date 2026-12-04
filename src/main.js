@@ -1276,11 +1276,14 @@ function beginPendingVideoNow() {
   if (!pendingRecorderPayload || isRecordingVideo || isCountingDownVideo) return;
   isCountingDownVideo = true;
   const { width, height } = screen.getPrimaryDisplay().workAreaSize;
+  const reg = pendingRecorderPayload.region;
+  const cdX = reg ? Math.round(reg.x + (reg.w - 180) / 2) : Math.round((width - 180) / 2);
+  const cdY = reg ? Math.round(reg.y + (reg.h - 180) / 2) : Math.round((height - 180) / 2);
   const cdWin = new BrowserWindow({
     width: 180,
     height: 180,
-    x: Math.round((width - 180) / 2),
-    y: Math.round((height - 180) / 2),
+    x: cdX,
+    y: cdY,
     frame: false,
     transparent: true,
     alwaysOnTop: true,
