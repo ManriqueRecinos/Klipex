@@ -10,6 +10,7 @@ const GITHUB_RELEASE_DL_PREFIX = 'https://github.com/ManriqueRecinos/Klipex-Capt
 const GITHUB_RELEASES_HTML_PREFIX = 'https://github.com/ManriqueRecinos/Klipex-Captura-edita-y-pega./releases/';
 
 const ALLOWED_REDIRECT_CDN_HOSTS = new Set([
+  'api.github.com',
   'objects.githubusercontent.com',
   'release-assets.githubusercontent.com'
 ]);
