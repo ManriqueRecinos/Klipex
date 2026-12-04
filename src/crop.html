@@ -859,6 +859,37 @@
       }
     });
 
+    let configuredQueueShortcut = 'Alt+LeftClick';
+    if (window.electronAPI && window.electronAPI.getSettings) {
+      window.electronAPI.getSettings().then((s) => {
+        if (s && s.queueShortcut) configuredQueueShortcut = s.queueShortcut;
+      });
+    }
+
+    function matchesMouseShortcut(e, shortcut) {
+      const btnMap = { 0: 'LeftClick', 1: 'MiddleClick', 2: 'RightClick' };
+      const btn = btnMap[e.button];
+      if (!btn) return false;
+      const mods = [];
+      if (e.ctrlKey || e.metaKey) mods.push('CommandOrControl');
+      if (e.altKey) mods.push('Alt');
+      if (e.shiftKey) mods.push('Shift');
+      const current = mods.length ? `${mods.join('+')}+${btn}` : btn;
+      return current === shortcut;
+    }
+
+    window.addEventListener('mouseup', (e) => {
+      if (e.target && e.target.closest('#action-bar, #zoom-controls')) return;
+      if (matchesMouseShortcut(e, configuredQueueShortcut)) {
+        const w = Math.abs(endX - startX);
+        const h = Math.abs(endY - startY);
+        if (w > 5 && h > 5) {
+          e.preventDefault();
+          document.getElementById('btn-queue').click();
+        }
+      }
+    });
+
     async function doCopy() {
       await window.electronAPI.copyImage(exportCroppedDataUrl());
       window.electronAPI.cancelCrop();

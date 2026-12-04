@@ -37,6 +37,7 @@ let captureQueue = [];
 const DEFAULT_SETTINGS = {
   captureShortcut: 'Alt+S',
   fullScreenShortcut: 'CommandOrControl+Shift+S',
+  queueShortcut: 'Alt+LeftClick',
   language: 'es',
   captureOptions: {
     showDimensions: true,
@@ -643,6 +644,9 @@ ipcMain.handle('settings:update', async (event, partial) => {
     fullScreenShortcut: typeof partial.fullScreenShortcut === 'string' && partial.fullScreenShortcut.trim()
       ? partial.fullScreenShortcut.trim()
       : prevFullShortcut,
+    queueShortcut: typeof partial.queueShortcut === 'string' && partial.queueShortcut.trim()
+      ? partial.queueShortcut.trim()
+      : appSettings.queueShortcut,
     captureOptions: {
       ...appSettings.captureOptions,
       ...(partial.captureOptions || {})

@@ -99,7 +99,12 @@
   <div class="field">
     <label class="title" for="fullscreen-shortcut-input" data-i18n="settings_fullscreen_shortcut_label">Atajo de pantalla completa</label>
     <input id="fullscreen-shortcut-input" type="text" readonly />
-    <div class="hint" data-i18n="settings_shortcut_hint">Haz clic y presiona la combinación (ej. Alt+S o Ctrl+Shift+S)</div>
+  </div>
+
+  <div class="field">
+    <label class="title" for="queue-shortcut-input" data-i18n="settings_queue_shortcut_label">Atajo para enviar a cola</label>
+    <input id="queue-shortcut-input" type="text" readonly />
+    <div class="hint" data-i18n="settings_shortcut_hint">Haz clic y presiona la combinación (ej. Alt+S, Ctrl+Shift+S o Alt+LeftClick)</div>
   </div>
 
   <div class="field">
@@ -137,6 +142,7 @@
   <script>
     const shortcutInput = document.getElementById('shortcut-input');
     const fullScreenShortcutInput = document.getElementById('fullscreen-shortcut-input');
+    const queueShortcutInput = document.getElementById('queue-shortcut-input');
     const langSelect = document.getElementById('lang-select');
     const optDimensions = document.getElementById('opt-dimensions');
     const optCrosshair = document.getElementById('opt-crosshair');
@@ -208,10 +214,31 @@
           input.blur();
         }
       });
+      input.addEventListener('mousedown', (e) => {
+        if (document.activeElement !== input) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const mods = [];
+        if (e.ctrlKey || e.metaKey) mods.push('CommandOrControl');
+        if (e.altKey) mods.push('Alt');
+        if (e.shiftKey) mods.push('Shift');
+        const btnMap = { 0: 'LeftClick', 1: 'MiddleClick', 2: 'RightClick' };
+        const btnName = btnMap[e.button];
+        if (!btnName) return;
+        const accel = mods.length ? `${mods.join('+')}+${btnName}` : btnName;
+        input.value = accel;
+        input.dataset.prev = accel;
+        input.blur();
+      });
+
+      input.addEventListener('contextmenu', (e) => {
+        if (document.activeElement === input) e.preventDefault();
+      });
     }
 
     bindShortcutRecorder(shortcutInput, 'Alt+S');
     bindShortcutRecorder(fullScreenShortcutInput, 'CommandOrControl+Shift+S');
+    bindShortcutRecorder(queueShortcutInput, 'Alt+LeftClick');
 
     langSelect.addEventListener('change', () => {
       currentDict = window.applyKlipexI18n(langSelect.value);
@@ -221,6 +248,7 @@
       const s = await window.electronAPI.getSettings();
       shortcutInput.value = s.captureShortcut || 'Alt+S';
       fullScreenShortcutInput.value = s.fullScreenShortcut || 'CommandOrControl+Shift+S';
+      queueShortcutInput.value = s.queueShortcut || 'Alt+LeftClick';
       langSelect.value = s.language || 'es';
       optDimensions.checked = s.captureOptions?.showDimensions !== false;
       optCrosshair.checked = s.captureOptions?.showCrosshair !== false;
@@ -234,6 +262,7 @@
       const res = await window.electronAPI.updateSettings({
         captureShortcut: shortcutInput.value.trim(),
         fullScreenShortcut: fullScreenShortcutInput.value.trim(),
+        queueShortcut: queueShortcutInput.value.trim(),
         language: langSelect.value,
         captureOptions: {
           showDimensions: optDimensions.checked,
