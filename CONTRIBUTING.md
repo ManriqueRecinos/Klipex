@@ -39,13 +39,35 @@
 - Expón únicamente los canales IPC necesarios en `src/preload.js` usando `contextBridge`.
 - No incluyas credenciales, tokens ni archivos binarios innecesarios.
 
-## Reglas de Especificación con SpecKit (Obligatorio)
+## 📋 Reglas de Especificación con SpecKit (Obligatorio)
 
-Para contribuir con nuevas funcionalidades o cambios importantes en Klipex, **es obligatorio tener instalado SpecKit** y documentar el cambio antes de abrir un Pull Request:
+Para contribuir con nuevas funcionalidades o cambios importantes en **Klipex**, es obligatorio tener instalado **SpecKit** y documentar el cambio antes de abrir un Pull Request.
 
-1. **Carpeta exclusiva para contribuciones (`specs-contributing/`)**:
-   - Los contribuidores externos **no deben** escribir en `specs/` (reservada para el núcleo del proyecto).
-   - Todos los documentos de especificación (`spec.md`, `plan.md`, `tasks.md`, etc.) deben guardarse en `specs-contributing/<nombre-del-cambio>/`.
-2. **Uso con SpecKit**:
-   - Define la variable de entorno `SPECIFY_FEATURE_DIRECTORY="specs-contributing/<nombre-del-cambio>"` antes de ejecutar `/speckit-specify`, `/speckit-plan` o `/speckit-tasks`.
-   - También puedes apoyarte en la skill del repositorio `.agents/skills/klipex-contributing-specs/SKILL.md`, que instruye automáticamente a SpecKit para usar `specs-contributing/`.
+### 1. Cómo instalar SpecKit
+1. Asegúrate de tener **Python 3.11+** y [`uv`](https://docs.astral.sh/uv/) instalados.
+2. Instala `specify-cli` globalmente:
+   ```bash
+   uv tool install specify-cli --from git+https://github.com/github/spec-kit.git
+   ```
+3. Verifica la instalación:
+   ```bash
+   specify check
+   ```
+
+### 2. Carpeta exclusiva para contribuciones (`specs-contributing/`)
+- **No modifiques ni crees archivos en `specs/`** (esa carpeta es exclusiva para el mantenedor principal; los PRs externos que la modifiquen serán bloqueados automáticamente por CI).
+- Guarda todos tus documentos (`spec.md`, `plan.md`, `tasks.md`, etc.) dentro de **`specs-contributing/<nombre-del-cambio>/`**.
+
+### 3. Configurar la ruta antes de usar SpecKit
+Antes de ejecutar `/speckit-specify`, `/speckit-plan` o `/speckit-tasks`, define la variable de entorno en tu terminal:
+
+- **Windows (PowerShell):**
+  ```powershell
+  $env:SPECIFY_FEATURE_DIRECTORY = "specs-contributing/<nombre-del-cambio>"
+  ```
+- **macOS / Linux (Bash / Zsh):**
+  ```bash
+  export SPECIFY_FEATURE_DIRECTORY="specs-contributing/<nombre-del-cambio>"
+  ```
+
+> **Tip:** Si usas un agente de IA compatible en este repositorio, la skill `.agents/skills/klipex-contributing-specs/SKILL.md` ya le indica automáticamente que guarde tus documentos en `specs-contributing/`.
