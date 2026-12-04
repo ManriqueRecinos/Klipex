@@ -111,6 +111,8 @@ Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#StringChange(MyAppName, '&', '&&')}}"; Flags: nowait postinstall skipifsilent
 Filename: "{app}\RELEASE_NOTES.md"; Description: "{cm:ViewReleaseNotes}"; Flags: postinstall shellexec skipifsilent unchecked
+; Relaunch automático tras una actualización silenciosa iniciada desde Klipex (/RELAUNCH=1)
+Filename: "{app}\{#MyAppExeName}"; Flags: nowait skipifnotsilent; Check: ShouldRelaunchAfterUpdate
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}"
@@ -118,6 +120,11 @@ Type: filesandordirs; Name: "{app}"
 [Code]
 const
   MIN_REQUIRED_MB = 350;
+
+function ShouldRelaunchAfterUpdate(): Boolean;
+begin
+  Result := ExpandConstant('{param:RELAUNCH|0}') = '1';
+end;
 
 function GetPreviousInstallPath(): String;
 var

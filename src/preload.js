@@ -81,5 +81,14 @@ contextBridge.exposeInMainWorld('electronAPI', {
   },
   onRecorderStop: (callback) => {
     ipcRenderer.on('recorder:stop', () => callback());
+  },
+  // Actualizaciones (ventana update.html)
+  updateReady: () => ipcRenderer.send('update:ready'),
+  updateAction: (action) => ipcRenderer.send('update:action', String(action)),
+  onUpdateInit: (callback) => {
+    ipcRenderer.on('update:init', (_event, info) => callback(info));
+  },
+  onUpdateState: (callback) => {
+    ipcRenderer.on('update:state', (_event, state) => callback(state));
   }
 });

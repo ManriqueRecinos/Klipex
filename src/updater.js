@@ -1,4 +1,4 @@
-const { app, dialog, shell } = require('electron');
+const { app, shell, BrowserWindow, ipcMain } = require('electron');
 const https = require('https');
 const fs = require('fs');
 const path = require('path');
@@ -18,8 +18,18 @@ const ALLOWED_REDIRECT_CDN_HOSTS = new Set([
 const AUTO_CHECK_INTERVAL_MS = 12 * 60 * 60 * 1000;
 const MAX_METADATA_BYTES = 1024 * 1024; // 1 MB máx para JSON y SHA256SUMS.txt
 const MAX_INSTALLER_BYTES = 250 * 1024 * 1024; // 250 MB máx para instalador
+const MAX_NOTES_CHARS = 4000;
+const SUPPORTED_LANGS = ['es', 'en', 'pt', 'de'];
 
 let isChecking = false;
+
+// Estado de la ventana de actualización (una sola a la vez)
+let updateWin = null;
+let updateInfo = null;
+let updateState = { phase: 'checking' };
+let downloadAbort = null;
+let updateBusy = false;
+let updateInstalling = false;
 
 function getSettingsPath() {
   return path.join(app.getPath('userData'), 'settings.json');
@@ -63,6 +73,15 @@ function updateSettings(partial) {
     console.error('Failed to persist settings.json:', err.message);
   }
   return next;
+}
+
+function getUiLanguage() {
+  try {
+    const raw = JSON.parse(fs.readFileSync(getSettingsPath(), 'utf8'));
+    return SUPPORTED_LANGS.includes(raw.language) ? raw.language : 'es';
+  } catch (_err) {
+    return 'es';
+  }
 }
 
 function parseSemver(versionStr) {
@@ -148,6 +167,7 @@ function httpsGetBuffer(urlStr, maxBytes = MAX_METADATA_BYTES, redirectDepth = 0
           }
           chunks.push(chunk);
         });
+        res.on('error', reject);
         res.on('end', () => resolve(Buffer.concat(chunks)));
       }
     );
@@ -157,7 +177,9 @@ function httpsGetBuffer(urlStr, maxBytes = MAX_METADATA_BYTES, redirectDepth = 0
   });
 }
 
-function httpsDownloadExclusive(urlStr, destPath, maxBytes = MAX_INSTALLER_BYTES, redirectDepth = 0) {
+// Descarga a disco con progreso y cancelación. Devuelve el SHA-256 (hex minúsculas) del archivo descargado.
+function httpsDownloadExclusive(urlStr, destPath, opts = {}, redirectDepth = 0) {
+  const { maxBytes = MAX_INSTALLER_BYTES, onProgress = null, signal = null } = opts;
   return new Promise((resolve, reject) => {
     let parsed;
     try {
@@ -166,59 +188,84 @@ function httpsDownloadExclusive(urlStr, destPath, maxBytes = MAX_INSTALLER_BYTES
       return reject(err);
     }
 
-    const req = https.get(
-      parsed,
-      {
-        headers: { 'User-Agent': `Klipex/${app.getVersion()}` },
-        timeout: 60000
-      },
-      (res) => {
-        if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location) {
-          res.resume();
-          if (redirectDepth >= 4) {
-            return reject(new Error('Demasiadas redirecciones durante la descarga'));
-          }
-          const nextUrl = new URL(res.headers.location, urlStr).toString();
-          return resolve(httpsDownloadExclusive(nextUrl, destPath, maxBytes, redirectDepth + 1));
-        }
-
-        if (res.statusCode !== 200) {
-          res.resume();
-          return reject(new Error(`Error HTTP ${res.statusCode} al descargar instalador`));
-        }
-
-        // Flag 'wx': falla si el archivo o un symlink ya existe (evita ataques TOCTOU / symlink)
-        const fileStream = fs.createWriteStream(destPath, { flags: 'wx', mode: 0o600 });
-        const hash = crypto.createHash('sha256');
-        let total = 0;
-
-        res.on('data', (chunk) => {
-          total += chunk.length;
-          if (total > maxBytes) {
-            req.destroy(new Error('El instalador excede el límite máximo permitido'));
-            return;
-          }
-          hash.update(chunk);
-        });
-
-        res.pipe(fileStream);
-
-        fileStream.on('finish', () => {
-          fileStream.close(() => resolve(hash.digest('hex').toLowerCase()));
-        });
-
-        fileStream.on('error', (err) => {
-          fs.unlink(destPath, () => {});
-          reject(err);
-        });
+    let fileStream = null;
+    let settled = false;
+    const fail = (err) => {
+      if (settled) return;
+      settled = true;
+      const cleanup = () => fs.unlink(destPath, () => {});
+      if (fileStream) {
+        fileStream.destroy();
+        fileStream.once('close', cleanup);
+      } else {
+        cleanup();
       }
-    );
+      reject(err);
+    };
+
+    const reqOptions = {
+      headers: { 'User-Agent': `Klipex/${app.getVersion()}` },
+      timeout: 60000
+    };
+    if (signal) reqOptions.signal = signal;
+
+    const req = https.get(parsed, reqOptions, (res) => {
+      if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location) {
+        res.resume();
+        if (redirectDepth >= 4) {
+          return fail(new Error('Demasiadas redirecciones durante la descarga'));
+        }
+        settled = true; // la llamada recursiva se encarga del resultado
+        const nextUrl = new URL(res.headers.location, urlStr).toString();
+        return resolve(httpsDownloadExclusive(nextUrl, destPath, opts, redirectDepth + 1));
+      }
+
+      if (res.statusCode !== 200) {
+        res.resume();
+        return fail(new Error(`Error HTTP ${res.statusCode} al descargar instalador`));
+      }
+
+      const expectedTotal = Number(res.headers['content-length']) || 0;
+
+      // Flag 'wx': falla si el archivo o un symlink ya existe (evita ataques TOCTOU / symlink)
+      fileStream = fs.createWriteStream(destPath, { flags: 'wx', mode: 0o600 });
+      const hash = crypto.createHash('sha256');
+      let received = 0;
+      let lastEmit = 0;
+
+      res.on('data', (chunk) => {
+        received += chunk.length;
+        if (received > maxBytes) {
+          req.destroy(new Error('El instalador excede el límite máximo permitido'));
+          return;
+        }
+        hash.update(chunk);
+        if (onProgress) {
+          const now = Date.now();
+          if (now - lastEmit > 100) {
+            lastEmit = now;
+            onProgress(received, expectedTotal);
+          }
+        }
+      });
+
+      res.on('error', fail);
+      res.pipe(fileStream);
+
+      fileStream.on('finish', () => {
+        fileStream.close(() => {
+          if (settled) return;
+          settled = true;
+          if (onProgress) onProgress(received, expectedTotal || received);
+          resolve(hash.digest('hex').toLowerCase());
+        });
+      });
+
+      fileStream.on('error', fail);
+    });
 
     req.on('timeout', () => req.destroy(new Error('Tiempo de espera agotado durante la descarga')));
-    req.on('error', (err) => {
-      fs.unlink(destPath, () => {});
-      reject(err);
-    });
+    req.on('error', fail);
   });
 }
 
@@ -235,6 +282,22 @@ function extractExpectedSha256(sumsText, assetName) {
   return null;
 }
 
+function cleanupOldInstallers(updatesDir) {
+  try {
+    for (const entry of fs.readdirSync(updatesDir)) {
+      if ((entry.startsWith('Klipex-Setup-') || entry.startsWith('ScreenShot-Setup-')) && entry.endsWith('.exe')) {
+        try {
+          fs.unlinkSync(path.join(updatesDir, entry));
+        } catch (_e) {
+          // puede estar en uso todavía; se limpiará la próxima vez
+        }
+      }
+    }
+  } catch (_e) {
+    // ignore
+  }
+}
+
 function preparePrivateUpdatesDir() {
   const updatesDir = path.join(app.getPath('userData'), 'updates');
   fs.mkdirSync(updatesDir, { recursive: true, mode: 0o700 });
@@ -242,23 +305,103 @@ function preparePrivateUpdatesDir() {
   if (!stat.isDirectory() || stat.isSymbolicLink()) {
     throw new Error('Directorio de actualizaciones inválido o manipulado.');
   }
-  // Limpiar descargas previas antiguas
-  for (const entry of fs.readdirSync(updatesDir)) {
-    if ((entry.startsWith('Klipex-Setup-') || entry.startsWith('ScreenShot-Setup-')) && entry.endsWith('.exe')) {
-      try {
-        fs.unlinkSync(path.join(updatesDir, entry));
-      } catch (_e) {
-        // ignore
-      }
-    }
-  }
+  cleanupOldInstallers(updatesDir);
   return updatesDir;
 }
 
-async function downloadVerifyAndPromptWindowsUpdate(installerAsset, sumsAsset, remoteVersion) {
+// Tras actualizar, borra el instalador sobrante (con un retraso para que el instalador haya terminado).
+app.whenReady().then(() => {
+  setTimeout(() => {
+    cleanupOldInstallers(path.join(app.getPath('userData'), 'updates'));
+  }, 30000);
+});
+
+/* ------------------------------------------------------------------ */
+/* Ventana de actualización (modal propio: busca, muestra y descarga)  */
+/* ------------------------------------------------------------------ */
+
+function isUpdateWindowOpen() {
+  return Boolean(updateWin && !updateWin.isDestroyed());
+}
+
+function isUpdateSender(event) {
+  return isUpdateWindowOpen() && event.sender === updateWin.webContents;
+}
+
+// Guarda el estado actual (para ventanas que aún se están cargando) y lo envía a la ventana.
+function setUpdateState(payload) {
+  updateState = payload;
+  if (isUpdateWindowOpen()) {
+    updateWin.webContents.send('update:state', payload);
+  }
+}
+
+function availableState() {
+  return {
+    phase: 'available',
+    next: updateInfo.remoteVersion,
+    notes: updateInfo.notes,
+    canAutoInstall: updateInfo.canAutoInstall
+  };
+}
+
+function openUpdateWindow() {
+  if (isUpdateWindowOpen()) {
+    updateWin.show();
+    updateWin.focus();
+    return;
+  }
+
+  updateInfo = null;
+  updateState = { phase: 'checking' };
+  updateBusy = false;
+  updateInstalling = false;
+  downloadAbort = null;
+
+  updateWin = new BrowserWindow({
+    width: 500,
+    height: 460,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    fullscreenable: false,
+    show: false,
+    alwaysOnTop: true,
+    autoHideMenuBar: true,
+    title: 'Klipex',
+    backgroundColor: '#081f2b',
+    icon: path.join(__dirname, '..', 'assets', 'logo.png'),
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      additionalArguments: [`--app-version=${app.getVersion()}`]
+    }
+  });
+
+  updateWin.setMenuBarVisibility(false);
+  updateWin.loadFile(path.join(__dirname, 'update.html'));
+  updateWin.once('ready-to-show', () => {
+    if (isUpdateWindowOpen()) updateWin.show();
+  });
+  updateWin.on('closed', () => {
+    if (downloadAbort) downloadAbort.abort();
+    downloadAbort = null;
+    updateWin = null;
+    if (!updateInstalling) updateBusy = false;
+  });
+}
+
+async function runAutoUpdate() {
+  const info = updateInfo;
+  if (!info || !info.canAutoInstall) throw new Error('Esta instalación no admite actualización automática.');
+
+  const { installerAsset, sumsAsset, remoteVersion } = info;
+
+  setUpdateState({ phase: 'preparing' });
   const sumsBuffer = await httpsGetBuffer(sumsAsset.browser_download_url, MAX_METADATA_BYTES);
   const expectedSha256 = extractExpectedSha256(sumsBuffer.toString('utf8'), 'Klipex-Setup.exe');
-
   if (!expectedSha256 || !/^[a-f0-9]{64}$/i.test(expectedSha256)) {
     throw new Error('No se encontró un hash SHA-256 válido para Klipex-Setup.exe en SHA256SUMS.txt.');
   }
@@ -268,8 +411,20 @@ async function downloadVerifyAndPromptWindowsUpdate(installerAsset, sumsAsset, r
   const randomNonce = crypto.randomBytes(6).toString('hex');
   const installerPath = path.join(updatesDir, `Klipex-Setup-${safeVersion}-${randomNonce}.exe`);
 
-  const actualSha256 = await httpsDownloadExclusive(installerAsset.browser_download_url, installerPath);
+  downloadAbort = new AbortController();
+  setUpdateState({ phase: 'downloading', received: 0, total: 0 });
 
+  let actualSha256;
+  try {
+    actualSha256 = await httpsDownloadExclusive(installerAsset.browser_download_url, installerPath, {
+      signal: downloadAbort.signal,
+      onProgress: (received, total) => setUpdateState({ phase: 'downloading', received, total })
+    });
+  } finally {
+    downloadAbort = null;
+  }
+
+  setUpdateState({ phase: 'verifying' });
   if (actualSha256 !== expectedSha256) {
     try {
       fs.unlinkSync(installerPath);
@@ -281,28 +436,97 @@ async function downloadVerifyAndPromptWindowsUpdate(installerAsset, sumsAsset, r
     );
   }
 
-  // Nunca ejecutar en modo silencioso (/SILENT): exigir confirmación explícita mostrando el hash verificado
-  const { response } = await dialog.showMessageBox({
-    type: 'info',
-    title: 'Instalador descargado y verificado (SHA-256 OK)',
-    message: `Klipex v${safeVersion} se descargó y superó la verificación SHA-256.`,
-    detail: `SHA-256 verificado:\n${actualSha256}\n\nUbicación:\n${installerPath}\n\nAl continuar se abrirá el asistente interactivo de instalación para que revises y confirmes cada paso.`,
-    buttons: ['Abrir asistente de instalación', 'Mostrar archivo en carpeta', 'Cancelar'],
-    defaultId: 0,
-    cancelId: 2
+  // Hash verificado: lanzar el instalador en modo /SILENT (muestra solo su ventana de progreso),
+  // cerrar Klipex y relanzarlo al terminar (/RELAUNCH=1 lo interpreta installer.iss).
+  setUpdateState({ phase: 'installing' });
+  updateInstalling = true;
+
+  const instLang = getUiLanguage() === 'es' ? 'spanish' : 'english';
+  const args = [
+    '/SILENT',
+    '/SUPPRESSMSGBOXES',
+    '/NORESTART',
+    '/CLOSEAPPLICATIONS',
+    `/LANG=${instLang}`,
+    '/RELAUNCH=1'
+  ];
+
+  await new Promise((resolve, reject) => {
+    const child = spawn(installerPath, args, { detached: true, stdio: 'ignore' });
+    child.once('error', reject);
+    child.once('spawn', () => {
+      child.unref();
+      resolve();
+    });
   });
 
-  if (response === 0) {
-    const child = spawn(installerPath, [], {
-      detached: true,
-      stdio: 'ignore'
-    });
-    child.unref();
+  // Pequeña pausa para que el usuario vea el estado "Instalando" y luego salir para liberar los archivos.
+  setTimeout(() => {
     app.quit();
-  } else if (response === 1) {
-    shell.showItemInFolder(installerPath);
-  }
+    setTimeout(() => app.exit(0), 5000); // salvavidas si algo bloquea el cierre
+  }, 1200);
 }
+
+ipcMain.on('update:ready', (event) => {
+  if (!isUpdateSender(event)) return;
+  event.sender.send('update:init', {
+    current: app.getVersion(),
+    lang: getUiLanguage()
+  });
+  event.sender.send('update:state', updateState);
+});
+
+ipcMain.on('update:action', (event, action) => {
+  if (!isUpdateSender(event) || typeof action !== 'string') return;
+
+  switch (action) {
+    case 'install':
+    case 'retry':
+      if (updateBusy || !updateInfo || !updateInfo.canAutoInstall) return;
+      updateBusy = true;
+      runAutoUpdate()
+        .catch((err) => {
+          updateInstalling = false;
+          if (err && err.name === 'AbortError') {
+            setUpdateState(availableState());
+          } else {
+            setUpdateState({
+              phase: 'error',
+              message: (err && err.message) || 'Error desconocido',
+              retryAction: 'retry',
+              canAutoInstall: true
+            });
+          }
+        })
+        .finally(() => {
+          if (!updateInstalling) updateBusy = false;
+        });
+      break;
+    case 'recheck':
+      if (!isChecking && !updateBusy) checkForUpdates({ manual: true });
+      break;
+    case 'cancel':
+      if (downloadAbort) downloadAbort.abort();
+      break;
+    case 'skip':
+      if (updateInfo) updateSettings({ skippedVersion: updateInfo.remoteVersion });
+      if (isUpdateWindowOpen()) updateWin.close();
+      break;
+    case 'later':
+    case 'close':
+      if (!updateInstalling && isUpdateWindowOpen()) updateWin.close();
+      break;
+    case 'github':
+      shell.openExternal(updateInfo ? updateInfo.htmlUrl : `${GITHUB_RELEASES_HTML_PREFIX}latest`);
+      break;
+    default:
+      break;
+  }
+});
+
+/* ------------------------------------------------------------------ */
+/* Comprobación de versión                                             */
+/* ------------------------------------------------------------------ */
 
 async function checkForUpdates({ manual = false } = {}) {
   if (isChecking) return;
@@ -319,41 +543,33 @@ async function checkForUpdates({ manual = false } = {}) {
   }
 
   isChecking = true;
+
+  // Búsqueda manual: el modal se abre ya, y todo (buscando / al día / error / nueva versión) se ve ahí.
+  if (manual) {
+    openUpdateWindow();
+    setUpdateState({ phase: 'checking' });
+  }
+
   try {
     const rawJson = await httpsGetBuffer(GITHUB_API_URL, MAX_METADATA_BYTES);
     const release = JSON.parse(rawJson.toString('utf8'));
     updateSettings({ lastUpdateCheckAt: new Date().toISOString() });
 
     const tagName = String(release.tag_name || '').trim();
-    if (!/^v?\d+\.\d+\.\d+$/.test(tagName)) {
-      if (manual) {
-        await dialog.showMessageBox({
-          type: 'info',
-          title: 'Actualizaciones de Klipex',
-          message: `Ya tienes la versión más reciente (v${app.getVersion()}).`
-        });
-      }
-      return;
-    }
-
     const remoteVersion = tagName.replace(/^v/, '');
     const currentVersion = app.getVersion();
 
-    if (!isNewerSemver(remoteVersion, currentVersion)) {
-      if (manual) {
-        await dialog.showMessageBox({
-          type: 'info',
-          title: 'Sin actualizaciones pendientes',
-          message: `Klipex v${currentVersion} está actualizado.`,
-          detail: 'Ya cuentas con la última versión oficial publicada en GitHub Releases.'
-        });
-      }
+    if (!/^v?\d+\.\d+\.\d+$/.test(tagName) || !isNewerSemver(remoteVersion, currentVersion)) {
+      if (manual) setUpdateState({ phase: 'uptodate' });
       return;
     }
 
     if (!manual && settings.skippedVersion === remoteVersion) {
       return;
     }
+
+    // Si el usuario cerró el modal mientras se buscaba, no lo volvemos a abrir por una búsqueda manual.
+    if (manual && !isUpdateWindowOpen()) return;
 
     const assets = Array.isArray(release.assets) ? release.assets : [];
     const winInstallerAsset = assets.find(
@@ -363,60 +579,38 @@ async function checkForUpdates({ manual = false } = {}) {
       (a) => a.name === 'SHA256SUMS.txt' && String(a.browser_download_url || '').startsWith(GITHUB_RELEASE_DL_PREFIX)
     );
 
-    const canDownloadWin =
+    const canAutoInstall =
       process.platform === 'win32' &&
       app.isPackaged &&
       !process.env.PORTABLE_EXECUTABLE_DIR &&
       Boolean(winInstallerAsset && sumsAsset);
 
     const rawNotes = String(release.body || '').trim();
-    const cleanNotes = rawNotes.length > 650 ? `${rawNotes.slice(0, 650)}...` : rawNotes;
+    const notes = rawNotes.length > MAX_NOTES_CHARS ? `${rawNotes.slice(0, MAX_NOTES_CHARS)}...` : rawNotes;
     const htmlUrl = typeof release.html_url === 'string' && release.html_url.startsWith(GITHUB_RELEASES_HTML_PREFIX)
       ? release.html_url
-      : 'https://github.com/ManriqueRecinos/ScreenShot/releases/latest';
+      : `${GITHUB_RELEASES_HTML_PREFIX}latest`;
 
-    if (canDownloadWin) {
-      const { response } = await dialog.showMessageBox({
-        type: 'info',
-        title: `Actualización disponible — v${remoteVersion}`,
-        message: `Hay una nueva versión oficial de Klipex disponible (v${remoteVersion}).`,
-        detail: `Versión actual: v${currentVersion}\nSe descargará por HTTPS y se validará su firma criptográfica SHA-256 antes de abrir el instalador.\n\n${cleanNotes}`,
-        buttons: ['Descargar y verificar SHA-256', 'Ver en GitHub', 'Omitir esta versión', 'Más tarde'],
-        defaultId: 0,
-        cancelId: 3
-      });
+    // No pisar una descarga/instalación que ya esté en curso en el modal.
+    if (updateBusy) return;
 
-      if (response === 0) {
-        await downloadVerifyAndPromptWindowsUpdate(winInstallerAsset, sumsAsset, remoteVersion);
-      } else if (response === 1) {
-        shell.openExternal(htmlUrl);
-      } else if (response === 2) {
-        updateSettings({ skippedVersion: remoteVersion });
-      }
-    } else {
-      const { response } = await dialog.showMessageBox({
-        type: 'info',
-        title: `Actualización disponible — v${remoteVersion}`,
-        message: `Klipex v${remoteVersion} está disponible en GitHub Releases.`,
-        detail: `Versión actual: v${currentVersion}\n\n${cleanNotes}`,
-        buttons: ['Abrir página oficial en GitHub', 'Omitir esta versión', 'Más tarde'],
-        defaultId: 0,
-        cancelId: 2
-      });
-
-      if (response === 0) {
-        shell.openExternal(htmlUrl);
-      } else if (response === 1) {
-        updateSettings({ skippedVersion: remoteVersion });
-      }
-    }
+    openUpdateWindow();
+    updateInfo = {
+      remoteVersion,
+      notes,
+      htmlUrl,
+      canAutoInstall,
+      installerAsset: winInstallerAsset,
+      sumsAsset
+    };
+    setUpdateState(availableState());
   } catch (err) {
     if (manual) {
-      await dialog.showMessageBox({
-        type: 'warning',
-        title: 'Aviso de verificación de actualizaciones',
-        message: 'No se pudo completar o verificar la actualización de forma segura.',
-        detail: err.message
+      setUpdateState({
+        phase: 'error',
+        message: err.message,
+        retryAction: 'recheck',
+        canAutoInstall: false
       });
     } else {
       console.warn('Update check aborted:', err.message);
