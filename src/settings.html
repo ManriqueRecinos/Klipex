@@ -14,7 +14,14 @@
       font-family: var(--font-sans);
       padding: 18px;
       user-select: none;
+      overflow-y: auto;
     }
+    .tools-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .tools-grid label { font-size: 11px; color: var(--color-shades-700); display: block; margin-bottom: 3px; }
     h1 {
       font-size: 16px;
       font-weight: 600;
@@ -131,6 +138,19 @@
     </label>
   </div>
 
+  <div class="field">
+    <label class="title">Atajos de herramientas</label>
+    <div class="tools-grid">
+      <div><label>Seleccionar</label><input id="tool-select" type="text" readonly /></div>
+      <div><label>Flecha</label><input id="tool-arrow" type="text" readonly /></div>
+      <div><label>Recuadro</label><input id="tool-rect" type="text" readonly /></div>
+      <div><label>Lápiz</label><input id="tool-pen" type="text" readonly /></div>
+      <div><label>Texto</label><input id="tool-text" type="text" readonly /></div>
+      <div><label>Numeración</label><input id="tool-step" type="text" readonly /></div>
+      <div><label>Opacar</label><input id="tool-blur" type="text" readonly /></div>
+    </div>
+  </div>
+
   <div id="status" class="status"></div>
 
   <div class="actions">
@@ -239,6 +259,9 @@
     bindShortcutRecorder(shortcutInput, 'Alt+S');
     bindShortcutRecorder(fullScreenShortcutInput, 'CommandOrControl+Shift+S');
     bindShortcutRecorder(queueShortcutInput, 'Alt+LeftClick');
+    const toolIds = ['select', 'arrow', 'rect', 'pen', 'text', 'step', 'blur'];
+    const toolDefaults = { select: 'V', arrow: '1', rect: '2', pen: '3', text: '4', step: '5', blur: '6' };
+    toolIds.forEach((id) => bindShortcutRecorder(document.getElementById(`tool-${id}`), toolDefaults[id]));
 
     langSelect.addEventListener('change', () => {
       currentDict = window.applyKlipexI18n(langSelect.value);
@@ -249,6 +272,9 @@
       shortcutInput.value = s.captureShortcut || 'Alt+S';
       fullScreenShortcutInput.value = s.fullScreenShortcut || 'CommandOrControl+Shift+S';
       queueShortcutInput.value = s.queueShortcut || 'Alt+LeftClick';
+      toolIds.forEach((id) => {
+        document.getElementById(`tool-${id}`).value = (s.toolShortcuts && s.toolShortcuts[id]) || toolDefaults[id];
+      });
       langSelect.value = s.language || 'es';
       optDimensions.checked = s.captureOptions?.showDimensions !== false;
       optCrosshair.checked = s.captureOptions?.showCrosshair !== false;
@@ -263,6 +289,7 @@
         captureShortcut: shortcutInput.value.trim(),
         fullScreenShortcut: fullScreenShortcutInput.value.trim(),
         queueShortcut: queueShortcutInput.value.trim(),
+        toolShortcuts: Object.fromEntries(toolIds.map((id) => [id, document.getElementById(`tool-${id}`).value.trim() || toolDefaults[id]])),
         language: langSelect.value,
         captureOptions: {
           showDimensions: optDimensions.checked,

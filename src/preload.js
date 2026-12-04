@@ -53,6 +53,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // Queue Carousel
   listQueue: () => ipcRenderer.invoke('queue:list'),
   openQueue: () => ipcRenderer.send('queue:open'),
+  openEditor: () => ipcRenderer.send('editor:open'),
   editQueueItem: (id) => ipcRenderer.invoke('queue:edit', id),
   removeQueueItem: (id) => ipcRenderer.invoke('queue:remove', id)
 });

@@ -39,6 +39,15 @@ const DEFAULT_SETTINGS = {
   fullScreenShortcut: 'CommandOrControl+Shift+S',
   queueShortcut: 'Alt+LeftClick',
   language: 'es',
+  toolShortcuts: {
+    select: 'V',
+    arrow: '1',
+    rect: '2',
+    pen: '3',
+    text: '4',
+    step: '5',
+    blur: '6'
+  },
   captureOptions: {
     showDimensions: true,
     showCrosshair: true,
@@ -183,7 +192,7 @@ function createToolbarWindow({ show = true } = {}) {
   const { width, height } = primaryDisplay.workAreaSize;
 
   const toolbarWidth = 42;
-  const toolbarHeight = 186;
+  const toolbarHeight = 214;
 
   toolbarWindow = new BrowserWindow({
     width: toolbarWidth,
@@ -647,6 +656,10 @@ ipcMain.handle('settings:update', async (event, partial) => {
     queueShortcut: typeof partial.queueShortcut === 'string' && partial.queueShortcut.trim()
       ? partial.queueShortcut.trim()
       : appSettings.queueShortcut,
+    toolShortcuts: {
+      ...(appSettings.toolShortcuts || DEFAULT_SETTINGS.toolShortcuts),
+      ...(partial.toolShortcuts || {})
+    },
     captureOptions: {
       ...appSettings.captureOptions,
       ...(partial.captureOptions || {})
@@ -716,6 +729,17 @@ ipcMain.on('queue:open', (event) => {
   queueWindow.setMenuBarVisibility(false);
   queueWindow.loadFile(path.join(__dirname, 'queue.html'));
   queueWindow.on('closed', () => { queueWindow = null; });
+});
+
+ipcMain.on('editor:open', (event) => {
+  if (!isTrustedSender(event)) return;
+  if (editorWindow && !editorWindow.isDestroyed()) {
+    editorWindow.show();
+    editorWindow.focus();
+    return;
+  }
+  const latest = captureQueue.length ? captureQueue[captureQueue.length - 1] : null;
+  openEditorWithImage(latest ? latest.dataUrl : null, latest ? latest.id : null);
 });
 
 ipcMain.handle('queue:edit', (event, id) => {

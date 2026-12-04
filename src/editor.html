@@ -157,6 +157,30 @@
 
   <div id="toast" class="toast hidden"></div>
 
+  <div class="editor-queue-hotspot"></div>
+  <div id="editor-queue-drawer" class="editor-queue-drawer empty"></div>
+
   <script src="editor.js"></script>
+  <script>
+    (function () {
+      const drawer = document.getElementById('editor-queue-drawer');
+      function renderDrawer(items) {
+        const list = Array.isArray(items) ? items : [];
+        drawer.innerHTML = '';
+        drawer.classList.toggle('empty', list.length === 0);
+        list.forEach((item, idx) => {
+          const el = document.createElement('div');
+          el.className = 'eq-thumb';
+          el.innerHTML = `<img src="${item.dataUrl}" alt="#${idx + 1}" /><span>#${idx + 1}</span>`;
+          el.addEventListener('click', () => window.electronAPI.editQueueItem(item.id));
+          drawer.appendChild(el);
+        });
+      }
+      if (window.electronAPI && window.electronAPI.onQueueUpdated) {
+        window.electronAPI.onQueueUpdated(renderDrawer);
+        window.electronAPI.listQueue().then(renderDrawer);
+      }
+    })();
+  </script>
 </body>
 </html>

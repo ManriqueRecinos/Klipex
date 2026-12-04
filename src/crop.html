@@ -860,9 +860,11 @@
     });
 
     let configuredQueueShortcut = 'Alt+LeftClick';
+    let configuredToolShortcuts = { select: 'V', arrow: '1', rect: '2', pen: '3', text: '4', step: '5', blur: '6' };
     if (window.electronAPI && window.electronAPI.getSettings) {
       window.electronAPI.getSettings().then((s) => {
         if (s && s.queueShortcut) configuredQueueShortcut = s.queueShortcut;
+        if (s && s.toolShortcuts) configuredToolShortcuts = { ...configuredToolShortcuts, ...s.toolShortcuts };
       });
     }
 
@@ -895,18 +897,12 @@
       if (tag === 'input' || tag === 'textarea' || (e.target && e.target.isContentEditable)) return;
 
       if (!e.ctrlKey && !e.metaKey && !e.altKey) {
-        const toolMap = {
-          v: 'select',
-          '1': 'arrow',
-          '2': 'rect',
-          '3': 'pen',
-          '4': 'text',
-          '5': 'step',
-          '6': 'blur'
-        };
         const key = e.key.toLowerCase();
-        if (toolMap[key]) {
-          const btn = document.querySelector(`[data-tool="${toolMap[key]}"]`);
+        const matchedTool = Object.keys(configuredToolShortcuts).find(
+          (tool) => String(configuredToolShortcuts[tool] || '').toLowerCase() === key
+        );
+        if (matchedTool) {
+          const btn = document.querySelector(`[data-tool="${matchedTool}"]`);
           if (btn) { e.preventDefault(); btn.click(); }
           return;
         }
