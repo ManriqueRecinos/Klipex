@@ -95,7 +95,7 @@ function getCanvasCoords(e) {
 }
 
 function getBounds(shape) {
-  if (shape.type === 'arrow' || shape.type === 'rect' || shape.type === 'blur') {
+  if (shape.type === 'arrow' || shape.type === 'line' || shape.type === 'rect' || shape.type === 'blur') {
     const minX = Math.min(shape.x1, shape.x2);
     const minY = Math.min(shape.y1, shape.y2);
     const maxX = Math.max(shape.x1, shape.x2);
@@ -127,7 +127,7 @@ function getBounds(shape) {
 }
 
 function getHandles(shape) {
-  if (shape.type === 'arrow') {
+  if (shape.type === 'arrow' || shape.type === 'line') {
     return [
       { id: 'start', x: shape.x1, y: shape.y1 },
       { id: 'end', x: shape.x2, y: shape.y2 }
@@ -164,6 +164,15 @@ function drawShape(shape) {
   ctx.lineWidth = shape.width;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
+
+  if (shape.type === 'line') {
+    ctx.beginPath();
+    ctx.moveTo(shape.x1, shape.y1);
+    ctx.lineTo(shape.x2, shape.y2);
+    ctx.stroke();
+    ctx.restore();
+    return;
+  }
 
   if (shape.type === 'arrow') {
     const headLength = Math.max(14, shape.width * 3.8);
@@ -509,7 +518,7 @@ canvas.addEventListener('mousedown', (e) => {
   dragMode = 'draw';
   const id = Date.now() + Math.random();
 
-  if (currentTool === 'arrow' || currentTool === 'rect' || currentTool === 'blur') {
+  if (currentTool === 'arrow' || currentTool === 'line' || currentTool === 'rect' || currentTool === 'blur') {
     draftShape = { id, type: currentTool, color: currentColor, width: currentWidth, x1: x, y1: y, x2: x, y2: y };
   } else if (currentTool === 'pen' || currentTool === 'highlighter') {
     draftShape = { id, type: currentTool, color: currentColor, width: currentWidth, points: [{ x, y }] };
@@ -521,7 +530,7 @@ canvas.addEventListener('mousemove', (e) => {
   const { x, y } = getCanvasCoords(e);
 
   if (dragMode === 'draw' && draftShape) {
-    if (draftShape.type === 'arrow' || draftShape.type === 'rect' || draftShape.type === 'blur') {
+    if (draftShape.type === 'arrow' || draftShape.type === 'line' || draftShape.type === 'rect' || draftShape.type === 'blur') {
       draftShape.x2 = x;
       draftShape.y2 = y;
     } else if (draftShape.type === 'pen' || draftShape.type === 'highlighter') {
@@ -537,7 +546,7 @@ canvas.addEventListener('mousemove', (e) => {
   if (dragMode === 'move') {
     const dx = x - dragStart.x;
     const dy = y - dragStart.y;
-    if (sel.type === 'arrow' || sel.type === 'rect' || sel.type === 'blur') {
+    if (sel.type === 'arrow' || sel.type === 'line' || sel.type === 'rect' || sel.type === 'blur') {
       sel.x1 = snapshotBeforeDrag.x1 + dx;
       sel.y1 = snapshotBeforeDrag.y1 + dy;
       sel.x2 = snapshotBeforeDrag.x2 + dx;
@@ -550,7 +559,7 @@ canvas.addEventListener('mousemove', (e) => {
     }
     render();
   } else if (dragMode === 'handle') {
-    if (sel.type === 'arrow') {
+    if (sel.type === 'arrow' || sel.type === 'line') {
       if (activeHandle === 'start') {
         sel.x1 = x;
         sel.y1 = y;
@@ -602,7 +611,7 @@ canvas.addEventListener('mouseup', () => {
 });
 
 textInput.addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') {
+  if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey) {
     const text = textInput.value.trim();
     if (text) {
       annotations.push({
@@ -641,32 +650,25 @@ async function handleSave() {
   else if (!res.canceled) showToast('Error al guardar la captura');
 }
 
-document.getElementById('btn-undo').addEventListener('click', undo);
-document.getElementById('btn-clear').addEventListener('click', clearAnnotations);
-document.getElementById('btn-copy').addEventListener('click', handleCopy);
-document.getElementById('btn-save').addEventListener('click', handleSave);
-document.getElementById('btn-close').addEventListener('click', () => {
+document.getElementById('btn-undo')?.addEventListener('click', undo);
+document.getElementById('btn-redo')?.addEventListener('click', redo);
+document.getElementById('btn-clear')?.addEventListener('click', clearAnnotations);
+document.getElementById('btn-copy')?.addEventListener('click', handleCopy);
+document.getElementById('btn-save')?.addEventListener('click', handleSave);
+document.getElementById('btn-close')?.addEventListener('click', () => {
   window.electronAPI.closeEditor();
 });
 
-document.getElementById('win-min').addEventListener('click', () => window.electronAPI.windowMinimize());
-document.getElementById('win-max').addEventListener('click', () => window.electronAPI.windowMaximize());
-document.getElementById('win-close').addEventListener('click', () => window.electronAPI.closeEditor());
+document.getElementById('win-min')?.addEventListener('click', () => window.electronAPI.windowMinimize());
+document.getElementById('win-max')?.addEventListener('click', () => window.electronAPI.windowMaximize());
+document.getElementById('win-close')?.addEventListener('click', () => window.electronAPI.closeEditor());
 
-document.getElementById('menu-copy').addEventListener('click', handleCopy);
-document.getElementById('menu-save').addEventListener('click', handleSave);
-document.getElementById('menu-close').addEventListener('click', () => window.electronAPI.closeEditor());
-document.getElementById('menu-undo').addEventListener('click', undo);
-document.getElementById('menu-redo').addEventListener('click', redo);
-document.getElementById('menu-clear').addEventListener('click', clearAnnotations);
-document.getElementById('menu-shortcuts').addEventListener('click', () => {
-  const isMac = window.electronAPI.platform === 'darwin';
-  showToast(
-    isMac
-      ? '⌥S: Recorte · ⌘⇧S: Pantalla completa'
-      : 'Alt+S: Recorte · Ctrl+Shift+S: Pantalla completa'
-  );
-});
+document.getElementById('menu-copy')?.addEventListener('click', handleCopy);
+document.getElementById('menu-save')?.addEventListener('click', handleSave);
+document.getElementById('menu-close')?.addEventListener('click', () => window.electronAPI.closeEditor());
+document.getElementById('menu-undo')?.addEventListener('click', undo);
+document.getElementById('menu-redo')?.addEventListener('click', redo);
+document.getElementById('menu-clear')?.addEventListener('click', clearAnnotations);
 
 const checkUpdatesBtn = document.getElementById('menu-check-updates');
 if (checkUpdatesBtn && window.electronAPI.checkForUpdates) {
@@ -727,10 +729,10 @@ document.addEventListener('click', () => closeAllMenus());
 document.addEventListener('keydown', (e) => {
   if (document.activeElement === textInput) return;
 
-  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+  if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
     e.preventDefault();
     undo();
-  } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+  } else if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'y' || (e.shiftKey && e.key.toLowerCase() === 'z'))) {
     e.preventDefault();
     redo();
   } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {

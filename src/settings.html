@@ -12,9 +12,17 @@
       background: var(--color-shades-100);
       color: var(--color-shades-900);
       font-family: var(--font-sans);
-      padding: 18px;
+      padding: 16px 18px;
       user-select: none;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .settings-scroll {
+      flex: 1;
       overflow-y: auto;
+      padding-right: 4px;
     }
     .tabs {
       display: flex;
@@ -129,28 +137,32 @@
     <button type="button" class="tab-btn" data-tab="video">Video</button>
   </div>
 
+  <div class="settings-scroll">
+
   <div id="tab-general" class="tab-panel active">
     <div class="field">
       <label class="title" for="lang-select" data-i18n="settings_language_label">Idioma</label>
       <select id="lang-select">
         <option value="es">Español</option>
         <option value="en">English</option>
+        <option value="pt">Português</option>
+        <option value="de">Deutsch</option>
       </select>
     </div>
 
     <div class="field">
       <label class="title" for="font-select">Fuente de prueba (solo este modal)</label>
       <select id="font-select">
-        <option value="Segoe UI, system-ui, sans-serif">Segoe UI (Sistema)</option>
-        <option value="Inter, Segoe UI, sans-serif">Inter</option>
-        <option value="Cascadia Code, Consolas, monospace">Cascadia Code</option>
-        <option value="Consolas, monospace">Consolas</option>
-        <option value="JetBrains Mono, Consolas, monospace">JetBrains Mono</option>
-        <option value="Arial, Helvetica, sans-serif">Arial</option>
-        <option value="Verdana, Geneva, sans-serif">Verdana</option>
-        <option value="Trebuchet MS, sans-serif">Trebuchet MS</option>
-        <option value="Georgia, serif">Georgia</option>
-        <option value="Courier New, monospace">Courier New</option>
+        <option value="Segoe UI, system-ui, sans-serif" style="font-family:'Segoe UI',sans-serif;">Segoe UI (Sistema)</option>
+        <option value="Inter, Segoe UI, sans-serif" style="font-family:'Inter',sans-serif;">Inter</option>
+        <option value="Cascadia Code, Consolas, monospace" style="font-family:'Cascadia Code',monospace;">Cascadia Code</option>
+        <option value="Consolas, monospace" style="font-family:'Consolas',monospace;">Consolas</option>
+        <option value="JetBrains Mono, Consolas, monospace" style="font-family:'JetBrains Mono',monospace;">JetBrains Mono</option>
+        <option value="Arial, Helvetica, sans-serif" style="font-family:Arial,sans-serif;">Arial</option>
+        <option value="Verdana, Geneva, sans-serif" style="font-family:Verdana,sans-serif;">Verdana</option>
+        <option value="Trebuchet MS, sans-serif" style="font-family:'Trebuchet MS',sans-serif;">Trebuchet MS</option>
+        <option value="Georgia, serif" style="font-family:Georgia,serif;">Georgia</option>
+        <option value="Courier New, monospace" style="font-family:'Courier New',monospace;">Courier New</option>
       </select>
     </div>
 
@@ -185,16 +197,6 @@
     <div class="field">
       <label class="title" for="queue-shortcut-input" data-i18n="settings_queue_shortcut_label">Atajo para enviar a cola</label>
       <input id="queue-shortcut-input" type="text" readonly />
-    </div>
-
-    <div class="field">
-      <label class="title" for="video-screen-shortcut">Atajo grabar pantalla</label>
-      <input id="video-screen-shortcut" type="text" readonly />
-    </div>
-
-    <div class="field">
-      <label class="title" for="video-region-shortcut">Atajo grabar zona</label>
-      <input id="video-region-shortcut" type="text" readonly />
       <div class="hint" data-i18n="settings_shortcut_hint">Haz clic y presiona la combinación (ej. Alt+S, Ctrl+Shift+S o Alt+LeftClick)</div>
     </div>
 
@@ -203,6 +205,7 @@
       <div class="tools-grid">
         <div><label>Seleccionar</label><input id="tool-select" type="text" readonly /></div>
         <div><label>Flecha</label><input id="tool-arrow" type="text" readonly /></div>
+        <div><label>Línea</label><input id="tool-line" type="text" readonly /></div>
         <div><label>Recuadro</label><input id="tool-rect" type="text" readonly /></div>
         <div><label>Lápiz</label><input id="tool-pen" type="text" readonly /></div>
         <div><label>Resaltar</label><input id="tool-highlight" type="text" readonly /></div>
@@ -252,9 +255,18 @@
         <option value="system">Audio del sistema</option>
       </select>
     </div>
+    <div class="field">
+      <label class="title" for="video-screen-shortcut">Atajo grabar pantalla</label>
+      <input id="video-screen-shortcut" type="text" readonly />
+    </div>
+    <div class="field">
+      <label class="title" for="video-region-shortcut">Atajo grabar zona</label>
+      <input id="video-region-shortcut" type="text" readonly />
+    </div>
   </div>
 
   <div id="status" class="status"></div>
+  </div>
 
   <div class="actions">
     <button id="btn-cancel" data-i18n="settings_cancel">Cancelar</button>
@@ -262,6 +274,7 @@
   </div>
 
   <script src="i18n.js"></script>
+  <script src="app-i18n.js"></script>
   <script>
     const shortcutInput = document.getElementById('shortcut-input');
     const fullScreenShortcutInput = document.getElementById('fullscreen-shortcut-input');
@@ -373,8 +386,8 @@
     bindShortcutRecorder(queueShortcutInput, 'Alt+LeftClick');
     bindShortcutRecorder(videoScreenInput, 'CommandOrControl+Shift+V');
     bindShortcutRecorder(videoRegionInput, 'Alt+V');
-    const toolIds = ['select', 'arrow', 'rect', 'pen', 'highlight', 'text', 'step', 'blur'];
-    const toolDefaults = { select: 'V', arrow: '1', rect: '2', pen: '3', highlight: 'H', text: '4', step: '5', blur: '6' };
+    const toolIds = ['select', 'arrow', 'line', 'rect', 'pen', 'highlight', 'text', 'step', 'blur'];
+    const toolDefaults = { select: 'V', arrow: '1', line: 'L', rect: '2', pen: '3', highlight: 'H', text: '4', step: '5', blur: '6' };
     toolIds.forEach((id) => bindShortcutRecorder(document.getElementById(`tool-${id}`), toolDefaults[id]));
 
     const defaultColors = [
@@ -421,6 +434,10 @@
       });
       renderColorRows(s.customColors || defaultColors);
       langSelect.value = s.language || 'es';
+      if (fontSelect) {
+        fontSelect.value = s.fontFamily || 'Arial, Helvetica, sans-serif';
+        document.documentElement.style.setProperty('--font-sans', fontSelect.value);
+      }
       optDimensions.checked = s.captureOptions?.showDimensions !== false;
       optCrosshair.checked = s.captureOptions?.showCrosshair !== false;
       optHideToolbar.checked = s.captureOptions?.hideToolbarOnCapture !== false;
@@ -434,6 +451,7 @@
         captureShortcut: shortcutInput.value.trim(),
         fullScreenShortcut: fullScreenShortcutInput.value.trim(),
         queueShortcut: queueShortcutInput.value.trim(),
+        fontFamily: fontSelect ? fontSelect.value : 'Arial, Helvetica, sans-serif',
         videoScreenShortcut: videoScreenInput.value.trim(),
         videoRegionShortcut: videoRegionInput.value.trim(),
         videoSettings: {
@@ -471,6 +489,18 @@
         document.getElementById(`tab-${btn.dataset.tab}`).classList.add('active');
       });
     });
+
+    const qs = new URLSearchParams(window.location.search);
+    const initialTab = qs.get('tab');
+    const isSingle = qs.get('single') === '1';
+    if (isSingle) {
+      const tabsEl = document.querySelector('.tabs');
+      if (tabsEl) tabsEl.style.display = 'none';
+    }
+    if (initialTab) {
+      const targetBtn = document.querySelector(`.tab-btn[data-tab="${initialTab}"]`);
+      if (targetBtn) targetBtn.click();
+    }
 
     document.getElementById('btn-cancel').addEventListener('click', () => window.close());
     load();

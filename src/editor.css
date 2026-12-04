@@ -558,3 +558,10 @@ body.platform-darwin .window-controls {
   padding: 1px 4px;
   border-radius: 2px;
 }
+
+/* Barra de herramientas desplazable horizontalmente con Shift+Scroll */
+.toolbar {
+  overflow-x: auto;
+  overflow-y: hidden;
+  flex-wrap: nowrap;
+}

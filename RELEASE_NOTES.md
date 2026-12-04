@@ -1,5 +1,22 @@
 # Notas de la Versión — Klipex
 
+## Versión `1.0.5` (2026-12-04)
+
+### Novedades y mejoras
+- **Extracción de texto (OCR)**:
+  - Extracción de texto directa mediante OCR nativo en Windows 10/11 tanto desde la barra de recorte rápido (`Alt + S`) como en el editor principal, copiando el resultado al portapapeles.
+- **Cola de capturas persistente en disco**:
+  - Las capturas enviadas a la cola ahora se persisten en disco (`userData/queue-cache`), manteniéndose intactas tras cerrar o reiniciar la aplicación.
+- **Herramienta Línea (`L`) en Editor y Video**:
+  - Incorporada nueva herramienta de Línea recta con atajo configurable en editor de imágenes y editor de video.
+- **Internacionalización y Fuentes**:
+  - Soporte multiidioma ampliado con traducción global dinámica (`app-i18n.js`) para Español, English, Português y Deutsch.
+  - Soporte de selección de fuente global y mejoras de renderizado con scrollbars estilizados consistentes.
+- **Suite de pruebas automatizadas**:
+  - Añadida suite de pruebas con `node:test` (`npm test`) validando estructura de archivos, sintaxis de módulos y reglas de estilo.
+
+---
+
 ## Versión `1.0.4` (2026-12-04)
 
 ### Novedades y mejoras

@@ -359,7 +359,12 @@
     targetCtx.lineWidth = 4;
     const c = layer.coords;
 
-    if (layer.type === 'rect') {
+    if (layer.type === 'line') {
+      targetCtx.beginPath();
+      targetCtx.moveTo(c.x1, c.y1);
+      targetCtx.lineTo(c.x2, c.y2);
+      targetCtx.stroke();
+    } else if (layer.type === 'rect') {
       targetCtx.strokeRect(c.x1, c.y1, c.x2 - c.x1, c.y2 - c.y1);
     } else if (layer.type === 'image' && layer.img) {
       targetCtx.drawImage(layer.img, c.x1, c.y1, c.x2 - c.x1, c.y2 - c.y1);
@@ -595,7 +600,7 @@
     });
   });
 
-  let toolShortcuts = { select: 'V', arrow: '1', rect: '2', pen: '3', highlight: 'H', text: '4', step: '5', blur: '6' };
+  let toolShortcuts = { select: 'V', arrow: '1', line: 'L', rect: '2', pen: '3', highlight: 'H', text: '4', step: '5', blur: '6' };
   function updateVideoToolTitles() {
     document.querySelectorAll('.tool-btn[data-tool]').forEach((btn) => {
       const tool = btn.getAttribute('data-tool');

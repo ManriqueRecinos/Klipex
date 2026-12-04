@@ -49,6 +49,7 @@ const DEFAULT_SETTINGS = {
   videoScreenShortcut: 'CommandOrControl+Shift+V',
   videoRegionShortcut: 'Alt+V',
   language: 'es',
+  fontFamily: 'Arial, Helvetica, sans-serif',
   videoSettings: {
     resolution: '1080p',
     fps: 30,
@@ -58,6 +59,7 @@ const DEFAULT_SETTINGS = {
   toolShortcuts: {
     select: 'V',
     arrow: '1',
+    line: 'L',
     rect: '2',
     pen: '3',
     highlight: 'H',
@@ -145,6 +147,7 @@ function pushToCaptureQueue(dataUrl) {
   if (captureQueue.length > 30) {
     captureQueue.shift();
   }
+  saveCaptureQueueToDisk();
   broadcastQueueUpdated();
   return item;
 }
@@ -586,6 +589,7 @@ if (hasSingleInstanceLock) {
     setupMacAppMenu();
     createTray();
     loadAppSettings();
+    loadCaptureQueueFromDisk();
     registerCaptureShortcuts();
 
     if (isHiddenStartup) {
@@ -660,12 +664,14 @@ ipcMain.on('queue-add', (event, dataUrl) => {
 ipcMain.on('queue-remove', (event, id) => {
   if (!isTrustedSender(event) || typeof id !== 'string') return;
   captureQueue = captureQueue.filter((item) => item.id !== id);
+  saveCaptureQueueToDisk();
   broadcastQueueUpdated();
 });
 
 ipcMain.on('queue-clear', (event) => {
   if (!isTrustedSender(event)) return;
   captureQueue = [];
+  saveCaptureQueueToDisk();
   broadcastQueueUpdated();
 });
 
@@ -682,7 +688,10 @@ ipcMain.handle('settings:update', async (event, partial) => {
   const prevFullShortcut = appSettings.fullScreenShortcut;
   const nextSettings = {
     ...appSettings,
-    language: partial.language === 'en' ? 'en' : 'es',
+    language: ['es', 'en', 'pt', 'de'].includes(partial.language) ? partial.language : 'es',
+    fontFamily: typeof partial.fontFamily === 'string' && partial.fontFamily.trim()
+      ? partial.fontFamily.trim()
+      : (appSettings.fontFamily || DEFAULT_SETTINGS.fontFamily),
     captureShortcut: typeof partial.captureShortcut === 'string' && partial.captureShortcut.trim()
       ? partial.captureShortcut.trim()
       : prevShortcut,
@@ -736,16 +745,18 @@ ipcMain.on('settings:pause-shortcuts', (event, paused) => {
   else registerCaptureShortcuts();
 });
 
-ipcMain.on('settings:open', (event) => {
+ipcMain.on('settings:open', (event, tab, singleMode = false) => {
   if (!isTrustedSender(event)) return;
+  const targetTab = typeof tab === 'string' ? tab : 'general';
   if (settingsWindow && !settingsWindow.isDestroyed()) {
+    settingsWindow.loadFile(path.join(__dirname, 'settings.html'), { query: { tab: targetTab, single: singleMode ? '1' : '0' } });
     settingsWindow.show();
     settingsWindow.focus();
     return;
   }
   settingsWindow = new BrowserWindow({
-    width: 400,
-    height: 410,
+    width: 420,
+    height: 520,
     resizable: false,
     minimizable: false,
     maximizable: false,
@@ -754,7 +765,7 @@ ipcMain.on('settings:open', (event) => {
     webPreferences: createWebPreferences()
   });
   settingsWindow.setMenuBarVisibility(false);
-  settingsWindow.loadFile(path.join(__dirname, 'settings.html'));
+  settingsWindow.loadFile(path.join(__dirname, 'settings.html'), { query: { tab: targetTab, single: singleMode ? '1' : '0' } });
   settingsWindow.on('closed', () => {
     settingsWindow = null;
     registerCaptureShortcuts();
@@ -814,6 +825,7 @@ ipcMain.handle('queue:edit', (event, id) => {
 ipcMain.handle('queue:remove', (event, id) => {
   if (!isTrustedSender(event) || typeof id !== 'string') return false;
   captureQueue = captureQueue.filter((item) => item.id !== id);
+  saveCaptureQueueToDisk();
   broadcastQueueUpdated();
   return true;
 });
@@ -1300,6 +1312,7 @@ function beginPendingVideoNow() {
     focusable: false,
     hasShadow: false
   });
+  cdWin.setAlwaysOnTop(true, 'screen-saver');
   cdWin.setIgnoreMouseEvents(true);
   cdWin.setContentProtection(true);
   const html = `<html><body style="margin:0;background:transparent;display:flex;align-items:center;justify-content:center;height:100vh;font-family:system-ui,sans-serif;font-size:110px;font-weight:800;color:#fff;text-shadow:0 4px 18px rgba(0,0,0,0.85);user-select:none;"><div id="n">3</div><script>let c=3;setInterval(()=>{c--;if(c>0)document.getElementById('n').textContent=c;},1000);</script></body></html>`;
@@ -1470,4 +1483,106 @@ ipcMain.on('video:open-editor', (event, cachePath) => {
   });
   win.setMenuBarVisibility(false);
   win.loadFile(path.join(__dirname, 'video-editor.html'), { query: { file: cachePath } });
+});
+
+function getQueueCacheDir() {
+  return path.join(app.getPath('userData'), 'queue-cache');
+}
+
+function loadCaptureQueueFromDisk() {
+  try {
+    const dir = getQueueCacheDir();
+    const indexPath = path.join(dir, 'queue.json');
+    if (!fs.existsSync(indexPath)) return;
+    const raw = JSON.parse(fs.readFileSync(indexPath, 'utf8'));
+    if (!Array.isArray(raw)) return;
+    captureQueue = raw
+      .map((entry) => {
+        const imgPath = path.join(dir, entry.fileName || '');
+        if (!fs.existsSync(imgPath)) return null;
+        const b64 = fs.readFileSync(imgPath).toString('base64');
+        return {
+          id: entry.id,
+          createdAt: entry.createdAt || Date.now(),
+          dataUrl: `data:image/png;base64,${b64}`
+        };
+      })
+      .filter(Boolean);
+  } catch {
+    // ignore corrupted queue cache
+  }
+}
+
+async function saveCaptureQueueToDisk() {
+  try {
+    const dir = getQueueCacheDir();
+    await fs.promises.mkdir(dir, { recursive: true });
+    const index = [];
+    for (const item of captureQueue) {
+      const fileName = `${item.id}.png`;
+      const imgPath = path.join(dir, fileName);
+      if (!fs.existsSync(imgPath) && typeof item.dataUrl === 'string') {
+        const b64 = item.dataUrl.replace(/^data:image\/\w+;base64,/, '');
+        await fs.promises.writeFile(imgPath, Buffer.from(b64, 'base64'));
+      }
+      index.push({ id: item.id, fileName, createdAt: item.createdAt });
+    }
+    await fs.promises.writeFile(path.join(dir, 'queue.json'), JSON.stringify(index, null, 2), 'utf8');
+  } catch {
+    // ignore queue write errors
+  }
+}
+
+ipcMain.handle('ocr:extract', async (event, dataUrl) => {
+  if (!isTrustedSender(event) || !isValidPngDataUrl(dataUrl)) {
+    return { ok: false, error: 'Imagen inválida' };
+  }
+  if (process.platform !== 'win32') {
+    return { ok: false, error: 'OCR nativo disponible solo en Windows 10/11 por ahora.' };
+  }
+  const os = require('os');
+  const { execFile } = require('child_process');
+  const tmpPng = path.join(os.tmpdir(), `klipex-ocr-${Date.now()}.png`);
+  try {
+    const b64 = dataUrl.replace(/^data:image\/\w+;base64,/, '');
+    await fs.promises.writeFile(tmpPng, Buffer.from(b64, 'base64'));
+    const psScript = [
+      'param([string]$ImgPath)',
+      'Add-Type -AssemblyName System.Runtime.WindowsRuntime',
+      '$null = [Windows.Storage.StorageFile, Windows.Storage, ContentType=WindowsRuntime]',
+      '$null = [Windows.Media.Ocr.OcrEngine, Windows.Foundation, ContentType=WindowsRuntime]',
+      '$null = [Windows.Graphics.Imaging.BitmapDecoder, Windows.Foundation, ContentType=WindowsRuntime]',
+      'function Await($WinRtTask, $ResultType) {',
+      "  $asTask = ([System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' })[0].MakeGenericMethod($ResultType)",
+      '  $netTask = $asTask.Invoke($null, @($WinRtTask))',
+      '  $netTask.Wait(-1) | Out-Null',
+      '  return $netTask.Result',
+      '}',
+      '$file = Await ([Windows.Storage.StorageFile]::GetFileFromPathAsync($ImgPath)) ([Windows.Storage.StorageFile])',
+      '$stream = Await ($file.OpenAsync([Windows.Storage.FileAccessMode]::Read)) ([Windows.Storage.Streams.IRandomAccessStream])',
+      '$decoder = Await ([Windows.Graphics.Imaging.BitmapDecoder]::CreateAsync($stream)) ([Windows.Graphics.Imaging.BitmapDecoder])',
+      '$bitmap = Await ($decoder.GetSoftwareBitmapAsync()) ([Windows.Graphics.Imaging.SoftwareBitmap])',
+      '$engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromUserProfileLanguages()',
+      "if (-not $engine) { $engine = [Windows.Media.Ocr.OcrEngine]::TryCreateFromLanguage((New-Object Windows.Globalization.Language('en-US'))) }",
+      "if (-not $engine) { throw 'No hay motor OCR disponible en Windows.' }",
+      '$res = Await ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])',
+      '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8',
+      'Write-Output ($res.Lines | ForEach-Object { $_.Text })'
+    ].join('\r\n');
+    const tmpPs1 = path.join(os.tmpdir(), `klipex-ocr-${Date.now()}.ps1`);
+    await fs.promises.writeFile(tmpPs1, '\uFEFF' + psScript, 'utf8');
+    const text = await new Promise((resolve, reject) => {
+      execFile('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', tmpPs1, tmpPng], { timeout: 15000 }, (err, stdout, stderr) => {
+        fs.promises.unlink(tmpPs1).catch(() => {});
+        if (err) reject(new Error(stderr || err.message));
+        else resolve((stdout || '').trim());
+      });
+    });
+    if (text) clipboard.writeText(text);
+    return { ok: true, text };
+  } catch (err) {
+    return { ok: false, error: err.message || 'Error en OCR' };
+  } finally {
+    fs.promises.unlink(tmpPng).catch(() => {});
+  }
 });

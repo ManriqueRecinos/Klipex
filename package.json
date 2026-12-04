@@ -1,11 +1,12 @@
 {
   "name": "screenshot-rec",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "Aplicación de escritorio estilo ScreenRec para capturas de pantalla y anotaciones rápidas",
   "author": "ManriqueRecinos <manrique.recinos23@gmail.com>",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
+    "test": "node --test tests/*.test.js",
     "icon:win": "node scripts/generate-ico.js",
     "pack:win": "node scripts/generate-ico.js && electron-builder --win dir portable --publish never",
     "dist": "electron-builder --publish never",

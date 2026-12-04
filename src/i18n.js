@@ -59,12 +59,72 @@ window.KLIPEX_I18N = {
     queue_clear: 'Clear queue',
     queue_count_single: '1 capture',
     queue_count_plural: '{n} captures'
+  },
+  pt: {
+    toolbar_drag: 'Arrastar barra',
+    toolbar_capture: 'Capturar região',
+    toolbar_queue: 'Imagens na fila',
+    toolbar_settings: 'Configurações',
+    toolbar_minimize: 'Minimizar',
+    toolbar_quit: 'Sair',
+    settings_title: 'Configurações',
+    settings_shortcut_label: 'Atalho de recorte',
+    settings_fullscreen_shortcut_label: 'Atalho de tela cheia',
+    settings_queue_shortcut_label: 'Atalho para enviar à fila',
+    settings_shortcut_hint: 'Clique e pressione a combinação (ex. Alt+S ou Ctrl+Shift+S)',
+    settings_shortcut_recording: 'Pressione teclas...',
+    settings_language_label: 'Idioma',
+    settings_capture_options: 'Opções de captura',
+    settings_show_dimensions: 'Mostrar dimensões (px) ao recortar',
+    settings_show_crosshair: 'Mostrar guias de alinhamento',
+    settings_hide_toolbar: 'Ocultar barra flutuante ao capturar',
+    settings_save: 'Salvar',
+    settings_cancel: 'Cancelar',
+    settings_saved: 'Configurações salvas',
+    settings_shortcut_error: 'Não foi possível registrar esse atalho.',
+    queue_title: 'Fila de capturas',
+    queue_empty: 'Nenhuma imagem na fila ainda.',
+    queue_edit: 'Editar',
+    queue_delete: 'Excluir',
+    queue_clear: 'Limpar fila',
+    queue_count_single: '1 captura',
+    queue_count_plural: '{n} capturas'
+  },
+  de: {
+    toolbar_drag: 'Leiste ziehen',
+    toolbar_capture: 'Bereich aufnehmen',
+    toolbar_queue: 'Warteschlange',
+    toolbar_settings: 'Einstellungen',
+    toolbar_minimize: 'Minimieren',
+    toolbar_quit: 'Beenden',
+    settings_title: 'Einstellungen',
+    settings_shortcut_label: 'Bereichs-Tastenkürzel',
+    settings_fullscreen_shortcut_label: 'Vollbild-Tastenkürzel',
+    settings_queue_shortcut_label: 'Warteschlangen-Kürzel',
+    settings_shortcut_hint: 'Klicken und Kombination drücken (z. B. Alt+S oder Ctrl+Shift+S)',
+    settings_shortcut_recording: 'Tasten drücken...',
+    settings_language_label: 'Sprache',
+    settings_capture_options: 'Aufnahmeoptionen',
+    settings_show_dimensions: 'Abmessungen (px) beim Zuschneiden anzeigen',
+    settings_show_crosshair: 'Ausrichtungslinien anzeigen',
+    settings_hide_toolbar: 'Schwebende Leiste bei Aufnahme ausblenden',
+    settings_save: 'Speichern',
+    settings_cancel: 'Abbrechen',
+    settings_saved: 'Einstellungen gespeichert',
+    settings_shortcut_error: 'Tastenkürzel konnte nicht registriert werden.',
+    queue_title: 'Aufnahme-Warteschlange',
+    queue_empty: 'Noch keine Bilder in der Warteschlange.',
+    queue_edit: 'Bearbeiten',
+    queue_delete: 'Löschen',
+    queue_clear: 'Warteschlange leeren',
+    queue_count_single: '1 Aufnahme',
+    queue_count_plural: '{n} Aufnahmen'
   }
 };
 
 window.applyKlipexI18n = function applyKlipexI18n(lang) {
   const dict = window.KLIPEX_I18N[lang] || window.KLIPEX_I18N.es;
-  document.documentElement.lang = lang === 'en' ? 'en' : 'es';
+  document.documentElement.lang = ['es', 'en', 'pt', 'de'].includes(lang) ? lang : 'es';
   document.querySelectorAll('[data-i18n]').forEach((el) => {
     const key = el.getAttribute('data-i18n');
     if (dict[key]) el.textContent = dict[key];

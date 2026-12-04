@@ -16,6 +16,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   windowMaximize: () => ipcRenderer.send('editor-maximize'),
   copyImage: (dataUrl) => ipcRenderer.invoke('copy-image', dataUrl),
   saveImage: (dataUrl) => ipcRenderer.invoke('save-image', dataUrl),
+  extractTextOcr: (dataUrl) => ipcRenderer.invoke('ocr:extract', dataUrl),
   onScreenshotCaptured: (callback) => {
     ipcRenderer.on('screenshot-captured', (_event, dataUrl, itemId) => callback(dataUrl, itemId));
   },
@@ -46,7 +47,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // Settings
   getSettings: () => ipcRenderer.invoke('settings:get'),
   updateSettings: (partial) => ipcRenderer.invoke('settings:update', partial),
-  openSettings: () => ipcRenderer.send('settings:open'),
+  openSettings: (tab, singleMode = false) => ipcRenderer.send('settings:open', tab, Boolean(singleMode)),
   pauseGlobalShortcuts: (paused) => ipcRenderer.send('settings:pause-shortcuts', Boolean(paused)),
   onSettingsUpdated: (callback) => {
     ipcRenderer.on('settings:updated', (_event, settings) => callback(settings));

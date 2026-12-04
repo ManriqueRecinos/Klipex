@@ -159,6 +159,9 @@
     <button class="tb-btn active" data-tool="arrow" title="Flecha">
       <i data-lucide="arrow-up-right" style="width:15px;height:15px;"></i>
     </button>
+    <button class="tb-btn" data-tool="line" title="Línea">
+      <i data-lucide="minus" style="width:15px;height:15px;transform:rotate(-45deg);"></i>
+    </button>
     <button class="tb-btn" data-tool="rect" title="Recuadro">
       <i data-lucide="square" style="width:15px;height:15px;"></i>
     </button>
@@ -189,6 +192,7 @@
     <button class="tb-btn" id="btn-redo" title="Rehacer (Ctrl+Y)"><i data-lucide="redo-2" style="width:15px;height:15px;"></i></button>
     <button class="tb-btn" id="btn-zoom" title="Lupa / Zoom (Ctrl+Scroll)"><i data-lucide="zoom-in" style="width:15px;height:15px;"></i> <span id="zoom-label">1x</span></button>
     <button class="tb-btn" id="btn-queue" title="Enviar a la cola en memoria"><i data-lucide="layers" style="width:14px;height:14px;"></i> + Cola</button>
+    <button class="tb-btn" id="btn-crop-ocr" title="Copiar texto (OCR)">OCR</button>
     <button class="tb-btn active" id="btn-copy" title="Copiar (Ctrl+C)"><i data-lucide="copy" style="width:14px;height:14px;"></i> Copiar</button>
     <button class="tb-btn success" id="btn-save" title="Guardar PNG (Ctrl+S)"><i data-lucide="save" style="width:14px;height:14px;"></i> Guardar</button>
     <button class="tb-btn danger" id="btn-close" title="Cancelar (Esc)"><i data-lucide="x" style="width:15px;height:15px;"></i></button>
@@ -342,7 +346,7 @@
     }
 
     function getBounds(s) {
-      if (s.type === 'arrow' || s.type === 'rect' || s.type === 'blur') {
+      if (s.type === 'arrow' || s.type === 'line' || s.type === 'rect' || s.type === 'blur') {
         const minX = Math.min(s.x1, s.x2);
         const minY = Math.min(s.y1, s.y2);
         return { x: minX, y: minY, w: Math.abs(s.x2 - s.x1), h: Math.abs(s.y2 - s.y1) };
@@ -373,7 +377,7 @@
     }
 
     function getHandles(s) {
-      if (s.type === 'arrow') {
+      if (s.type === 'arrow' || s.type === 'line') {
         return [
           { id: 'start', x: s.x1, y: s.y1 },
           { id: 'end', x: s.x2, y: s.y2 }
@@ -418,7 +422,12 @@
         drawCtx.lineCap = 'round';
         drawCtx.lineJoin = 'round';
 
-        if (s.type === 'arrow') {
+        if (s.type === 'line') {
+          drawCtx.beginPath();
+          drawCtx.moveTo(s.x1, s.y1);
+          drawCtx.lineTo(s.x2, s.y2);
+          drawCtx.stroke();
+        } else if (s.type === 'arrow') {
           const head = Math.max(14, (s.width || 4) * 3.8);
           const ang = Math.atan2(s.y2 - s.y1, s.x2 - s.x1);
           const len = Math.hypot(s.x2 - s.x1, s.y2 - s.y1);
@@ -440,7 +449,11 @@
           }
         } else if (s.type === 'rect') {
           drawCtx.strokeRect(s.x1, s.y1, s.x2 - s.x1, s.y2 - s.y1);
-        } else if (s.type === 'pen' && s.points.length) {
+        } else if ((s.type === 'pen' || s.type === 'highlighter') && s.points && s.points.length) {
+          if (s.type === 'highlighter') {
+            drawCtx.globalAlpha = 0.35;
+            drawCtx.lineWidth = (s.width || 4) * 3;
+          }
           drawCtx.beginPath();
           drawCtx.moveTo(s.points[0].x, s.points[0].y);
           for (let i = 1; i < s.points.length; i++) drawCtx.lineTo(s.points[i].x, s.points[i].y);
@@ -649,8 +662,8 @@
       isDragging = true;
       dragMode = 'draw';
       const id = Date.now() + Math.random();
-      if (currentTool === 'pen') {
-        draft = { id, type: 'pen', color: currentColor, width: currentWidth, points: [pt] };
+      if (currentTool === 'pen' || currentTool === 'highlighter') {
+        draft = { id, type: currentTool, color: currentColor, width: currentWidth, points: [pt] };
       } else {
         draft = { id, type: currentTool, color: currentColor, width: currentWidth, x1: pt.x, y1: pt.y, x2: pt.x, y2: pt.y };
       }
@@ -679,7 +692,7 @@
       const pt = toCanvas(clampedX, clampedY);
 
       if (dragMode === 'draw' && draft) {
-        if (draft.type === 'pen') draft.points.push(pt);
+        if (draft.type === 'pen' || draft.type === 'highlighter') draft.points.push(pt);
         else { draft.x2 = pt.x; draft.y2 = pt.y; }
         renderAnnotations();
         return;
@@ -691,7 +704,7 @@
       if (dragMode === 'move') {
         const dx = pt.x - dragStart.x;
         const dy = pt.y - dragStart.y;
-        if (sel.type === 'arrow' || sel.type === 'rect' || sel.type === 'blur') {
+        if (sel.type === 'arrow' || sel.type === 'line' || sel.type === 'rect' || sel.type === 'blur') {
           sel.x1 = snapshotBeforeDrag.x1 + dx;
           sel.y1 = snapshotBeforeDrag.y1 + dy;
           sel.x2 = snapshotBeforeDrag.x2 + dx;
@@ -769,7 +782,7 @@
     });
 
     inlineText.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
+      if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey) {
         const txt = inlineText.value.trim();
         if (txt) {
           if (editingTextId) {
@@ -863,8 +876,20 @@
       }
     });
 
+    const btnCropOcr = document.getElementById('btn-crop-ocr');
+    if (btnCropOcr) {
+      btnCropOcr.addEventListener('click', async () => {
+        if (window.electronAPI?.extractTextOcr) {
+          await window.electronAPI.extractTextOcr(exportCroppedDataUrl());
+        }
+        if (window.electronAPI?.cancelCrop) {
+          window.electronAPI.cancelCrop();
+        }
+      });
+    }
+
     let configuredQueueShortcut = 'Alt+LeftClick';
-    let configuredToolShortcuts = { select: 'V', arrow: '1', rect: '2', pen: '3', highlight: 'H', text: '4', step: '5', blur: '6' };
+    let configuredToolShortcuts = { select: 'V', arrow: '1', line: 'L', rect: '2', pen: '3', highlight: 'H', text: '4', step: '5', blur: '6' };
     function updateShortcutTitles() {
       document.querySelectorAll('[data-tool]').forEach((btn) => {
         const rawTool = btn.getAttribute('data-tool');
@@ -1034,5 +1059,6 @@
       }
     });
   </script>
+  <script src="app-i18n.js"></script>
 </body>
 </html>
