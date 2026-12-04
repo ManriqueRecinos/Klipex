@@ -36,6 +36,7 @@ let captureQueue = [];
 
 const DEFAULT_SETTINGS = {
   captureShortcut: 'Alt+S',
+  fullScreenShortcut: 'CommandOrControl+Shift+S',
   language: 'es',
   captureOptions: {
     showDimensions: true,
@@ -89,10 +90,11 @@ function broadcastQueueUpdated() {
 
 function registerCaptureShortcuts() {
   globalShortcut.unregisterAll();
-  globalShortcut.register('CommandOrControl+Shift+S', () => startFullScreenCapture());
-  globalShortcut.register('CommandOrControl+Shift+A', () => startFullScreenCapture());
-  const custom = appSettings.captureShortcut || 'Alt+S';
-  return globalShortcut.register(custom, () => startRegionCapture());
+  const full = appSettings.fullScreenShortcut || 'CommandOrControl+Shift+S';
+  const region = appSettings.captureShortcut || 'Alt+S';
+  const okFull = globalShortcut.register(full, () => startFullScreenCapture());
+  const okRegion = globalShortcut.register(region, () => startRegionCapture());
+  return okFull && okRegion;
 }
 
 function pushToCaptureQueue(dataUrl) {
@@ -629,12 +631,16 @@ ipcMain.handle('settings:update', async (event, partial) => {
     return { ok: false, error: 'Invalid settings payload' };
   }
   const prevShortcut = appSettings.captureShortcut;
+  const prevFullShortcut = appSettings.fullScreenShortcut;
   const nextSettings = {
     ...appSettings,
     language: partial.language === 'en' ? 'en' : 'es',
     captureShortcut: typeof partial.captureShortcut === 'string' && partial.captureShortcut.trim()
       ? partial.captureShortcut.trim()
       : prevShortcut,
+    fullScreenShortcut: typeof partial.fullScreenShortcut === 'string' && partial.fullScreenShortcut.trim()
+      ? partial.fullScreenShortcut.trim()
+      : prevFullShortcut,
     captureOptions: {
       ...appSettings.captureOptions,
       ...(partial.captureOptions || {})
@@ -642,10 +648,11 @@ ipcMain.handle('settings:update', async (event, partial) => {
   };
 
   appSettings = nextSettings;
-  if (nextSettings.captureShortcut !== prevShortcut) {
+  if (nextSettings.captureShortcut !== prevShortcut || nextSettings.fullScreenShortcut !== prevFullShortcut) {
     const registered = registerCaptureShortcuts();
     if (!registered) {
       appSettings.captureShortcut = prevShortcut;
+      appSettings.fullScreenShortcut = prevFullShortcut;
       registerCaptureShortcuts();
       return { ok: false, error: 'No se pudo registrar ese atajo.' };
     }
