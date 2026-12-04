@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Klipex - Configuraciones</title>
+  <link rel="stylesheet" href="theme.css" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--color-shades-100);
+      color: var(--color-shades-900);
+      font-family: var(--font-sans);
+      padding: 18px;
+      user-select: none;
+    }
+    h1 {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--color-shades-300);
+    }
+    .field { margin-bottom: 14px; }
+    .field label.title {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: var(--color-shades-800);
+    }
+    .hint {
+      font-size: 11px;
+      color: var(--color-shades-600);
+      margin-top: 4px;
+    }
+    input[type="text"], select {
+      width: 100%;
+      padding: 8px 10px;
+      background: var(--color-shades-200);
+      border: 1px solid var(--color-shades-300);
+      border-radius: 4px;
+      color: var(--color-shades-900);
+      font-size: 13px;
+      outline: none;
+    }
+    input[type="text"]:focus, select:focus {
+      border-color: var(--color-shades-500);
+    }
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      margin-bottom: 8px;
+      cursor: pointer;
+    }
+    .actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 18px;
+      padding-top: 12px;
+      border-top: 1px solid var(--color-shades-300);
+    }
+    button {
+      padding: 7px 14px;
+      border-radius: 4px;
+      border: 1px solid var(--color-shades-300);
+      background: var(--color-shades-200);
+      color: var(--color-shades-900);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    button.primary {
+      background: var(--color-shades-500);
+      border-color: var(--color-shades-600);
+      color: var(--color-shades-100);
+      font-weight: 600;
+    }
+    .status {
+      font-size: 11px;
+      margin-top: 8px;
+      min-height: 16px;
+      color: #4ade80;
+    }
+    .status.error { color: #f87171; }
+  </style>
+</head>
+<body>
+  <h1 data-i18n="settings_title">Configuraciones</h1>
+
+  <div class="field">
+    <label class="title" for="shortcut-input" data-i18n="settings_shortcut_label">Atajo de captura</label>
+    <input id="shortcut-input" type="text" readonly />
+    <div class="hint" data-i18n="settings_shortcut_hint">Haz clic y presiona la combinación de teclas (ej. Alt+S o Ctrl+Shift+S)</div>
+  </div>
+
+  <div class="field">
+    <label class="title" for="lang-select" data-i18n="settings_language_label">Idioma</label>
+    <select id="lang-select">
+      <option value="es">Español</option>
+      <option value="en">English</option>
+    </select>
+  </div>
+
+  <div class="field">
+    <label class="title" data-i18n="settings_capture_options">Opciones al capturar</label>
+    <label class="check-row">
+      <input type="checkbox" id="opt-dimensions" />
+      <span data-i18n="settings_show_dimensions">Mostrar dimensiones (px) durante el recorte</span>
+    </label>
+    <label class="check-row">
+      <input type="checkbox" id="opt-crosshair" />
+      <span data-i18n="settings_show_crosshair">Mostrar guías de alineación</span>
+    </label>
+    <label class="check-row">
+      <input type="checkbox" id="opt-hide-toolbar" />
+      <span data-i18n="settings_hide_toolbar">Ocultar barra flotante al capturar</span>
+    </label>
+  </div>
+
+  <div id="status" class="status"></div>
+
+  <div class="actions">
+    <button id="btn-cancel" data-i18n="settings_cancel">Cancelar</button>
+    <button id="btn-save" class="primary" data-i18n="settings_save">Guardar</button>
+  </div>
+
+  <script src="i18n.js"></script>
+  <script>
+    const shortcutInput = document.getElementById('shortcut-input');
+    const langSelect = document.getElementById('lang-select');
+    const optDimensions = document.getElementById('opt-dimensions');
+    const optCrosshair = document.getElementById('opt-crosshair');
+    const optHideToolbar = document.getElementById('opt-hide-toolbar');
+    const statusEl = document.getElementById('status');
+
+    let currentDict = window.applyKlipexI18n('es');
+
+    function formatAccelerator(e) {
+      const parts = [];
+      if (e.ctrlKey || e.metaKey) parts.push('CommandOrControl');
+      if (e.altKey) parts.push('Alt');
+      if (e.shiftKey) parts.push('Shift');
+      const key = e.key.length === 1 ? e.key.toUpperCase() : e.key;
+      if (!['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) {
+        parts.push(key);
+        return parts.join('+');
+      }
+      return null;
+    }
+
+    shortcutInput.addEventListener('focus', () => {
+      shortcutInput.dataset.prev = shortcutInput.value;
+      shortcutInput.value = currentDict.settings_shortcut_recording || 'Presiona teclas...';
+    });
+
+    shortcutInput.addEventListener('blur', () => {
+      if (shortcutInput.value === (currentDict.settings_shortcut_recording || 'Presiona teclas...')) {
+        shortcutInput.value = shortcutInput.dataset.prev || 'Alt+S';
+      }
+    });
+
+    shortcutInput.addEventListener('keydown', (e) => {
+      e.preventDefault();
+      const accel = formatAccelerator(e);
+      if (accel) {
+        shortcutInput.value = accel;
+        shortcutInput.dataset.prev = accel;
+        shortcutInput.blur();
+      }
+    });
+
+    langSelect.addEventListener('change', () => {
+      currentDict = window.applyKlipexI18n(langSelect.value);
+    });
+
+    async function load() {
+      const s = await window.electronAPI.getSettings();
+      shortcutInput.value = s.captureShortcut || 'Alt+S';
+      langSelect.value = s.language || 'es';
+      optDimensions.checked = s.captureOptions?.showDimensions !== false;
+      optCrosshair.checked = s.captureOptions?.showCrosshair !== false;
+      optHideToolbar.checked = s.captureOptions?.hideToolbarOnCapture !== false;
+      currentDict = window.applyKlipexI18n(langSelect.value);
+    }
+
+    document.getElementById('btn-save').addEventListener('click', async () => {
+      statusEl.className = 'status';
+      statusEl.textContent = '';
+      const res = await window.electronAPI.updateSettings({
+        captureShortcut: shortcutInput.value.trim(),
+        language: langSelect.value,
+        captureOptions: {
+          showDimensions: optDimensions.checked,
+          showCrosshair: optCrosshair.checked,
+          hideToolbarOnCapture: optHideToolbar.checked
+        }
+      });
+      if (res && res.ok) {
+        statusEl.textContent = currentDict.settings_saved;
+        setTimeout(() => window.close(), 450);
+      } else {
+        statusEl.className = 'status error';
+        statusEl.textContent = res?.error || currentDict.settings_shortcut_error;
+      }
+    });
+
+    document.getElementById('btn-cancel').addEventListener('click', () => window.close());
+    load();
+  </script>
+</body>
+</html>

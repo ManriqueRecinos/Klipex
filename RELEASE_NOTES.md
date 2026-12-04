@@ -1,5 +1,15 @@
 # Notas de la Versión — Klipex
 
+## Versión `1.0.2` (2026-12-04)
+
+### Novedades y mejoras
+- **Configuraciones desde la barra flotante**: Nuevo icono de tuerca para personalizar el atajo de captura, idioma (`ES`/`EN`) y opciones visuales al capturar.
+- **Carrusel de cola de capturas**: Nuevo acceso flotante para ver las imágenes en cola en orden, con acciones de **Editar** y **Eliminar** al pasar el cursor y edición directa al hacer clic.
+- **Barra flotante compacta (~45% más pequeña)**: Diseño optimizado para ocupar menos espacio en pantalla.
+- **Rendimiento y fluidez**: Optimización de comunicaciones IPC y transiciones aceleradas por GPU.
+
+---
+
 ## Versión `1.0.1` (2026-12-03)
 
 ### Novedades y mejoras
