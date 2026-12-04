@@ -142,12 +142,18 @@
     </div>
   </header>
 
-  <main class="canvas-stage">
-    <div class="canvas-wrapper">
+  <main class="canvas-stage" id="canvas-stage">
+    <div class="canvas-wrapper" id="canvas-wrapper">
       <canvas id="editor-canvas"></canvas>
       <input id="text-input" type="text" class="floating-text-input hidden" placeholder="Escribe y presiona Enter..." />
     </div>
   </main>
+
+  <section id="queue-bar" class="queue-bar hidden" aria-label="Cola de capturas en memoria">
+    <div class="queue-label">Cola (<span id="queue-count">0</span>)</div>
+    <div id="queue-list" class="queue-list"></div>
+    <button id="btn-queue-clear" class="queue-clear-btn" title="Vaciar cola">Limpiar cola</button>
+  </section>
 
   <div id="toast" class="toast hidden"></div>
 

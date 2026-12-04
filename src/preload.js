@@ -17,7 +17,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   copyImage: (dataUrl) => ipcRenderer.invoke('copy-image', dataUrl),
   saveImage: (dataUrl) => ipcRenderer.invoke('save-image', dataUrl),
   onScreenshotCaptured: (callback) => {
-    ipcRenderer.on('screenshot-captured', (_event, dataUrl) => callback(dataUrl));
+    ipcRenderer.on('screenshot-captured', (_event, dataUrl, itemId) => callback(dataUrl, itemId));
   },
   onCropInit: (callback) => {
     ipcRenderer.on('crop-init', (_event, dataUrl) => {
@@ -32,6 +32,12 @@ contextBridge.exposeInMainWorld('electronAPI', {
   notifyCropReady: () => ipcRenderer.send('crop-ready'),
   completeCrop: (dataUrl) => ipcRenderer.send('crop-complete', dataUrl),
   cancelCrop: () => ipcRenderer.send('crop-cancel'),
+  addToQueue: (dataUrl) => ipcRenderer.send('queue-add', dataUrl),
+  removeFromQueue: (id) => ipcRenderer.send('queue-remove', id),
+  clearQueue: () => ipcRenderer.send('queue-clear'),
+  onQueueUpdated: (callback) => {
+    ipcRenderer.on('queue-updated', (_event, items) => callback(items));
+  },
   onPickerInit: (callback) => {
     ipcRenderer.on('picker-init', (_event, screens) => callback(screens));
   },

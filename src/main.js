@@ -30,6 +30,23 @@ let editorWindow = null;
 let cropWindow = null;
 let pickerWindow = null;
 let tray = null;
+let captureQueue = [];
+
+function pushToCaptureQueue(dataUrl) {
+  const item = {
+    id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    dataUrl,
+    createdAt: Date.now()
+  };
+  captureQueue.push(item);
+  if (captureQueue.length > 30) {
+    captureQueue.shift();
+  }
+  if (editorWindow && !editorWindow.isDestroyed()) {
+    editorWindow.webContents.send('queue-updated', captureQueue);
+  }
+  return item;
+}
 
 const hasSingleInstanceLock = app.requestSingleInstanceLock();
 if (!hasSingleInstanceLock) {
@@ -380,8 +397,15 @@ async function captureScreen() {
 }
 
 function openEditorWindow(dataUrl) {
+  const item = pushToCaptureQueue(dataUrl);
+
   if (editorWindow && !editorWindow.isDestroyed()) {
-    editorWindow.close();
+    editorWindow.webContents.send('screenshot-captured', item.dataUrl, item.id);
+    editorWindow.webContents.send('queue-updated', captureQueue);
+    if (editorWindow.isMinimized()) editorWindow.restore();
+    editorWindow.show();
+    editorWindow.focus();
+    return;
   }
 
   editorWindow = new BrowserWindow({
@@ -401,7 +425,8 @@ function openEditorWindow(dataUrl) {
   editorWindow.loadFile(path.join(__dirname, 'editor.html'));
 
   editorWindow.webContents.once('did-finish-load', () => {
-    editorWindow.webContents.send('screenshot-captured', dataUrl);
+    editorWindow.webContents.send('screenshot-captured', item.dataUrl, item.id);
+    editorWindow.webContents.send('queue-updated', captureQueue);
   });
 
   editorWindow.on('closed', () => {
@@ -523,6 +548,27 @@ ipcMain.on('crop-cancel', (event) => {
   if (!isTrustedSender(event)) return;
   if (cropWindow && !cropWindow.isDestroyed()) {
     cropWindow.close();
+  }
+});
+
+ipcMain.on('queue-add', (event, dataUrl) => {
+  if (!isTrustedSender(event) || !isValidPngDataUrl(dataUrl)) return;
+  pushToCaptureQueue(dataUrl);
+});
+
+ipcMain.on('queue-remove', (event, id) => {
+  if (!isTrustedSender(event) || typeof id !== 'string') return;
+  captureQueue = captureQueue.filter((item) => item.id !== id);
+  if (editorWindow && !editorWindow.isDestroyed()) {
+    editorWindow.webContents.send('queue-updated', captureQueue);
+  }
+});
+
+ipcMain.on('queue-clear', (event) => {
+  if (!isTrustedSender(event)) return;
+  captureQueue = [];
+  if (editorWindow && !editorWindow.isDestroyed()) {
+    editorWindow.webContents.send('queue-updated', captureQueue);
   }
 });
 
@@ -817,10 +863,12 @@ ipcMain.handle('save-image', async (event, dataUrl) => {
     const pad = (n) => String(n).padStart(2, '0');
     const defaultName = `Klipex-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}.png`;
 
+    const klipexPicturesDir = path.join(app.getPath('pictures'), 'Klipex');
+    fs.mkdirSync(klipexPicturesDir, { recursive: true });
     const parentWin = BrowserWindow.fromWebContents(event.sender) || (editorWindow && !editorWindow.isDestroyed() ? editorWindow : undefined);
     const { canceled, filePath } = await dialog.showSaveDialog(parentWin, {
       title: 'Guardar captura de pantalla',
-      defaultPath: path.join(app.getPath('pictures'), defaultName),
+      defaultPath: path.join(klipexPicturesDir, defaultName),
       filters: [{ name: 'PNG Image', extensions: ['png'] }]
     });
 

@@ -277,6 +277,13 @@ function main() {
   const icoBuffer = buildIcoBuffer(entries);
   fs.writeFileSync(outPath, icoBuffer);
   console.log(`Generated ${outPath} (${icoBuffer.length} bytes, cropped source ${cropped.width}x${cropped.height})`);
+
+  const faviconPath = path.join(rootDir, 'docs', 'favicon.png');
+  if (fs.existsSync(path.dirname(faviconPath))) {
+    const faviconPng = encodePngRgba(64, 64, resizeArea(cropped, 64));
+    fs.writeFileSync(faviconPath, faviconPng);
+    console.log(`Generated ${faviconPath} (${faviconPng.length} bytes)`);
+  }
 }
 
 main();

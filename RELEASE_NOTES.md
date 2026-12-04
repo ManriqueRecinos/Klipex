@@ -1,4 +1,15 @@
-# Notas de la Versión — ScreenShot
+# Notas de la Versión — Klipex
+
+## Versión `1.0.1` (2026-12-03)
+
+### Novedades y mejoras
+- **Cola de capturas en memoria**: Toma múltiples capturas (`Alt + S` con `+ Cola` o `Ctrl + Shift + S`) y edítalas una por una desde la barra de cola del editor antes de copiarlas o guardarlas en `Imágenes\Klipex`.
+- **Numeración inteligente (`1, 2, 3...`)**: Al borrar cualquier paso numerado, el siguiente reutiliza automáticamente el menor número disponible (por ejemplo, si borras el `3`, el próximo será `3`).
+- **Lupa en `Alt + S`**: Botón de Lupa (`1x`, `1.5x`, `2x`, `3x`) y `Ctrl + scroll` para acercar y anotar detalles con precisión sin alterar la exportación `1:1`.
+- **Zoom al cursor y paneo en el Editor (`Ctrl + Shift + S`)**: Acerca o aleja con `Ctrl + scroll` anclado exactamente al punto bajo tu cursor, y desplázate lateralmente con `Shift + scroll` (`Ctrl + 0` para volver a `100%`).
+- **Favicon web nítido**: Icono recortado `64×64` en la pestaña del sitio web de descarga.
+
+---
 
 ## Versión `1.0.0` (2026-12-03)
 

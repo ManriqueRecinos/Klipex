@@ -183,6 +183,8 @@
     <div class="tb-sep"></div>
     <button class="tb-btn" id="btn-undo" title="Deshacer (Ctrl+Z)"><i data-lucide="undo-2" style="width:15px;height:15px;"></i></button>
     <button class="tb-btn" id="btn-redo" title="Rehacer (Ctrl+Y)"><i data-lucide="redo-2" style="width:15px;height:15px;"></i></button>
+    <button class="tb-btn" id="btn-zoom" title="Lupa / Zoom (Ctrl+Scroll)"><i data-lucide="zoom-in" style="width:15px;height:15px;"></i> <span id="zoom-label">1x</span></button>
+    <button class="tb-btn" id="btn-queue" title="Enviar a la cola en memoria"><i data-lucide="layers" style="width:14px;height:14px;"></i> + Cola</button>
     <button class="tb-btn active" id="btn-copy" title="Copiar (Ctrl+C)"><i data-lucide="copy" style="width:14px;height:14px;"></i> Copiar</button>
     <button class="tb-btn success" id="btn-save" title="Guardar PNG (Ctrl+S)"><i data-lucide="save" style="width:14px;height:14px;"></i> Guardar</button>
     <button class="tb-btn danger" id="btn-close" title="Cancelar (Esc)"><i data-lucide="x" style="width:15px;height:15px;"></i></button>
@@ -215,7 +217,15 @@
     let currentTool = 'arrow';
     let currentColor = '#3499cb';
     let currentWidth = 4;
-    let stepCounter = 1;
+    let cropZoom = 1;
+    const CROP_ZOOM_LEVELS = [1, 1.5, 2, 3];
+
+    function getNextStepNumber(list) {
+      const used = new Set(list.filter((s) => s.type === 'step').map((s) => s.number));
+      let n = 1;
+      while (used.has(n)) n++;
+      return n;
+    }
 
     let annotations = [];
     const history = [[]];
@@ -286,10 +296,34 @@
     }
 
     function toCanvas(cx, cy) {
+      const rect = bgCanvas.getBoundingClientRect();
       return {
-        x: (cx / window.innerWidth) * bgCanvas.width,
-        y: (cy / window.innerHeight) * bgCanvas.height
+        x: ((cx - rect.left) / rect.width) * bgCanvas.width,
+        y: ((cy - rect.top) / rect.height) * bgCanvas.height
       };
+    }
+
+    function applyCropZoom(nextZoom) {
+      cropZoom = nextZoom;
+      const lbl = document.getElementById('zoom-label');
+      const btn = document.getElementById('btn-zoom');
+      if (lbl) lbl.textContent = `${cropZoom}x`;
+      if (btn) btn.classList.toggle('active', cropZoom > 1);
+      if (cropZoom <= 1) {
+        bgCanvas.style.transform = '';
+        drawCanvas.style.transform = '';
+        bgCanvas.style.transformOrigin = '';
+        drawCanvas.style.transformOrigin = '';
+      } else {
+        const ox = selBox.x + selBox.w / 2;
+        const oy = selBox.y + selBox.h / 2;
+        const origin = `${ox}px ${oy}px`;
+        const tf = `scale(${cropZoom})`;
+        bgCanvas.style.transformOrigin = origin;
+        drawCanvas.style.transformOrigin = origin;
+        bgCanvas.style.transform = tf;
+        drawCanvas.style.transform = tf;
+      }
     }
 
     function getCropBoundsCanvas() {
@@ -586,7 +620,7 @@
           color: currentColor,
           width: currentWidth,
           radius: Math.max(14, currentWidth * 3.5),
-          number: stepCounter++,
+          number: getNextStepNumber(annotations),
           x: pt.x,
           y: pt.y
         });
@@ -799,6 +833,31 @@
 
     document.getElementById('btn-undo').addEventListener('click', undo);
     document.getElementById('btn-redo').addEventListener('click', redo);
+    document.getElementById('btn-zoom').addEventListener('click', () => {
+      if (phase !== 'annotate') return;
+      const idx = CROP_ZOOM_LEVELS.indexOf(cropZoom);
+      const next = CROP_ZOOM_LEVELS[(idx + 1) % CROP_ZOOM_LEVELS.length];
+      applyCropZoom(next);
+    });
+
+    window.addEventListener('wheel', (e) => {
+      if (phase !== 'annotate' || !e.ctrlKey) return;
+      e.preventDefault();
+      const idx = CROP_ZOOM_LEVELS.indexOf(cropZoom);
+      const nextIdx = e.deltaY < 0
+        ? Math.min(CROP_ZOOM_LEVELS.length - 1, idx + 1)
+        : Math.max(0, idx - 1);
+      applyCropZoom(CROP_ZOOM_LEVELS[nextIdx]);
+    }, { passive: false });
+
+    document.getElementById('btn-queue').addEventListener('click', () => {
+      if (window.electronAPI && window.electronAPI.addToQueue) {
+        window.electronAPI.addToQueue(exportCroppedDataUrl());
+      }
+      if (window.electronAPI && window.electronAPI.cancelCrop) {
+        window.electronAPI.cancelCrop();
+      }
+    });
 
     async function doCopy() {
       await window.electronAPI.copyImage(exportCroppedDataUrl());

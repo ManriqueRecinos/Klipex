@@ -1,18 +1,35 @@
 const canvas = document.getElementById('editor-canvas');
 const ctx = canvas.getContext('2d');
+const stage = document.getElementById('canvas-stage');
+const wrapper = document.getElementById('canvas-wrapper');
 const textInput = document.getElementById('text-input');
 const toastEl = document.getElementById('toast');
 const strokeInput = document.getElementById('stroke-width');
+const queueBar = document.getElementById('queue-bar');
+const queueListEl = document.getElementById('queue-list');
+const queueCountEl = document.getElementById('queue-count');
 
 let baseImage = null;
 let currentTool = 'arrow';
 let currentColor = '#3499cb';
 let currentWidth = 4;
 
+let zoom = 1;
+let baseDisplayW = 0;
+let baseDisplayH = 0;
+
 let annotations = [];
 const history = [[]];
 const redoStack = [];
-let stepCounter = 1;
+let activeQueueId = null;
+const perItemAnnotations = new Map();
+
+function getNextStepNumber(list) {
+  const used = new Set(list.filter((s) => s.type === 'step').map((s) => s.number));
+  let n = 1;
+  while (used.has(n)) n++;
+  return n;
+}
 
 let selectedId = null;
 let isDrawing = false;
@@ -63,7 +80,6 @@ function redo() {
 function clearAnnotations() {
   annotations = [];
   selectedId = null;
-  stepCounter = 1;
   saveHistory();
   render();
 }
@@ -272,21 +288,101 @@ function render(includeSelection = true) {
   }
 }
 
-window.electronAPI.onScreenshotCaptured((dataUrl) => {
+function fitBaseCanvasSize() {
+  if (!baseImage || !stage || !wrapper) return;
+  const maxW = Math.max(200, stage.clientWidth - 40);
+  const maxH = Math.max(200, stage.clientHeight - 40);
+  const ratio = Math.min(maxW / baseImage.width, maxH / baseImage.height, 1);
+  baseDisplayW = Math.round(baseImage.width * ratio);
+  baseDisplayH = Math.round(baseImage.height * ratio);
+  applyEditorZoom(1);
+}
+
+function applyEditorZoom(nextZoom) {
+  zoom = Math.min(5, Math.max(0.25, nextZoom));
+  if (wrapper && baseDisplayW > 0 && baseDisplayH > 0) {
+    wrapper.style.width = `${Math.round(baseDisplayW * zoom)}px`;
+    wrapper.style.height = `${Math.round(baseDisplayH * zoom)}px`;
+  }
+}
+
+function loadImageIntoEditor(dataUrl, itemId = null) {
+  if (activeQueueId) {
+    perItemAnnotations.set(activeQueueId, cloneAnnotations(annotations));
+  }
+  activeQueueId = itemId;
+
   const img = new Image();
   img.onload = () => {
     baseImage = img;
     canvas.width = img.width;
     canvas.height = img.height;
-    annotations = [];
+    annotations = itemId && perItemAnnotations.has(itemId)
+      ? cloneAnnotations(perItemAnnotations.get(itemId))
+      : [];
     history.length = 0;
-    history.push([]);
+    history.push(cloneAnnotations(annotations));
     redoStack.length = 0;
     selectedId = null;
+    fitBaseCanvasSize();
     render();
+    renderQueueBar(lastQueueItems);
   };
   img.src = dataUrl;
+}
+
+let lastQueueItems = [];
+function renderQueueBar(items) {
+  lastQueueItems = Array.isArray(items) ? items : [];
+  if (!queueBar || !queueListEl || !queueCountEl) return;
+  queueCountEl.textContent = String(lastQueueItems.length);
+  queueBar.classList.toggle('hidden', lastQueueItems.length <= 1);
+  queueListEl.innerHTML = '';
+
+  lastQueueItems.forEach((item, idx) => {
+    const card = document.createElement('div');
+    card.className = `queue-item${item.id === activeQueueId ? ' active' : ''}`;
+    card.title = `Captura #${idx + 1}`;
+    const thumb = document.createElement('img');
+    thumb.src = item.dataUrl;
+    thumb.alt = `Captura ${idx + 1}`;
+    const removeBtn = document.createElement('button');
+    removeBtn.className = 'queue-remove';
+    removeBtn.textContent = '×';
+    removeBtn.title = 'Quitar de la cola';
+    removeBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      perItemAnnotations.delete(item.id);
+      if (window.electronAPI.removeFromQueue) {
+        window.electronAPI.removeFromQueue(item.id);
+      }
+    });
+    card.appendChild(thumb);
+    card.appendChild(removeBtn);
+    card.addEventListener('click', () => {
+      loadImageIntoEditor(item.dataUrl, item.id);
+    });
+    queueListEl.appendChild(card);
+  });
+}
+
+window.electronAPI.onScreenshotCaptured((dataUrl, itemId) => {
+  loadImageIntoEditor(dataUrl, itemId || null);
 });
+
+if (window.electronAPI.onQueueUpdated) {
+  window.electronAPI.onQueueUpdated((items) => {
+    renderQueueBar(items);
+  });
+}
+
+const clearQueueBtn = document.getElementById('btn-queue-clear');
+if (clearQueueBtn) {
+  clearQueueBtn.addEventListener('click', () => {
+    perItemAnnotations.clear();
+    if (window.electronAPI.clearQueue) window.electronAPI.clearQueue();
+  });
+}
 
 function setActiveTool(tool) {
   currentTool = tool;
@@ -400,7 +496,7 @@ canvas.addEventListener('mousedown', (e) => {
       color: currentColor,
       width: currentWidth,
       radius: Math.max(14, currentWidth * 3.5),
-      number: stepCounter++,
+      number: getNextStepNumber(annotations),
       x,
       y
     });
@@ -651,7 +747,39 @@ document.addEventListener('keydown', (e) => {
     render();
   } else if (e.key.toLowerCase() === 'v') {
     setActiveTool('select');
+  } else if ((e.ctrlKey || e.metaKey) && e.key === '0') {
+    e.preventDefault();
+    applyEditorZoom(1);
+    showToast('Zoom 100%');
   } else if (e.key === 'Escape') {
     window.electronAPI.closeEditor();
   }
 });
+
+if (stage) {
+  stage.addEventListener('wheel', (e) => {
+    if (e.ctrlKey) {
+      e.preventDefault();
+      if (!wrapper || baseDisplayW <= 0) return;
+
+      const rect = wrapper.getBoundingClientRect();
+      const relX = (e.clientX - rect.left) / Math.max(1, rect.width);
+      const relY = (e.clientY - rect.top) / Math.max(1, rect.height);
+
+      const factor = e.deltaY < 0 ? 1.15 : 1 / 1.15;
+      const prevZoom = zoom;
+      applyEditorZoom(zoom * factor);
+      if (zoom === prevZoom) return;
+
+      const newRect = wrapper.getBoundingClientRect();
+      const targetClientX = newRect.left + relX * newRect.width;
+      const targetClientY = newRect.top + relY * newRect.height;
+      stage.scrollLeft += targetClientX - e.clientX;
+      stage.scrollTop += targetClientY - e.clientY;
+    } else if (e.shiftKey) {
+      e.preventDefault();
+      const delta = Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+      stage.scrollLeft += delta;
+    }
+  }, { passive: false });
+}

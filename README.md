@@ -1,6 +1,6 @@
 <img src="assets/logo.png" alt="ScreenShot Logo" width="96" align="left" />
 
-# Klipex `v1.0.0` | Captura, edita y pega
+# Klipex `v1.0.1` | Captura, edita y pega
 
 Aplicación de escritorio open-source para capturas de pantalla rápidas en segundo plano y anotaciones vectoriales en **Windows 10/11 (64 bits), macOS y Linux**.
 
