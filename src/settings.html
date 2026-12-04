@@ -308,11 +308,17 @@
 
     function bindShortcutRecorder(input, fallback) {
       input.addEventListener('focus', () => {
+        if (window.electronAPI && window.electronAPI.pauseGlobalShortcuts) {
+          window.electronAPI.pauseGlobalShortcuts(true);
+        }
         input.dataset.prev = input.value;
         input.value = currentDict.settings_shortcut_recording || 'Presiona teclas...';
       });
 
       input.addEventListener('blur', () => {
+        if (window.electronAPI && window.electronAPI.pauseGlobalShortcuts) {
+          window.electronAPI.pauseGlobalShortcuts(false);
+        }
         if (input.value === (currentDict.settings_shortcut_recording || 'Presiona teclas...') || input.value.endsWith('+')) {
           input.value = input.dataset.prev || fallback;
         }

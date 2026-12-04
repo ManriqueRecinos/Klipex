@@ -730,6 +730,12 @@ ipcMain.handle('settings:update', async (event, partial) => {
   return { ok: true, settings: appSettings };
 });
 
+ipcMain.on('settings:pause-shortcuts', (event, paused) => {
+  if (!isTrustedSender(event)) return;
+  if (paused) globalShortcut.unregisterAll();
+  else registerCaptureShortcuts();
+});
+
 ipcMain.on('settings:open', (event) => {
   if (!isTrustedSender(event)) return;
   if (settingsWindow && !settingsWindow.isDestroyed()) {
@@ -749,7 +755,10 @@ ipcMain.on('settings:open', (event) => {
   });
   settingsWindow.setMenuBarVisibility(false);
   settingsWindow.loadFile(path.join(__dirname, 'settings.html'));
-  settingsWindow.on('closed', () => { settingsWindow = null; });
+  settingsWindow.on('closed', () => {
+    settingsWindow = null;
+    registerCaptureShortcuts();
+  });
 });
 
 ipcMain.handle('queue:list', (event) => {

@@ -47,6 +47,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   getSettings: () => ipcRenderer.invoke('settings:get'),
   updateSettings: (partial) => ipcRenderer.invoke('settings:update', partial),
   openSettings: () => ipcRenderer.send('settings:open'),
+  pauseGlobalShortcuts: (paused) => ipcRenderer.send('settings:pause-shortcuts', Boolean(paused)),
   onSettingsUpdated: (callback) => {
     ipcRenderer.on('settings:updated', (_event, settings) => callback(settings));
   },
