@@ -16,9 +16,9 @@
       align-items: center;
       gap: 8px;
       padding: 6px 12px;
-      border-radius: 999px;
+      border-radius: 6px;
       background: rgba(15, 23, 42, 0.94);
-      border: 1px solid rgba(148, 163, 184, 0.35);
+      border: 1px solid rgba(148, 163, 184, 0.28);
       color: #fff;
       font-size: 12px;
       font-weight: 600;
@@ -37,12 +37,15 @@
     .dot.paused { background: #eab308; }
     @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
     button {
-      border: none;
+      border: 1px solid rgba(255, 255, 255, 0.14);
       color: #fff;
       font-size: 11px;
-      font-weight: 700;
-      padding: 4px 10px;
+      font-weight: 600;
+      padding: 4px 8px;
       border-radius: 4px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       cursor: pointer;
       -webkit-app-region: no-drag;
     }
@@ -56,7 +59,7 @@
   <div class="bar">
     <span id="dot" class="dot"></span>
     <span id="rec-label">LISTO</span>
-    <span id="timer">00:00</span>
+    <span id="timer">00:00:00</span>
     <button id="btn-start" class="btn-start" title="Iniciar (F9)">
       <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
     </button>
@@ -80,9 +83,10 @@
     let paused = false;
 
     function updateTimer() {
-      const m = String(Math.floor(elapsed / 60)).padStart(2, '0');
+      const h = String(Math.floor(elapsed / 3600)).padStart(2, '0');
+      const m = String(Math.floor((elapsed % 3600) / 60)).padStart(2, '0');
       const s = String(elapsed % 60).padStart(2, '0');
-      timerEl.textContent = `${m}:${s}`;
+      timerEl.textContent = `${h}:${m}:${s}`;
     }
 
     btnStart.addEventListener('click', () => {
@@ -99,13 +103,6 @@
       if (!st) return;
       if (st.countdown) {
         btnStart.disabled = true;
-        let c = st.countdown;
-        recLabel.textContent = String(c);
-        const cd = setInterval(() => {
-          c -= 1;
-          if (c > 0) recLabel.textContent = String(c);
-          else clearInterval(cd);
-        }, 1000);
         return;
       }
       if (st.recording && !st.paused) {

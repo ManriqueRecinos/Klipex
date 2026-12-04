@@ -38,3 +38,14 @@
 - Mantén `contextIsolation: true` y `nodeIntegration: false` en cualquier nueva ventana `BrowserWindow`.
 - Expón únicamente los canales IPC necesarios en `src/preload.js` usando `contextBridge`.
 - No incluyas credenciales, tokens ni archivos binarios innecesarios.
+
+## Reglas de Especificación con SpecKit (Obligatorio)
+
+Para contribuir con nuevas funcionalidades o cambios importantes en Klipex, **es obligatorio tener instalado SpecKit** y documentar el cambio antes de abrir un Pull Request:
+
+1. **Carpeta exclusiva para contribuciones (`specs-contributing/`)**:
+   - Los contribuidores externos **no deben** escribir en `specs/` (reservada para el núcleo del proyecto).
+   - Todos los documentos de especificación (`spec.md`, `plan.md`, `tasks.md`, etc.) deben guardarse en `specs-contributing/<nombre-del-cambio>/`.
+2. **Uso con SpecKit**:
+   - Define la variable de entorno `SPECIFY_FEATURE_DIRECTORY="specs-contributing/<nombre-del-cambio>"` antes de ejecutar `/speckit-specify`, `/speckit-plan` o `/speckit-tasks`.
+   - También puedes apoyarte en la skill del repositorio `.agents/skills/klipex-contributing-specs/SKILL.md`, que instruye automáticamente a SpecKit para usar `specs-contributing/`.

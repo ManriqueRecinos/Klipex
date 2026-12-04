@@ -795,6 +795,9 @@ ipcMain.handle('queue:edit', (event, id) => {
   if (!isTrustedSender(event) || typeof id !== 'string') return false;
   const item = captureQueue.find((q) => q.id === id);
   if (!item) return false;
+  if (queueWindow && !queueWindow.isDestroyed()) {
+    queueWindow.close();
+  }
   openEditorWindow(item.dataUrl, item);
   return true;
 });
@@ -809,7 +812,9 @@ ipcMain.handle('queue:remove', (event, id) => {
 ipcMain.on('picker-select', async (event, sourceId) => {
   if (!isTrustedSender(event) || typeof sourceId !== 'string' || sourceId.length > 128) return;
   if (pickerWindow && !pickerWindow.isDestroyed()) {
+    pickerWindow.hide();
     pickerWindow.close();
+    await new Promise((r) => setTimeout(r, 220));
   }
   if (pendingVideoMode === 'screen') {
     pendingVideoMode = null;
@@ -1144,6 +1149,7 @@ function openPickerWindow(screens) {
     webPreferences: createWebPreferences()
   });
   pickerWindow.setMenuBarVisibility(false);
+  pickerWindow.setContentProtection(true);
   pickerWindow.webContents.once('did-finish-load', () => {
     if (pickerWindow && !pickerWindow.isDestroyed()) {
       pickerWindow.webContents.send('picker-init', screens);
@@ -1184,15 +1190,24 @@ async function startVideoRecordingFlow(mode = 'screen') {
   }
 
   if (mode === 'region') {
-    const { width, height } = screen.getPrimaryDisplay().bounds;
+    if (videoRegionWindow && !videoRegionWindow.isDestroyed()) {
+      videoRegionWindow.close();
+    }
+    if (recIndicatorWindow && !recIndicatorWindow.isDestroyed()) {
+      recIndicatorWindow.close();
+    }
+    const { width, height, x, y } = screen.getPrimaryDisplay().bounds;
     const regionWin = new BrowserWindow({
       width,
       height,
-      x: 0,
-      y: 0,
+      x,
+      y,
       frame: false,
       transparent: true,
       alwaysOnTop: true,
+      resizable: false,
+      movable: false,
+      fullscreen: true,
       skipTaskbar: true,
       webPreferences: createWebPreferences()
     });
@@ -1251,14 +1266,36 @@ async function prepareVideoControlBar(payload) {
   globalShortcut.register('F11', () => {
     if (isRecordingVideo) startVideoRecordingFlow();
   });
+  globalShortcut.register('Escape', () => {
+    if (!isRecordingVideo && !isCountingDownVideo) hideRecIndicator();
+  });
 }
 
 let isCountingDownVideo = false;
 function beginPendingVideoNow() {
   if (!pendingRecorderPayload || isRecordingVideo || isCountingDownVideo) return;
   isCountingDownVideo = true;
+  const { width, height } = screen.getPrimaryDisplay().workAreaSize;
+  const cdWin = new BrowserWindow({
+    width: 180,
+    height: 180,
+    x: Math.round((width - 180) / 2),
+    y: Math.round((height - 180) / 2),
+    frame: false,
+    transparent: true,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    focusable: false,
+    hasShadow: false
+  });
+  cdWin.setIgnoreMouseEvents(true);
+  cdWin.setContentProtection(true);
+  const html = `<html><body style="margin:0;background:transparent;display:flex;align-items:center;justify-content:center;height:100vh;font-family:system-ui,sans-serif;font-size:110px;font-weight:800;color:#fff;text-shadow:0 4px 18px rgba(0,0,0,0.85);user-select:none;"><div id="n">3</div><script>let c=3;setInterval(()=>{c--;if(c>0)document.getElementById('n').textContent=c;},1000);</script></body></html>`;
+  cdWin.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`);
+
   broadcastToAllWindows('video:status', { countdown: 3 });
   setTimeout(() => {
+    if (!cdWin.isDestroyed()) cdWin.close();
     isCountingDownVideo = false;
     if (!pendingRecorderPayload) return;
     isRecordingVideo = true;
@@ -1333,6 +1370,7 @@ function hideRecIndicator() {
   globalShortcut.unregister('F9');
   globalShortcut.unregister('F10');
   globalShortcut.unregister('F11');
+  globalShortcut.unregister('Escape');
   pendingRecorderPayload = null;
   isPausedVideo = false;
   if (recIndicatorWindow && !recIndicatorWindow.isDestroyed()) {
@@ -1360,7 +1398,18 @@ function openVideoPreviewWindow(cachePath) {
 }
 
 ipcMain.handle('video:save', async (event, arrayBuffer) => {
-  if (!isTrustedSender(event) || !arrayBuffer) return { ok: false };
+  if (!isTrustedSender(event)) return { ok: false };
+  if (!arrayBuffer) {
+    isRecordingVideo = false;
+    hideRecIndicator();
+    broadcastToAllWindows('video:status', { recording: false });
+    dialog.showMessageBox({
+      type: 'info',
+      title: 'Klipex',
+      message: 'No se ha capturado nada (grabación menor a 1 segundo).'
+    });
+    return { ok: false, tooShort: true };
+  }
   const cacheDir = path.join(app.getPath('userData'), 'video-cache');
   await fs.promises.mkdir(cacheDir, { recursive: true });
   const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
@@ -1373,13 +1422,15 @@ ipcMain.handle('video:save', async (event, arrayBuffer) => {
   return { ok: true, cachePath };
 });
 
-ipcMain.handle('video:save-final', async (event, cachePath) => {
+ipcMain.handle('video:save-final', async (event, cachePath, ext = 'webm') => {
   if (!isTrustedSender(event) || typeof cachePath !== 'string') return { ok: false };
+  const safeExt = ext === 'mp4' ? 'mp4' : 'webm';
   const defaultDir = path.join(app.getPath('videos'), 'Klipex');
   await fs.promises.mkdir(defaultDir, { recursive: true });
+  const baseName = path.basename(cachePath, path.extname(cachePath)) + `.${safeExt}`;
   const { canceled, filePath } = await dialog.showSaveDialog({
-    defaultPath: path.join(defaultDir, path.basename(cachePath)),
-    filters: [{ name: 'Video WebM', extensions: ['webm'] }]
+    defaultPath: path.join(defaultDir, baseName),
+    filters: [{ name: `Video ${safeExt.toUpperCase()}`, extensions: [safeExt] }]
   });
   if (canceled || !filePath) return { ok: false };
   await fs.promises.copyFile(cachePath, filePath);
@@ -1392,4 +1443,19 @@ ipcMain.handle('video:discard', async (event, cachePath) => {
   if (!isTrustedSender(event) || typeof cachePath !== 'string') return false;
   await fs.promises.unlink(cachePath).catch(() => {});
   return true;
+});
+
+ipcMain.on('video:open-editor', (event, cachePath) => {
+  if (!isTrustedSender(event) || typeof cachePath !== 'string') return;
+  const win = new BrowserWindow({
+    width: 1100,
+    height: 760,
+    minWidth: 820,
+    minHeight: 580,
+    title: 'Klipex - Editor de Video Lite',
+    icon: getAppIconPath(),
+    webPreferences: createWebPreferences()
+  });
+  win.setMenuBarVisibility(false);
+  win.loadFile(path.join(__dirname, 'video-editor.html'), { query: { file: cachePath } });
 });

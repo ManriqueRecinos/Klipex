@@ -139,6 +139,22 @@
     </div>
 
     <div class="field">
+      <label class="title" for="font-select">Fuente de prueba (solo este modal)</label>
+      <select id="font-select">
+        <option value="Segoe UI, system-ui, sans-serif">Segoe UI (Sistema)</option>
+        <option value="Inter, Segoe UI, sans-serif">Inter</option>
+        <option value="Cascadia Code, Consolas, monospace">Cascadia Code</option>
+        <option value="Consolas, monospace">Consolas</option>
+        <option value="JetBrains Mono, Consolas, monospace">JetBrains Mono</option>
+        <option value="Arial, Helvetica, sans-serif">Arial</option>
+        <option value="Verdana, Geneva, sans-serif">Verdana</option>
+        <option value="Trebuchet MS, sans-serif">Trebuchet MS</option>
+        <option value="Georgia, serif">Georgia</option>
+        <option value="Courier New, monospace">Courier New</option>
+      </select>
+    </div>
+
+    <div class="field">
       <label class="title" data-i18n="settings_capture_options">Opciones al capturar</label>
       <label class="check-row">
         <input type="checkbox" id="opt-dimensions" />
@@ -253,6 +269,7 @@
     const videoScreenInput = document.getElementById('video-screen-shortcut');
     const videoRegionInput = document.getElementById('video-region-shortcut');
     const langSelect = document.getElementById('lang-select');
+    const fontSelect = document.getElementById('font-select');
     const optDimensions = document.getElementById('opt-dimensions');
     const optCrosshair = document.getElementById('opt-crosshair');
     const optHideToolbar = document.getElementById('opt-hide-toolbar');
@@ -377,6 +394,9 @@
 
     langSelect.addEventListener('change', () => {
       currentDict = window.applyKlipexI18n(langSelect.value);
+    });
+    fontSelect.addEventListener('change', () => {
+      document.body.style.fontFamily = fontSelect.value;
     });
 
     async function load() {

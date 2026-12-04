@@ -50,6 +50,7 @@
   <video id="player" controls autoplay></video>
   <div class="actions">
     <button id="btn-delete" class="delete">Eliminar</button>
+    <button id="btn-edit-timeline">Editar en Timeline</button>
     <button id="btn-save" class="save">Guardar video</button>
   </div>
   <script>
@@ -67,6 +68,10 @@
       }
     });
 
+    document.getElementById('btn-edit-timeline').addEventListener('click', () => {
+      window.electronAPI.openVideoEditor(cachePath);
+      window.close();
+    });
     document.getElementById('btn-save').addEventListener('click', async () => {
       await window.electronAPI.saveVideoFinal(cachePath);
       window.close();

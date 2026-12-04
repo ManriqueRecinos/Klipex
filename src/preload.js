@@ -65,8 +65,9 @@ contextBridge.exposeInMainWorld('electronAPI', {
   cancelVideoRegion: () => ipcRenderer.send('video:region-cancel'),
   stopVideo: () => ipcRenderer.send('video:stop'),
   saveVideoRecording: (buffer) => ipcRenderer.invoke('video:save', buffer),
-  saveVideoFinal: (cachePath) => ipcRenderer.invoke('video:save-final', cachePath),
+  saveVideoFinal: (cachePath, ext) => ipcRenderer.invoke('video:save-final', cachePath, ext),
   discardVideoCache: (cachePath) => ipcRenderer.invoke('video:discard', cachePath),
+  openVideoEditor: (cachePath) => ipcRenderer.send('video:open-editor', cachePath),
   onVideoStatus: (callback) => {
     ipcRenderer.on('video:status', (_event, status) => callback(status));
   },

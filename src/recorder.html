@@ -10,6 +10,7 @@
     let recordedChunks = [];
     let activeStream = null;
     let rafId = null;
+    let recordStartTime = 0;
 
     const BITRATES = { low: 1500000, medium: 4000000, high: 8000000 };
     const RES_MAX = { '720p': { w: 1280, h: 720 }, '1080p': { w: 1920, h: 1080 }, native: null };
@@ -62,13 +63,18 @@
         const canvas = document.createElement('canvas');
         canvas.width = rw;
         canvas.height = rh;
-        const ctx = canvas.getContext('2d');
+        const ctx = canvas.getContext('2d', { alpha: false, desynchronized: true });
+        const frameInterval = 1000 / fps;
+        let lastDraw = 0;
 
-        function drawFrame() {
-          ctx.drawImage(videoEl, rx, ry, rw, rh, 0, 0, rw, rh);
+        function drawFrame(now) {
+          if (!lastDraw || now - lastDraw >= frameInterval) {
+            lastDraw = now;
+            ctx.drawImage(videoEl, rx, ry, rw, rh, 0, 0, rw, rh);
+          }
           rafId = requestAnimationFrame(drawFrame);
         }
-        drawFrame();
+        rafId = requestAnimationFrame(drawFrame);
         const canvasStream = canvas.captureStream(fps);
         recordStream = new MediaStream([
           ...canvasStream.getVideoTracks(),
@@ -86,11 +92,18 @@
         if (e.data && e.data.size > 0) recordedChunks.push(e.data);
       };
       mediaRecorder.onstop = async () => {
+        const elapsed = Date.now() - recordStartTime;
+        if (elapsed < 1000 || recordedChunks.length === 0) {
+          cleanupStream();
+          await window.electronAPI.saveVideoRecording(null);
+          return;
+        }
         const blob = new Blob(recordedChunks, { type: 'video/webm' });
         const buffer = await blob.arrayBuffer();
         await window.electronAPI.saveVideoRecording(buffer);
         cleanupStream();
       };
+      recordStartTime = Date.now();
       mediaRecorder.start(250);
     }
 

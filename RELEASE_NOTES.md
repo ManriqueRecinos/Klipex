@@ -1,5 +1,25 @@
 # Notas de la Versión — Klipex
 
+## Versión `1.0.4` (2026-12-04)
+
+### Novedades y mejoras
+- **Editor de Video con Timeline (`video-editor`)**:
+  - Línea de tiempo interactiva con regla superior exacta, zoom (`1x`–`10x`) con centésimas (`00:00.00`), panel redimensionable y cabezal en vivo.
+  - Herramientas por rango de tiempo (`startTime` → `endTime`): **Seleccionar y modificar (`V`)**, **Flecha (`1`)**, **Recuadro (`2`)**, **Texto (`4`)**, **Numeración `1,2,3` (`5`)**, **Desenfoque (`6`)**, **Resaltar** y **Color RGB**.
+  - Historial completo **Deshacer (`Ctrl + Z`)** y **Rehacer (`Ctrl + Y`)**.
+  - **Panel lateral de Medios**: importa audios e imágenes y arrástralos directamente al timeline (las imágenes se pueden mover y redimensionar en el visor).
+  - **Exportación en segundo plano**: menú desplegable directo (**MP4**, **WebM VP9**, **WebM VP8**, **Solo Audio**) con barra de progreso (`0% → 100%`) y diálogo para elegir dónde guardar.
+- **Mejoras en Grabación de Video**:
+  - Cuenta regresiva gigante (`3 → 2 → 1`) centrada en pantalla al presionar **Iniciar (`F9`)**.
+  - Grabaciones menores a 1 segundo se descartan automáticamente con aviso sin abrir el editor.
+  - Optimización de rendimiento en captura de región (`alpha: false`, `desynchronized: true` y throttle al FPS configurado).
+- **Capturas y Cola**:
+  - Al editar una imagen de la cola se cierra automáticamente el modal de cola; `pickerWindow` oculto en capturas de pantalla completa.
+- **Contribuciones**:
+  - Reglas de SpecKit en `CONTRIBUTING.md` y skill `klipex-contributing-specs` para redirigir specs de contribuidores a `specs-contributing/`.
+
+---
+
 ## Versión `1.0.3` (2026-12-04)
 
 ### Novedades y mejoras
