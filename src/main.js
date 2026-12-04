@@ -29,8 +29,71 @@ let toolbarWindow = null;
 let editorWindow = null;
 let cropWindow = null;
 let pickerWindow = null;
+let settingsWindow = null;
+let queueWindow = null;
 let tray = null;
 let captureQueue = [];
+
+const DEFAULT_SETTINGS = {
+  captureShortcut: 'Alt+S',
+  language: 'es',
+  captureOptions: {
+    showDimensions: true,
+    showCrosshair: true,
+    hideToolbarOnCapture: true
+  }
+};
+
+let appSettings = { ...DEFAULT_SETTINGS, captureOptions: { ...DEFAULT_SETTINGS.captureOptions } };
+
+function getSettingsPath() {
+  return path.join(app.getPath('userData'), 'settings.json');
+}
+
+function loadAppSettings() {
+  try {
+    const raw = fs.readFileSync(getSettingsPath(), 'utf8');
+    const parsed = JSON.parse(raw);
+    appSettings = {
+      ...DEFAULT_SETTINGS,
+      ...parsed,
+      captureOptions: {
+        ...DEFAULT_SETTINGS.captureOptions,
+        ...(parsed.captureOptions || {})
+      }
+    };
+  } catch {
+    appSettings = { ...DEFAULT_SETTINGS, captureOptions: { ...DEFAULT_SETTINGS.captureOptions } };
+  }
+}
+
+async function saveAppSettings() {
+  try {
+    await fs.promises.writeFile(getSettingsPath(), JSON.stringify(appSettings, null, 2), 'utf8');
+  } catch {
+    // ignore write error
+  }
+}
+
+function broadcastToAllWindows(channel, payload) {
+  [toolbarWindow, editorWindow, cropWindow, settingsWindow, queueWindow].forEach((win) => {
+    if (win && !win.isDestroyed()) {
+      win.webContents.send(channel, payload);
+    }
+  });
+}
+
+function broadcastQueueUpdated() {
+  broadcastToAllWindows('queue-updated', captureQueue);
+}
+
+function registerCaptureShortcuts() {
+  globalShortcut.unregisterAll();
+  globalShortcut.register('CommandOrControl+Shift+S', () => startFullScreenCapture());
+  globalShortcut.register('CommandOrControl+Shift+A', () => startFullScreenCapture());
+  const custom = appSettings.captureShortcut || 'Alt+S';
+  return globalShortcut.register(custom, () => startRegionCapture());
+}
 
 function pushToCaptureQueue(dataUrl) {
   const item = {
@@ -42,9 +105,7 @@ function pushToCaptureQueue(dataUrl) {
   if (captureQueue.length > 30) {
     captureQueue.shift();
   }
-  if (editorWindow && !editorWindow.isDestroyed()) {
-    editorWindow.webContents.send('queue-updated', captureQueue);
-  }
+  broadcastQueueUpdated();
   return item;
 }
 
@@ -118,8 +179,8 @@ function createToolbarWindow({ show = true } = {}) {
   const primaryDisplay = screen.getPrimaryDisplay();
   const { width, height } = primaryDisplay.workAreaSize;
 
-  const toolbarWidth = 68;
-  const toolbarHeight = 230;
+  const toolbarWidth = 42;
+  const toolbarHeight = 186;
 
   toolbarWindow = new BrowserWindow({
     width: toolbarWidth,
@@ -474,18 +535,8 @@ if (hasSingleInstanceLock) {
 
     setupMacAppMenu();
     createTray();
-
-    globalShortcut.register('CommandOrControl+Shift+S', () => {
-      startFullScreenCapture();
-    });
-
-    globalShortcut.register('Alt+S', () => {
-      startRegionCapture();
-    });
-
-    globalShortcut.register('CommandOrControl+Shift+A', () => {
-      startFullScreenCapture();
-    });
+    loadAppSettings();
+    registerCaptureShortcuts();
 
     if (isHiddenStartup) {
       await createToolbarWindow({ show: false });
@@ -559,17 +610,114 @@ ipcMain.on('queue-add', (event, dataUrl) => {
 ipcMain.on('queue-remove', (event, id) => {
   if (!isTrustedSender(event) || typeof id !== 'string') return;
   captureQueue = captureQueue.filter((item) => item.id !== id);
-  if (editorWindow && !editorWindow.isDestroyed()) {
-    editorWindow.webContents.send('queue-updated', captureQueue);
-  }
+  broadcastQueueUpdated();
 });
 
 ipcMain.on('queue-clear', (event) => {
   if (!isTrustedSender(event)) return;
   captureQueue = [];
-  if (editorWindow && !editorWindow.isDestroyed()) {
-    editorWindow.webContents.send('queue-updated', captureQueue);
+  broadcastQueueUpdated();
+});
+
+ipcMain.handle('settings:get', (event) => {
+  if (!isTrustedSender(event)) return appSettings;
+  return appSettings;
+});
+
+ipcMain.handle('settings:update', async (event, partial) => {
+  if (!isTrustedSender(event) || !partial || typeof partial !== 'object') {
+    return { ok: false, error: 'Invalid settings payload' };
   }
+  const prevShortcut = appSettings.captureShortcut;
+  const nextSettings = {
+    ...appSettings,
+    language: partial.language === 'en' ? 'en' : 'es',
+    captureShortcut: typeof partial.captureShortcut === 'string' && partial.captureShortcut.trim()
+      ? partial.captureShortcut.trim()
+      : prevShortcut,
+    captureOptions: {
+      ...appSettings.captureOptions,
+      ...(partial.captureOptions || {})
+    }
+  };
+
+  appSettings = nextSettings;
+  if (nextSettings.captureShortcut !== prevShortcut) {
+    const registered = registerCaptureShortcuts();
+    if (!registered) {
+      appSettings.captureShortcut = prevShortcut;
+      registerCaptureShortcuts();
+      return { ok: false, error: 'No se pudo registrar ese atajo.' };
+    }
+  }
+  await saveAppSettings();
+  broadcastToAllWindows('settings:updated', appSettings);
+  return { ok: true, settings: appSettings };
+});
+
+ipcMain.on('settings:open', (event) => {
+  if (!isTrustedSender(event)) return;
+  if (settingsWindow && !settingsWindow.isDestroyed()) {
+    settingsWindow.show();
+    settingsWindow.focus();
+    return;
+  }
+  settingsWindow = new BrowserWindow({
+    width: 400,
+    height: 410,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    title: 'Klipex - Configuraciones',
+    icon: getAppIconPath(),
+    webPreferences: createWebPreferences()
+  });
+  settingsWindow.setMenuBarVisibility(false);
+  settingsWindow.loadFile(path.join(__dirname, 'settings.html'));
+  settingsWindow.on('closed', () => { settingsWindow = null; });
+});
+
+ipcMain.handle('queue:list', (event) => {
+  if (!isTrustedSender(event)) return [];
+  return captureQueue;
+});
+
+ipcMain.on('queue:open', (event) => {
+  if (!isTrustedSender(event)) return;
+  if (queueWindow && !queueWindow.isDestroyed()) {
+    queueWindow.show();
+    queueWindow.focus();
+    return;
+  }
+  queueWindow = new BrowserWindow({
+    width: 560,
+    height: 230,
+    resizable: true,
+    minimizable: false,
+    maximizable: false,
+    alwaysOnTop: true,
+    title: 'Klipex - Cola de capturas',
+    icon: getAppIconPath(),
+    webPreferences: createWebPreferences()
+  });
+  queueWindow.setMenuBarVisibility(false);
+  queueWindow.loadFile(path.join(__dirname, 'queue.html'));
+  queueWindow.on('closed', () => { queueWindow = null; });
+});
+
+ipcMain.handle('queue:edit', (event, id) => {
+  if (!isTrustedSender(event) || typeof id !== 'string') return false;
+  const item = captureQueue.find((q) => q.id === id);
+  if (!item) return false;
+  openEditorWithImage(item.dataUrl, item.id);
+  return true;
+});
+
+ipcMain.handle('queue:remove', (event, id) => {
+  if (!isTrustedSender(event) || typeof id !== 'string') return false;
+  captureQueue = captureQueue.filter((item) => item.id !== id);
+  broadcastQueueUpdated();
+  return true;
 });
 
 ipcMain.on('picker-select', async (event, sourceId) => {

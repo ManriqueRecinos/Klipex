@@ -42,5 +42,17 @@ contextBridge.exposeInMainWorld('electronAPI', {
     ipcRenderer.on('picker-init', (_event, screens) => callback(screens));
   },
   selectDisplay: (sourceId) => ipcRenderer.send('picker-select', sourceId),
-  cancelPicker: () => ipcRenderer.send('picker-cancel')
+  cancelPicker: () => ipcRenderer.send('picker-cancel'),
+  // Settings
+  getSettings: () => ipcRenderer.invoke('settings:get'),
+  updateSettings: (partial) => ipcRenderer.invoke('settings:update', partial),
+  openSettings: () => ipcRenderer.send('settings:open'),
+  onSettingsUpdated: (callback) => {
+    ipcRenderer.on('settings:updated', (_event, settings) => callback(settings));
+  },
+  // Queue Carousel
+  listQueue: () => ipcRenderer.invoke('queue:list'),
+  openQueue: () => ipcRenderer.send('queue:open'),
+  editQueueItem: (id) => ipcRenderer.invoke('queue:edit', id),
+  removeQueueItem: (id) => ipcRenderer.invoke('queue:remove', id)
 });
