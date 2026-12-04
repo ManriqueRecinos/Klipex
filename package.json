@@ -1,6 +1,6 @@
 {
   "name": "screenshot-rec",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Aplicación de escritorio estilo ScreenRec para capturas de pantalla y anotaciones rápidas",
   "author": "ManriqueRecinos <manrique.recinos23@gmail.com>",
   "main": "src/main.js",

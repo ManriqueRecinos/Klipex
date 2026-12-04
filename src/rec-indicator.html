@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Control de Grabación</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      background: transparent;
+      overflow: hidden;
+      font-family: system-ui, -apple-system, sans-serif;
+      user-select: none;
+    }
+    .bar {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.94);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      -webkit-app-region: drag;
+    }
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #64748b;
+    }
+    .dot.recording {
+      background: #ef4444;
+      animation: blink 1s infinite;
+    }
+    .dot.paused { background: #eab308; }
+    @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+    button {
+      border: none;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+      -webkit-app-region: no-drag;
+    }
+    .btn-start { background: #22c55e; }
+    .btn-pause { background: #eab308; color: #0f172a; }
+    .btn-stop { background: #ef4444; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <span id="dot" class="dot"></span>
+    <span id="rec-label">LISTO</span>
+    <span id="timer">00:00</span>
+    <button id="btn-start" class="btn-start" title="Iniciar (F9)">
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+    </button>
+    <button id="btn-pause" class="btn-pause" title="Pausar / Reanudar (F10)" disabled>
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+    </button>
+    <button id="btn-stop" class="btn-stop" title="Detener (F11)" disabled>
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
+    </button>
+  </div>
+  <script>
+    const dot = document.getElementById('dot');
+    const recLabel = document.getElementById('rec-label');
+    const timerEl = document.getElementById('timer');
+    const btnStart = document.getElementById('btn-start');
+    const btnPause = document.getElementById('btn-pause');
+    const btnStop = document.getElementById('btn-stop');
+
+    let elapsed = 0;
+    let intervalId = null;
+    let paused = false;
+
+    function updateTimer() {
+      const m = String(Math.floor(elapsed / 60)).padStart(2, '0');
+      const s = String(elapsed % 60).padStart(2, '0');
+      timerEl.textContent = `${m}:${s}`;
+    }
+
+    btnStart.addEventListener('click', () => {
+      window.electronAPI.beginPendingVideo();
+    });
+    btnPause.addEventListener('click', () => {
+      window.electronAPI.pauseVideo();
+    });
+    btnStop.addEventListener('click', () => {
+      window.electronAPI.stopVideo();
+    });
+
+    window.electronAPI.onVideoStatus((st) => {
+      if (!st) return;
+      if (st.countdown) {
+        btnStart.disabled = true;
+        let c = st.countdown;
+        recLabel.textContent = String(c);
+        const cd = setInterval(() => {
+          c -= 1;
+          if (c > 0) recLabel.textContent = String(c);
+          else clearInterval(cd);
+        }, 1000);
+        return;
+      }
+      if (st.recording && !st.paused) {
+        dot.className = 'dot recording';
+        recLabel.textContent = 'REC';
+        btnStart.disabled = true;
+        btnPause.disabled = false;
+        btnPause.title = 'Pausar (F10)';
+        btnStop.disabled = false;
+        paused = false;
+        if (!intervalId) {
+          intervalId = setInterval(() => {
+            if (!paused) { elapsed += 1; updateTimer(); }
+          }, 1000);
+        }
+      } else if (st.paused) {
+        paused = true;
+        dot.className = 'dot paused';
+        recLabel.textContent = 'PAUSA';
+        btnPause.title = 'Reanudar (F10)';
+      }
+    });
+  </script>
+</body>
+</html>

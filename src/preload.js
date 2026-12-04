@@ -55,5 +55,28 @@ contextBridge.exposeInMainWorld('electronAPI', {
   openQueue: () => ipcRenderer.send('queue:open'),
   openEditor: () => ipcRenderer.send('editor:open'),
   editQueueItem: (id) => ipcRenderer.invoke('queue:edit', id),
-  removeQueueItem: (id) => ipcRenderer.invoke('queue:remove', id)
+  removeQueueItem: (id) => ipcRenderer.invoke('queue:remove', id),
+  // Video Recording
+  startVideoScreen: () => ipcRenderer.send('video:start-screen'),
+  startVideoRegion: () => ipcRenderer.send('video:start-region'),
+  beginPendingVideo: () => ipcRenderer.send('video:begin-now'),
+  pauseVideo: () => ipcRenderer.send('video:pause'),
+  selectVideoRegion: (region) => ipcRenderer.send('video:region-selected', region),
+  cancelVideoRegion: () => ipcRenderer.send('video:region-cancel'),
+  stopVideo: () => ipcRenderer.send('video:stop'),
+  saveVideoRecording: (buffer) => ipcRenderer.invoke('video:save', buffer),
+  saveVideoFinal: (cachePath) => ipcRenderer.invoke('video:save-final', cachePath),
+  discardVideoCache: (cachePath) => ipcRenderer.invoke('video:discard', cachePath),
+  onVideoStatus: (callback) => {
+    ipcRenderer.on('video:status', (_event, status) => callback(status));
+  },
+  onRecorderStart: (callback) => {
+    ipcRenderer.on('recorder:start', (_event, opts) => callback(opts));
+  },
+  onRecorderPause: (callback) => {
+    ipcRenderer.on('recorder:pause', () => callback());
+  },
+  onRecorderStop: (callback) => {
+    ipcRenderer.on('recorder:stop', () => callback());
+  }
 });

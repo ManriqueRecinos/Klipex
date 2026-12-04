@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Klipex - Vista previa de video</title>
+  <link rel="stylesheet" href="theme.css" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--color-shades-100);
+      color: var(--color-shades-900);
+      font-family: var(--font-sans);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding: 14px;
+      gap: 12px;
+      overflow: hidden;
+    }
+    video {
+      flex: 1;
+      min-height: 0;
+      width: 100%;
+      max-height: calc(100vh - 76px);
+      object-fit: contain;
+      background: #000;
+      border-radius: 6px;
+      border: 1px solid var(--color-shades-300);
+    }
+    .actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+    }
+    button {
+      padding: 8px 16px;
+      border-radius: 4px;
+      border: 1px solid var(--color-shades-300);
+      background: var(--color-shades-200);
+      color: var(--color-shades-900);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.save { background: #3b82f6; border-color: #2563eb; color: #fff; }
+    button.delete { background: #ef4444; border-color: #dc2626; color: #fff; }
+  </style>
+</head>
+<body>
+  <video id="player" controls autoplay></video>
+  <div class="actions">
+    <button id="btn-delete" class="delete">Eliminar</button>
+    <button id="btn-save" class="save">Guardar video</button>
+  </div>
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const cachePath = params.get('file') || '';
+    const player = document.getElementById('player');
+    player.src = `file://${cachePath.replace(/\\/g, '/')}`;
+    player.addEventListener('loadedmetadata', () => {
+      if (player.duration === Infinity) {
+        player.currentTime = 1e101;
+        player.ontimeupdate = () => {
+          player.ontimeupdate = null;
+          player.currentTime = 0;
+        };
+      }
+    });
+
+    document.getElementById('btn-save').addEventListener('click', async () => {
+      await window.electronAPI.saveVideoFinal(cachePath);
+      window.close();
+    });
+    document.getElementById('btn-delete').addEventListener('click', async () => {
+      await window.electronAPI.discardVideoCache(cachePath);
+      window.close();
+    });
+  </script>
+</body>
+</html>

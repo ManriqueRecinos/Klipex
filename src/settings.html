@@ -124,7 +124,9 @@
 
   <div class="tabs">
     <button type="button" class="tab-btn active" data-tab="general">General</button>
-    <button type="button" class="tab-btn" data-tab="shortcuts">Configuración de atajos</button>
+    <button type="button" class="tab-btn" data-tab="shortcuts">Atajos</button>
+    <button type="button" class="tab-btn" data-tab="colors">Colores</button>
+    <button type="button" class="tab-btn" data-tab="video">Video</button>
   </div>
 
   <div id="tab-general" class="tab-panel active">
@@ -167,6 +169,16 @@
     <div class="field">
       <label class="title" for="queue-shortcut-input" data-i18n="settings_queue_shortcut_label">Atajo para enviar a cola</label>
       <input id="queue-shortcut-input" type="text" readonly />
+    </div>
+
+    <div class="field">
+      <label class="title" for="video-screen-shortcut">Atajo grabar pantalla</label>
+      <input id="video-screen-shortcut" type="text" readonly />
+    </div>
+
+    <div class="field">
+      <label class="title" for="video-region-shortcut">Atajo grabar zona</label>
+      <input id="video-region-shortcut" type="text" readonly />
       <div class="hint" data-i18n="settings_shortcut_hint">Haz clic y presiona la combinación (ej. Alt+S, Ctrl+Shift+S o Alt+LeftClick)</div>
     </div>
 
@@ -177,10 +189,52 @@
         <div><label>Flecha</label><input id="tool-arrow" type="text" readonly /></div>
         <div><label>Recuadro</label><input id="tool-rect" type="text" readonly /></div>
         <div><label>Lápiz</label><input id="tool-pen" type="text" readonly /></div>
+        <div><label>Resaltar</label><input id="tool-highlight" type="text" readonly /></div>
         <div><label>Texto</label><input id="tool-text" type="text" readonly /></div>
         <div><label>Numeración</label><input id="tool-step" type="text" readonly /></div>
         <div><label>Opacar</label><input id="tool-blur" type="text" readonly /></div>
       </div>
+    </div>
+  </div>
+
+  <div id="tab-colors" class="tab-panel">
+    <div class="field">
+      <label class="title">Colores predeterminados (Nombre + RGB)</label>
+      <div id="colors-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+    </div>
+  </div>
+
+  <div id="tab-video" class="tab-panel">
+    <div class="field">
+      <label class="title" for="vid-resolution">Resolución</label>
+      <select id="vid-resolution">
+        <option value="720p">720p (HD)</option>
+        <option value="1080p">1080p (Full HD)</option>
+        <option value="native">Nativa (Monitor)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label class="title" for="vid-fps">Cuadros por segundo (FPS)</label>
+      <select id="vid-fps">
+        <option value="15">15 FPS (Liviano)</option>
+        <option value="30">30 FPS (Estándar)</option>
+        <option value="60">60 FPS (Fluido)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label class="title" for="vid-bitrate">Calidad / Bitrate</label>
+      <select id="vid-bitrate">
+        <option value="low">Baja (1.5 Mbps)</option>
+        <option value="medium">Media (4 Mbps)</option>
+        <option value="high">Alta (8 Mbps)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label class="title" for="vid-audio">Audio</label>
+      <select id="vid-audio">
+        <option value="none">Sin audio</option>
+        <option value="system">Audio del sistema</option>
+      </select>
     </div>
   </div>
 
@@ -196,6 +250,8 @@
     const shortcutInput = document.getElementById('shortcut-input');
     const fullScreenShortcutInput = document.getElementById('fullscreen-shortcut-input');
     const queueShortcutInput = document.getElementById('queue-shortcut-input');
+    const videoScreenInput = document.getElementById('video-screen-shortcut');
+    const videoRegionInput = document.getElementById('video-region-shortcut');
     const langSelect = document.getElementById('lang-select');
     const optDimensions = document.getElementById('opt-dimensions');
     const optCrosshair = document.getElementById('opt-crosshair');
@@ -292,9 +348,32 @@
     bindShortcutRecorder(shortcutInput, 'Alt+S');
     bindShortcutRecorder(fullScreenShortcutInput, 'CommandOrControl+Shift+S');
     bindShortcutRecorder(queueShortcutInput, 'Alt+LeftClick');
-    const toolIds = ['select', 'arrow', 'rect', 'pen', 'text', 'step', 'blur'];
-    const toolDefaults = { select: 'V', arrow: '1', rect: '2', pen: '3', text: '4', step: '5', blur: '6' };
+    bindShortcutRecorder(videoScreenInput, 'CommandOrControl+Shift+V');
+    bindShortcutRecorder(videoRegionInput, 'Alt+V');
+    const toolIds = ['select', 'arrow', 'rect', 'pen', 'highlight', 'text', 'step', 'blur'];
+    const toolDefaults = { select: 'V', arrow: '1', rect: '2', pen: '3', highlight: 'H', text: '4', step: '5', blur: '6' };
     toolIds.forEach((id) => bindShortcutRecorder(document.getElementById(`tool-${id}`), toolDefaults[id]));
+
+    const defaultColors = [
+      { name: 'Info', hex: '#3b82f6' },
+      { name: 'Secundario', hex: '#93c5fd' },
+      { name: 'Crítico', hex: '#ef4444' },
+      { name: 'Alerta', hex: '#eab308' },
+      { name: 'Oscuro', hex: '#1e293b' }
+    ];
+    const colorsListEl = document.getElementById('colors-list');
+    function renderColorRows(colors) {
+      colorsListEl.innerHTML = '';
+      (colors || defaultColors).forEach((c, idx) => {
+        const row = document.createElement('div');
+        row.style.cssText = 'display:flex; align-items:center; gap:8px;';
+        row.innerHTML = `
+          <input type="color" class="cc-hex" value="${c.hex || '#3b82f6'}" style="width:36px; height:30px; border:none; background:transparent; cursor:pointer;" />
+          <input type="text" class="cc-name" value="${c.name || ''}" placeholder="Nombre (ej. Crítico)" style="flex:1;" />
+        `;
+        colorsListEl.appendChild(row);
+      });
+    }
 
     langSelect.addEventListener('change', () => {
       currentDict = window.applyKlipexI18n(langSelect.value);
@@ -305,9 +384,16 @@
       shortcutInput.value = s.captureShortcut || 'Alt+S';
       fullScreenShortcutInput.value = s.fullScreenShortcut || 'CommandOrControl+Shift+S';
       queueShortcutInput.value = s.queueShortcut || 'Alt+LeftClick';
+      videoScreenInput.value = s.videoScreenShortcut || 'CommandOrControl+Shift+V';
+      videoRegionInput.value = s.videoRegionShortcut || 'Alt+V';
+      document.getElementById('vid-resolution').value = s.videoSettings?.resolution || '1080p';
+      document.getElementById('vid-fps').value = String(s.videoSettings?.fps || 30);
+      document.getElementById('vid-bitrate').value = s.videoSettings?.bitrate || 'medium';
+      document.getElementById('vid-audio').value = s.videoSettings?.audio || 'none';
       toolIds.forEach((id) => {
         document.getElementById(`tool-${id}`).value = (s.toolShortcuts && s.toolShortcuts[id]) || toolDefaults[id];
       });
+      renderColorRows(s.customColors || defaultColors);
       langSelect.value = s.language || 'es';
       optDimensions.checked = s.captureOptions?.showDimensions !== false;
       optCrosshair.checked = s.captureOptions?.showCrosshair !== false;
@@ -322,7 +408,19 @@
         captureShortcut: shortcutInput.value.trim(),
         fullScreenShortcut: fullScreenShortcutInput.value.trim(),
         queueShortcut: queueShortcutInput.value.trim(),
+        videoScreenShortcut: videoScreenInput.value.trim(),
+        videoRegionShortcut: videoRegionInput.value.trim(),
+        videoSettings: {
+          resolution: document.getElementById('vid-resolution').value,
+          fps: Number(document.getElementById('vid-fps').value),
+          bitrate: document.getElementById('vid-bitrate').value,
+          audio: document.getElementById('vid-audio').value
+        },
         toolShortcuts: Object.fromEntries(toolIds.map((id) => [id, document.getElementById(`tool-${id}`).value.trim() || toolDefaults[id]])),
+        customColors: Array.from(colorsListEl.children).map((row) => ({
+          hex: row.querySelector('.cc-hex').value,
+          name: row.querySelector('.cc-name').value.trim() || 'Color'
+        })),
         language: langSelect.value,
         captureOptions: {
           showDimensions: optDimensions.checked,

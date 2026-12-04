@@ -125,6 +125,7 @@
         <button class="color-dot" data-color="#ef4444" style="background:#ef4444" aria-label="Rojo"></button>
         <button class="color-dot" data-color="#facc15" style="background:#facc15" aria-label="Amarillo"></button>
         <button class="color-dot" data-color="#081f2b" style="background:#081f2b" aria-label="Oscuro"></button>
+        <input type="color" id="editor-rgb-picker" value="#3499cb" title="Color RGB personalizado" style="width:22px; height:22px; padding:0; border:1px solid var(--color-shades-400); border-radius:4px; background:transparent; cursor:pointer;" />
       </div>
 
       <label class="stroke-control" title="Grosor">
@@ -138,7 +139,6 @@
       <button id="btn-clear" class="action-btn" title="Limpiar anotaciones">Limpiar</button>
       <button id="btn-copy" class="action-btn primary" title="Copiar al portapapeles (Ctrl+C)">Copiar</button>
       <button id="btn-save" class="action-btn success" title="Guardar como PNG (Ctrl+S)">Guardar PNG</button>
-      <button id="btn-close" class="action-btn danger" title="Cerrar (Esc)">✕</button>
     </div>
   </header>
 
@@ -176,10 +176,87 @@
           drawer.appendChild(el);
         });
       }
+      if (window.electronAPI && window.electronAPI.onScreenshotCaptured) {
+        window.electronAPI.onScreenshotCaptured((dataUrl) => {
+          const wrapper = document.querySelector('.canvas-wrapper');
+          if (wrapper) wrapper.classList.toggle('has-image', Boolean(dataUrl));
+        });
+      }
       if (window.electronAPI && window.electronAPI.onQueueUpdated) {
         window.electronAPI.onQueueUpdated(renderDrawer);
         window.electronAPI.listQueue().then(renderDrawer);
       }
+
+      let toolShortcuts = { select: 'V', arrow: '1', rect: '2', pen: '3', text: '4', step: '5', blur: '6' };
+      function updateEditorToolTitles() {
+        document.querySelectorAll('[data-tool]').forEach((btn) => {
+          const rawTool = btn.getAttribute('data-tool');
+          const tool = rawTool === 'highlighter' ? 'highlight' : rawTool;
+          const base = btn.dataset.baseTitle || btn.title.replace(/\s*\([^)]*\)$/, '') || btn.textContent.trim();
+          btn.dataset.baseTitle = base;
+          const sc = toolShortcuts[tool];
+          btn.title = sc ? `${base} (${sc})` : base;
+        });
+      }
+      function applyCustomColors(colors) {
+        if (!Array.isArray(colors) || !colors.length) return;
+        const dots = document.querySelectorAll('.color-dot');
+        colors.forEach((c, idx) => {
+          if (dots[idx]) {
+            dots[idx].dataset.color = c.hex;
+            dots[idx].style.background = c.hex;
+            dots[idx].title = c.name || c.hex;
+          }
+        });
+      }
+      const rgbPicker = document.getElementById('editor-rgb-picker');
+      if (rgbPicker) {
+        rgbPicker.addEventListener('input', (e) => {
+          const activeDot = document.querySelector('.color-dot.active') || document.querySelector('.color-dot');
+          if (activeDot) {
+            activeDot.dataset.color = e.target.value;
+            activeDot.style.background = e.target.value;
+            activeDot.click();
+          }
+        });
+      }
+      if (window.electronAPI && window.electronAPI.getSettings) {
+        window.electronAPI.getSettings().then((s) => {
+          if (s && s.toolShortcuts) toolShortcuts = { ...toolShortcuts, ...s.toolShortcuts };
+          if (s && s.customColors) applyCustomColors(s.customColors);
+          updateEditorToolTitles();
+        });
+      }
+      if (window.electronAPI && window.electronAPI.onSettingsUpdated) {
+        window.electronAPI.onSettingsUpdated((s) => {
+          if (s && s.toolShortcuts) toolShortcuts = { ...toolShortcuts, ...s.toolShortcuts };
+          if (s && s.customColors) applyCustomColors(s.customColors);
+          updateEditorToolTitles();
+        });
+      }
+      window.addEventListener('keydown', (e) => {
+        const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+        if (tag === 'input' || tag === 'textarea' || (e.target && e.target.isContentEditable)) return;
+        if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+          const key = e.key.toLowerCase();
+          const matchedTool = Object.keys(toolShortcuts).find(
+            (tool) => String(toolShortcuts[tool] || '').toLowerCase() === key
+          );
+          if (matchedTool) {
+            const selector = matchedTool === 'highlight'
+              ? '[data-tool="highlight"], [data-tool="highlighter"]'
+              : `[data-tool="${matchedTool}"]`;
+            const btn = document.querySelector(selector);
+            if (btn) { e.preventDefault(); btn.click(); }
+          }
+        }
+      });
+      const winMin = document.getElementById('win-min');
+      const winMax = document.getElementById('win-max');
+      const winClose = document.getElementById('win-close');
+      if (winMin) winMin.addEventListener('click', () => window.electronAPI && window.electronAPI.windowMinimize());
+      if (winMax) winMax.addEventListener('click', () => window.electronAPI && window.electronAPI.windowMaximize());
+      if (winClose) winClose.addEventListener('click', () => window.electronAPI && window.electronAPI.closeEditor());
     })();
   </script>
 </body>

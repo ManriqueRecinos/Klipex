@@ -165,6 +165,9 @@
     <button class="tb-btn" data-tool="pen" title="Lápiz">
       <i data-lucide="pencil" style="width:15px;height:15px;"></i>
     </button>
+    <button class="tb-btn" data-tool="highlighter" title="Resaltar">
+      <i data-lucide="highlighter" style="width:15px;height:15px;"></i>
+    </button>
     <button class="tb-btn" data-tool="text" title="Texto">
       <i data-lucide="type" style="width:15px;height:15px;"></i>
     </button>
@@ -860,11 +863,36 @@
     });
 
     let configuredQueueShortcut = 'Alt+LeftClick';
-    let configuredToolShortcuts = { select: 'V', arrow: '1', rect: '2', pen: '3', text: '4', step: '5', blur: '6' };
+    let configuredToolShortcuts = { select: 'V', arrow: '1', rect: '2', pen: '3', highlight: 'H', text: '4', step: '5', blur: '6' };
+    function updateShortcutTitles() {
+      document.querySelectorAll('[data-tool]').forEach((btn) => {
+        const rawTool = btn.getAttribute('data-tool');
+        const tool = rawTool === 'highlighter' ? 'highlight' : rawTool;
+        const base = btn.dataset.baseTitle || btn.title.replace(/\s*\([^)]*\)$/, '');
+        btn.dataset.baseTitle = base;
+        const sc = configuredToolShortcuts[tool];
+        btn.title = sc ? `${base} (${sc})` : base;
+      });
+      const qBtn = document.getElementById('btn-queue');
+      if (qBtn) {
+        const base = qBtn.dataset.baseTitle || qBtn.title.replace(/\s*\([^)]*\)$/, '');
+        qBtn.dataset.baseTitle = base;
+        qBtn.title = configuredQueueShortcut ? `${base} (${configuredQueueShortcut})` : base;
+      }
+    }
+
     if (window.electronAPI && window.electronAPI.getSettings) {
       window.electronAPI.getSettings().then((s) => {
         if (s && s.queueShortcut) configuredQueueShortcut = s.queueShortcut;
         if (s && s.toolShortcuts) configuredToolShortcuts = { ...configuredToolShortcuts, ...s.toolShortcuts };
+        updateShortcutTitles();
+      });
+    }
+    if (window.electronAPI && window.electronAPI.onSettingsUpdated) {
+      window.electronAPI.onSettingsUpdated((s) => {
+        if (s && s.queueShortcut) configuredQueueShortcut = s.queueShortcut;
+        if (s && s.toolShortcuts) configuredToolShortcuts = { ...configuredToolShortcuts, ...s.toolShortcuts };
+        updateShortcutTitles();
       });
     }
 
@@ -880,17 +908,14 @@
       return current === shortcut;
     }
 
-    window.addEventListener('mouseup', (e) => {
-      if (e.target && e.target.closest('#action-bar, #zoom-controls')) return;
-      if (matchesMouseShortcut(e, configuredQueueShortcut)) {
-        const w = Math.abs(endX - startX);
-        const h = Math.abs(endY - startY);
-        if (w > 5 && h > 5) {
-          e.preventDefault();
-          document.getElementById('btn-queue').click();
-        }
+    window.addEventListener('mousedown', (e) => {
+      if (e.target && e.target.closest('#floating-toolbar')) return;
+      if (matchesMouseShortcut(e, configuredQueueShortcut) && selBox && selBox.w > 5 && selBox.h > 5) {
+        e.preventDefault();
+        e.stopPropagation();
+        document.getElementById('btn-queue').click();
       }
-    });
+    }, { capture: true });
 
     window.addEventListener('keydown', (e) => {
       const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
@@ -902,7 +927,10 @@
           (tool) => String(configuredToolShortcuts[tool] || '').toLowerCase() === key
         );
         if (matchedTool) {
-          const btn = document.querySelector(`[data-tool="${matchedTool}"]`);
+          const selector = matchedTool === 'highlight'
+            ? '[data-tool="highlight"], [data-tool="highlighter"]'
+            : `[data-tool="${matchedTool}"]`;
+          const btn = document.querySelector(selector);
           if (btn) { e.preventDefault(); btn.click(); }
           return;
         }

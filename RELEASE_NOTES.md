@@ -1,5 +1,19 @@
 # Notas de la Versión — Klipex
 
+## Versión `1.0.3` (2026-12-04)
+
+### Novedades y mejoras
+- **Grabación de video nativa (`.webm`)**:
+  - **Grabar pantalla completa** (`Ctrl + Shift + V` con selector de monitor) y **Grabar zona recortada** (`Alt + V` con contorno punteado sin interferir con tus clics).
+  - **Barra de control flotante** (`Iniciar F9`, `Pausar/Reanudar F10`, `Detener F11`) con cuenta regresiva de 3 segundos e invisible en la grabación (`setContentProtection`).
+  - **Calidad configurable** en Configuraciones → Video (720p/1080p/Nativa, 15/30/60 FPS, bitrate y audio del sistema).
+  - **Caché y vista previa** al finalizar para guardar manualmente o eliminar.
+- **Colores RGB y presets con nombre**: Selector RGB en el editor y pestaña **Colores** en Configuraciones.
+- **Atajos y herramientas**: Atajos personalizables para herramientas (incluyendo **Resaltar `H`**) y envío directo a cola (`Alt + Click izquierdo`).
+- **Editor y barra flotante**: Acceso directo al editor desde la barra flotante y carrusel inferior auto-ocultable.
+
+---
+
 ## Versión `1.0.2` (2026-12-04)
 
 ### Novedades y mejoras

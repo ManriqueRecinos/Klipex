@@ -31,6 +31,14 @@ let cropWindow = null;
 let pickerWindow = null;
 let settingsWindow = null;
 let queueWindow = null;
+let recorderWindow = null;
+let recIndicatorWindow = null;
+let videoRegionWindow = null;
+let videoPreviewWindow = null;
+let isRecordingVideo = false;
+let isPausedVideo = false;
+let pendingRecorderPayload = null;
+let pendingVideoMode = null;
 let tray = null;
 let captureQueue = [];
 
@@ -38,16 +46,32 @@ const DEFAULT_SETTINGS = {
   captureShortcut: 'Alt+S',
   fullScreenShortcut: 'CommandOrControl+Shift+S',
   queueShortcut: 'Alt+LeftClick',
+  videoScreenShortcut: 'CommandOrControl+Shift+V',
+  videoRegionShortcut: 'Alt+V',
   language: 'es',
+  videoSettings: {
+    resolution: '1080p',
+    fps: 30,
+    bitrate: 'medium',
+    audio: 'none'
+  },
   toolShortcuts: {
     select: 'V',
     arrow: '1',
     rect: '2',
     pen: '3',
+    highlight: 'H',
     text: '4',
     step: '5',
     blur: '6'
   },
+  customColors: [
+    { name: 'Info', hex: '#3b82f6' },
+    { name: 'Secundario', hex: '#93c5fd' },
+    { name: 'Crítico', hex: '#ef4444' },
+    { name: 'Alerta', hex: '#eab308' },
+    { name: 'Oscuro', hex: '#1e293b' }
+  ],
   captureOptions: {
     showDimensions: true,
     showCrosshair: true,
@@ -87,7 +111,7 @@ async function saveAppSettings() {
 }
 
 function broadcastToAllWindows(channel, payload) {
-  [toolbarWindow, editorWindow, cropWindow, settingsWindow, queueWindow].forEach((win) => {
+  [toolbarWindow, editorWindow, cropWindow, settingsWindow, queueWindow, recIndicatorWindow].forEach((win) => {
     if (win && !win.isDestroyed()) {
       win.webContents.send(channel, payload);
     }
@@ -102,8 +126,12 @@ function registerCaptureShortcuts() {
   globalShortcut.unregisterAll();
   const full = appSettings.fullScreenShortcut || 'CommandOrControl+Shift+S';
   const region = appSettings.captureShortcut || 'Alt+S';
+  const vScreen = appSettings.videoScreenShortcut || 'CommandOrControl+Shift+V';
+  const vRegion = appSettings.videoRegionShortcut || 'Alt+V';
   const okFull = globalShortcut.register(full, () => startFullScreenCapture());
   const okRegion = globalShortcut.register(region, () => startRegionCapture());
+  globalShortcut.register(vScreen, () => startVideoRecordingFlow('screen'));
+  globalShortcut.register(vRegion, () => startVideoRecordingFlow('region'));
   return okFull && okRegion;
 }
 
@@ -192,7 +220,7 @@ function createToolbarWindow({ show = true } = {}) {
   const { width, height } = primaryDisplay.workAreaSize;
 
   const toolbarWidth = 42;
-  const toolbarHeight = 214;
+  const toolbarHeight = 242;
 
   toolbarWindow = new BrowserWindow({
     width: toolbarWidth,
@@ -471,11 +499,13 @@ async function captureScreen() {
   }
 }
 
-function openEditorWindow(dataUrl) {
-  const item = pushToCaptureQueue(dataUrl);
+function openEditorWindow(dataUrl, existingItem = null) {
+  const item = existingItem || (dataUrl ? pushToCaptureQueue(dataUrl) : { id: null, dataUrl: null });
 
   if (editorWindow && !editorWindow.isDestroyed()) {
-    editorWindow.webContents.send('screenshot-captured', item.dataUrl, item.id);
+    if (item.dataUrl) {
+      editorWindow.webContents.send('screenshot-captured', item.dataUrl, item.id);
+    }
     editorWindow.webContents.send('queue-updated', captureQueue);
     if (editorWindow.isMinimized()) editorWindow.restore();
     editorWindow.show();
@@ -540,8 +570,14 @@ app.on('web-contents-created', (_event, contents) => {
 if (hasSingleInstanceLock) {
   app.whenReady().then(async () => {
     // Bloquear todos los permisos web innecesarios y cualquier conexión saliente desde las vistas HTML
-    session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => callback(false));
-    session.defaultSession.setPermissionCheckHandler(() => false);
+    session.defaultSession.setPermissionRequestHandler((wc, permission, callback) => {
+      const isRecorder = recorderWindow && !recorderWindow.isDestroyed() && wc === recorderWindow.webContents;
+      callback(isRecorder && (permission === 'media' || permission === 'display-capture'));
+    });
+    session.defaultSession.setPermissionCheckHandler((wc, permission) => {
+      const isRecorder = recorderWindow && !recorderWindow.isDestroyed() && wc === recorderWindow.webContents;
+      return isRecorder && (permission === 'media' || permission === 'display-capture');
+    });
     session.defaultSession.webRequest.onBeforeRequest((details, callback) => {
       const allowed = details.url.startsWith('file:') || details.url.startsWith('data:') || details.url.startsWith('devtools:');
       callback({ cancel: !allowed });
@@ -660,6 +696,19 @@ ipcMain.handle('settings:update', async (event, partial) => {
       ...(appSettings.toolShortcuts || DEFAULT_SETTINGS.toolShortcuts),
       ...(partial.toolShortcuts || {})
     },
+    videoScreenShortcut: typeof partial.videoScreenShortcut === 'string' && partial.videoScreenShortcut.trim()
+      ? partial.videoScreenShortcut.trim()
+      : appSettings.videoScreenShortcut,
+    videoRegionShortcut: typeof partial.videoRegionShortcut === 'string' && partial.videoRegionShortcut.trim()
+      ? partial.videoRegionShortcut.trim()
+      : appSettings.videoRegionShortcut,
+    videoSettings: {
+      ...(appSettings.videoSettings || DEFAULT_SETTINGS.videoSettings),
+      ...(partial.videoSettings || {})
+    },
+    customColors: Array.isArray(partial.customColors) && partial.customColors.length
+      ? partial.customColors
+      : (appSettings.customColors || DEFAULT_SETTINGS.customColors),
     captureOptions: {
       ...appSettings.captureOptions,
       ...(partial.captureOptions || {})
@@ -739,14 +788,14 @@ ipcMain.on('editor:open', (event) => {
     return;
   }
   const latest = captureQueue.length ? captureQueue[captureQueue.length - 1] : null;
-  openEditorWithImage(latest ? latest.dataUrl : null, latest ? latest.id : null);
+  openEditorWindow(latest ? latest.dataUrl : null, latest);
 });
 
 ipcMain.handle('queue:edit', (event, id) => {
   if (!isTrustedSender(event) || typeof id !== 'string') return false;
   const item = captureQueue.find((q) => q.id === id);
   if (!item) return false;
-  openEditorWithImage(item.dataUrl, item.id);
+  openEditorWindow(item.dataUrl, item);
   return true;
 });
 
@@ -761,6 +810,15 @@ ipcMain.on('picker-select', async (event, sourceId) => {
   if (!isTrustedSender(event) || typeof sourceId !== 'string' || sourceId.length > 128) return;
   if (pickerWindow && !pickerWindow.isDestroyed()) {
     pickerWindow.close();
+  }
+  if (pendingVideoMode === 'screen') {
+    pendingVideoMode = null;
+    await prepareVideoControlBar({
+      sourceId,
+      videoSettings: appSettings.videoSettings || DEFAULT_SETTINGS.videoSettings,
+      region: null
+    });
+    return;
   }
   await captureDisplayBySourceId(sourceId);
 });
@@ -1068,4 +1126,270 @@ ipcMain.handle('save-image', async (event, dataUrl) => {
     console.error('Failed to save image:', err);
     return { ok: false, error: err.message };
   }
+});
+
+function openPickerWindow(screens) {
+  if (pickerWindow && !pickerWindow.isDestroyed()) {
+    pickerWindow.close();
+  }
+  pickerWindow = new BrowserWindow({
+    width: 560,
+    height: 360,
+    resizable: false,
+    minimizable: false,
+    maximizable: false,
+    alwaysOnTop: true,
+    title: 'Seleccionar pantalla',
+    icon: getAppIconPath(),
+    webPreferences: createWebPreferences()
+  });
+  pickerWindow.setMenuBarVisibility(false);
+  pickerWindow.webContents.once('did-finish-load', () => {
+    if (pickerWindow && !pickerWindow.isDestroyed()) {
+      pickerWindow.webContents.send('picker-init', screens);
+    }
+  });
+  pickerWindow.loadFile(path.join(__dirname, 'picker.html'));
+  pickerWindow.on('closed', () => { pickerWindow = null; });
+}
+
+function ensureRecorderWindow() {
+  if (recorderWindow && !recorderWindow.isDestroyed()) return Promise.resolve(recorderWindow);
+  return new Promise((resolve) => {
+    recorderWindow = new BrowserWindow({
+      show: false,
+      webPreferences: {
+        ...createWebPreferences(),
+        backgroundThrottling: false
+      }
+    });
+    recorderWindow.webContents.on('console-message', (_e, level, msg) => {
+      if (level >= 2) console.error('[RECORDER]', msg);
+    });
+    recorderWindow.webContents.once('did-finish-load', () => resolve(recorderWindow));
+    recorderWindow.loadFile(path.join(__dirname, 'recorder.html'));
+    recorderWindow.on('closed', () => { recorderWindow = null; });
+  });
+}
+
+async function startVideoRecordingFlow(mode = 'screen') {
+  if (isRecordingVideo) {
+    if (recorderWindow && !recorderWindow.isDestroyed()) {
+      recorderWindow.webContents.send('recorder:stop');
+    }
+    isRecordingVideo = false;
+    hideRecIndicator();
+    broadcastToAllWindows('video:status', { recording: false });
+    return;
+  }
+
+  if (mode === 'region') {
+    const { width, height } = screen.getPrimaryDisplay().bounds;
+    const regionWin = new BrowserWindow({
+      width,
+      height,
+      x: 0,
+      y: 0,
+      frame: false,
+      transparent: true,
+      alwaysOnTop: true,
+      skipTaskbar: true,
+      webPreferences: createWebPreferences()
+    });
+    regionWin.loadFile(path.join(__dirname, 'video-region.html'));
+    ipcMain.once('video:region-selected', async (_ev, region) => {
+      if (videoRegionWindow && !videoRegionWindow.isDestroyed()) {
+        videoRegionWindow.setIgnoreMouseEvents(true);
+        videoRegionWindow.setContentProtection(true);
+      }
+      const sources = await desktopCapturer.getSources({ types: ['screen'] });
+      if (!sources || !sources.length) return;
+      await prepareVideoControlBar({
+        sourceId: sources[0].id,
+        videoSettings: appSettings.videoSettings || DEFAULT_SETTINGS.videoSettings,
+        region
+      });
+    });
+    videoRegionWindow = regionWin;
+    regionWin.on('closed', () => { videoRegionWindow = null; });
+    ipcMain.once('video:region-cancel', () => {
+      if (!regionWin.isDestroyed()) regionWin.close();
+    });
+    return;
+  }
+
+  const sources = await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: { width: 320, height: 180 } });
+  if (!sources || !sources.length) return;
+
+  if (mode === 'screen' && sources.length > 1) {
+    pendingVideoMode = 'screen';
+    const screens = sources.map((s) => ({
+      id: s.id,
+      name: s.name,
+      thumbnail: s.thumbnail.toDataURL()
+    }));
+    openPickerWindow(screens);
+    return;
+  }
+
+  const source = sources[0];
+  await prepareVideoControlBar({
+    sourceId: source.id,
+    videoSettings: appSettings.videoSettings || DEFAULT_SETTINGS.videoSettings,
+    region: null
+  });
+}
+
+async function prepareVideoControlBar(payload) {
+  await ensureRecorderWindow();
+  pendingRecorderPayload = payload;
+  isRecordingVideo = false;
+  isPausedVideo = false;
+  showRecIndicator();
+  globalShortcut.register('F9', () => beginPendingVideoNow());
+  globalShortcut.register('F10', () => togglePauseVideo());
+  globalShortcut.register('F11', () => {
+    if (isRecordingVideo) startVideoRecordingFlow();
+  });
+}
+
+let isCountingDownVideo = false;
+function beginPendingVideoNow() {
+  if (!pendingRecorderPayload || isRecordingVideo || isCountingDownVideo) return;
+  isCountingDownVideo = true;
+  broadcastToAllWindows('video:status', { countdown: 3 });
+  setTimeout(() => {
+    isCountingDownVideo = false;
+    if (!pendingRecorderPayload) return;
+    isRecordingVideo = true;
+    isPausedVideo = false;
+    broadcastToAllWindows('video:status', { recording: true, paused: false });
+    if (recorderWindow && !recorderWindow.isDestroyed()) {
+      recorderWindow.webContents.send('recorder:start', pendingRecorderPayload);
+    }
+  }, 3000);
+}
+
+function togglePauseVideo() {
+  if (!isRecordingVideo) return;
+  isPausedVideo = !isPausedVideo;
+  if (recorderWindow && !recorderWindow.isDestroyed()) {
+    recorderWindow.webContents.send('recorder:pause');
+  }
+  broadcastToAllWindows('video:status', { recording: true, paused: isPausedVideo });
+}
+
+ipcMain.on('video:begin-now', (event) => {
+  if (!isTrustedSender(event)) return;
+  beginPendingVideoNow();
+});
+
+ipcMain.on('video:pause', (event) => {
+  if (!isTrustedSender(event)) return;
+  togglePauseVideo();
+});
+
+ipcMain.on('video:start-screen', (event) => {
+  if (!isTrustedSender(event)) return;
+  startVideoRecordingFlow('screen');
+});
+
+ipcMain.on('video:start-region', (event) => {
+  if (!isTrustedSender(event)) return;
+  startVideoRecordingFlow('region');
+});
+
+ipcMain.on('video:stop', (event) => {
+  if (!isTrustedSender(event)) return;
+  if (isRecordingVideo) startVideoRecordingFlow();
+});
+
+function showRecIndicator() {
+  if (recIndicatorWindow && !recIndicatorWindow.isDestroyed()) {
+    recIndicatorWindow.showInactive();
+    return;
+  }
+  const { width } = screen.getPrimaryDisplay().workAreaSize;
+  recIndicatorWindow = new BrowserWindow({
+    width: 240,
+    height: 44,
+    x: Math.round((width - 240) / 2),
+    y: 14,
+    frame: false,
+    transparent: true,
+    alwaysOnTop: true,
+    resizable: false,
+    skipTaskbar: true,
+    hasShadow: false,
+    webPreferences: createWebPreferences()
+  });
+  recIndicatorWindow.setAlwaysOnTop(true, 'screen-saver');
+  recIndicatorWindow.setContentProtection(true);
+  recIndicatorWindow.loadFile(path.join(__dirname, 'rec-indicator.html'));
+  recIndicatorWindow.on('closed', () => { recIndicatorWindow = null; });
+}
+
+function hideRecIndicator() {
+  globalShortcut.unregister('F9');
+  globalShortcut.unregister('F10');
+  globalShortcut.unregister('F11');
+  pendingRecorderPayload = null;
+  isPausedVideo = false;
+  if (recIndicatorWindow && !recIndicatorWindow.isDestroyed()) {
+    recIndicatorWindow.close();
+  }
+  if (videoRegionWindow && !videoRegionWindow.isDestroyed()) {
+    videoRegionWindow.close();
+  }
+}
+
+function openVideoPreviewWindow(cachePath) {
+  if (videoPreviewWindow && !videoPreviewWindow.isDestroyed()) {
+    videoPreviewWindow.close();
+  }
+  videoPreviewWindow = new BrowserWindow({
+    width: 760,
+    height: 520,
+    title: 'Klipex - Vista previa de video',
+    icon: getAppIconPath(),
+    webPreferences: createWebPreferences()
+  });
+  videoPreviewWindow.setMenuBarVisibility(false);
+  videoPreviewWindow.loadFile(path.join(__dirname, 'video-preview.html'), { query: { file: cachePath } });
+  videoPreviewWindow.on('closed', () => { videoPreviewWindow = null; });
+}
+
+ipcMain.handle('video:save', async (event, arrayBuffer) => {
+  if (!isTrustedSender(event) || !arrayBuffer) return { ok: false };
+  const cacheDir = path.join(app.getPath('userData'), 'video-cache');
+  await fs.promises.mkdir(cacheDir, { recursive: true });
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const cachePath = path.join(cacheDir, `klipex-${stamp}.webm`);
+  await fs.promises.writeFile(cachePath, Buffer.from(arrayBuffer));
+  isRecordingVideo = false;
+  hideRecIndicator();
+  broadcastToAllWindows('video:status', { recording: false, cachePath });
+  openVideoPreviewWindow(cachePath);
+  return { ok: true, cachePath };
+});
+
+ipcMain.handle('video:save-final', async (event, cachePath) => {
+  if (!isTrustedSender(event) || typeof cachePath !== 'string') return { ok: false };
+  const defaultDir = path.join(app.getPath('videos'), 'Klipex');
+  await fs.promises.mkdir(defaultDir, { recursive: true });
+  const { canceled, filePath } = await dialog.showSaveDialog({
+    defaultPath: path.join(defaultDir, path.basename(cachePath)),
+    filters: [{ name: 'Video WebM', extensions: ['webm'] }]
+  });
+  if (canceled || !filePath) return { ok: false };
+  await fs.promises.copyFile(cachePath, filePath);
+  await fs.promises.unlink(cachePath).catch(() => {});
+  shell.showItemInFolder(filePath);
+  return { ok: true, filePath };
+});
+
+ipcMain.handle('video:discard', async (event, cachePath) => {
+  if (!isTrustedSender(event) || typeof cachePath !== 'string') return false;
+  await fs.promises.unlink(cachePath).catch(() => {});
+  return true;
 });

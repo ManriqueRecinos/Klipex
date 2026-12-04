@@ -499,6 +499,10 @@ body.platform-darwin .window-controls {
   color: #ffffff;
 }
 
+.canvas-wrapper:not(.has-image) {
+  display: none;
+}
+
 /* Carrusel inferior auto-ocultable en el editor */
 .editor-queue-hotspot {
   position: fixed;
