@@ -1,0 +1,38 @@
+name: Check PR Specs Directory
+
+on:
+  pull_request:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  validate-specs-path:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Enforce specs-contributing for external contributors
+        env:
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          if [ "$PR_AUTHOR" = "ManriqueRecinos" ]; then
+            echo "Mantenedor principal ($PR_AUTHOR): permitido."
+            exit 0
+          fi
+
+          CHANGED_SPECS=$(git diff --name-only "$BASE_SHA" "$HEAD_SHA" -- 'specs/')
+          if [ -n "$CHANGED_SPECS" ]; then
+            echo "::error::Los contribuidores externos deben guardar sus especificaciones en 'specs-contributing/' en lugar de 'specs/'."
+            echo "Archivos detectados en specs/:"
+            echo "$CHANGED_SPECS"
+            exit 1
+          fi
+
+          echo "Validación correcta: no se modificó specs/."
