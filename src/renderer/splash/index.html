@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Klipex</title>
+  <link rel="stylesheet" href="../shared/theme.css" />
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      user-select: none;
+      background: var(--color-shades-100);
+      color: var(--color-shades-900);
+      font-family: var(--font-sans);
+    }
+
+    .splash-shell {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border: 1px solid var(--color-shades-300);
+      background:
+        radial-gradient(circle at 50% 22%, rgba(52, 153, 203, 0.22), transparent 62%),
+        linear-gradient(180deg, #0b2838 0%, #081f2b 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 28px 32px 24px;
+    }
+
+    .logo-wrap {
+      width: 76px;
+      height: 76px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 14px;
+      animation: logoPop 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+
+    .logo-wrap img {
+      width: 72px;
+      height: 72px;
+      object-fit: contain;
+      filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.45));
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .app-name {
+      font-size: 22px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: #ffffff;
+    }
+
+    .app-version {
+      font-size: 11px;
+      font-weight: 500;
+      padding: 2px 6px;
+      background: var(--color-shades-200);
+      border: 1px solid var(--color-shades-300);
+      color: var(--color-shades-800);
+    }
+
+    .status-text {
+      font-size: 12px;
+      font-weight: 400;
+      color: var(--color-shades-700);
+      margin-bottom: 22px;
+    }
+
+    .progress-track {
+      width: 220px;
+      height: 4px;
+      background: var(--color-shades-200);
+      overflow: hidden;
+      position: relative;
+    }
+
+    .progress-bar {
+      position: absolute;
+      top: 0;
+      left: 0;
+      height: 100%;
+      width: 45%;
+      background: linear-gradient(90deg, var(--color-shades-400), var(--color-shades-600), var(--color-shades-500));
+      animation: slideLoad 1.15s ease-in-out infinite;
+    }
+
+    @keyframes logoPop {
+      from {
+        opacity: 0;
+        transform: translateY(6px) scale(0.92);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
+    @keyframes slideLoad {
+      0% {
+        transform: translateX(-110%);
+      }
+      100% {
+        transform: translateX(250%);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="splash-shell">
+    <div class="logo-wrap">
+      <img src="../../../assets/logo.png" alt="Klipex Logo" draggable="false" />
+    </div>
+    <div class="brand-row">
+      <h1 class="app-name">Klipex</h1>
+      <span id="splash-version" class="app-version">v1.0.0</span>
+    </div>
+    <p class="status-text">Captura, edita y pega · ¡Actualizado!</p>
+    <div class="progress-track">
+      <div class="progress-bar"></div>
+    </div>
+  </div>
+
+  <script src="./splash.js"></script>
+</body>
+</html>

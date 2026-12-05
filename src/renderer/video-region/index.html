@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';" />
+  <title>Seleccionar zona de video</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100vw;
+      height: 100vh;
+      background: rgba(0, 0, 0, 0.18);
+      cursor: crosshair;
+      overflow: hidden;
+      user-select: none;
+      font-family: system-ui, sans-serif;
+    }
+    #box {
+      position: fixed;
+      border: 2px dashed #ef4444;
+      background: transparent;
+      box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.12);
+      display: none;
+      pointer-events: none;
+    }
+    #hint {
+      position: fixed;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.9);
+      color: #fff;
+      padding: 6px 14px;
+      border-radius: 6px;
+      font-size: 12px;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div id="hint">Arrastra para seleccionar la zona a grabar (Esc para cancelar)</div>
+  <div id="box"></div>
+  <script src="./video-region.js"></script>
+  <script src="../shared/app-i18n.js"></script>
+</body>
+</html>

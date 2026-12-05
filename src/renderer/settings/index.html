@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Klipex - Configuraciones</title>
+  <link rel="stylesheet" href="../shared/theme.css" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--color-shades-100);
+      color: var(--color-shades-900);
+      font-family: var(--font-sans);
+      padding: 16px 18px;
+      user-select: none;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .settings-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+    .tabs {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 14px;
+      border-bottom: 1px solid var(--color-shades-300);
+      padding-bottom: 8px;
+    }
+    .tab-btn {
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: 4px;
+      border: 1px solid var(--color-shades-300);
+      background: var(--color-shades-200);
+      color: var(--color-shades-700);
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--color-shades-500);
+      border-color: var(--color-shades-600);
+      color: var(--color-shades-100);
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+    .tools-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .tools-grid label { font-size: 11px; color: var(--color-shades-700); display: block; margin-bottom: 3px; }
+    h1 {
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--color-shades-300);
+    }
+    .field { margin-bottom: 14px; }
+    .field label.title {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: var(--color-shades-800);
+    }
+    .hint {
+      font-size: 11px;
+      color: var(--color-shades-600);
+      margin-top: 4px;
+    }
+    input[type="text"], select {
+      width: 100%;
+      padding: 8px 10px;
+      background: var(--color-shades-200);
+      border: 1px solid var(--color-shades-300);
+      border-radius: 4px;
+      color: var(--color-shades-900);
+      font-size: 13px;
+      outline: none;
+    }
+    input[type="text"]:focus, select:focus {
+      border-color: var(--color-shades-500);
+    }
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      margin-bottom: 8px;
+      cursor: pointer;
+    }
+    .actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 18px;
+      padding-top: 12px;
+      border-top: 1px solid var(--color-shades-300);
+    }
+    button {
+      padding: 7px 14px;
+      border-radius: 4px;
+      border: 1px solid var(--color-shades-300);
+      background: var(--color-shades-200);
+      color: var(--color-shades-900);
+      font-size: 12px;
+      cursor: pointer;
+    }
+    button.primary {
+      background: var(--color-shades-500);
+      border-color: var(--color-shades-600);
+      color: var(--color-shades-100);
+      font-weight: 600;
+    }
+    .status {
+      font-size: 11px;
+      margin-top: 8px;
+      min-height: 16px;
+      color: #4ade80;
+    }
+    .status.error { color: #f87171; }
+  </style>
+</head>
+<body>
+  <h1 data-i18n="settings_title">Configuraciones</h1>
+
+  <div class="tabs">
+    <button type="button" class="tab-btn active" data-tab="general">General</button>
+    <button type="button" class="tab-btn" data-tab="shortcuts">Atajos</button>
+    <button type="button" class="tab-btn" data-tab="colors">Colores</button>
+    <button type="button" class="tab-btn" data-tab="video">Video</button>
+  </div>
+
+  <div class="settings-scroll">
+
+  <div id="tab-general" class="tab-panel active">
+    <div class="field">
+      <label class="title" for="lang-select" data-i18n="settings_language_label">Idioma</label>
+      <select id="lang-select">
+        <option value="es">Español</option>
+        <option value="en">English</option>
+        <option value="pt">Português</option>
+        <option value="de">Deutsch</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label class="title" for="font-select">Fuente de prueba (solo este modal)</label>
+      <select id="font-select">
+        <option value="Segoe UI, system-ui, sans-serif" style="font-family:'Segoe UI',sans-serif;">Segoe UI (Sistema)</option>
+        <option value="Inter, Segoe UI, sans-serif" style="font-family:'Inter',sans-serif;">Inter</option>
+        <option value="Cascadia Code, Consolas, monospace" style="font-family:'Cascadia Code',monospace;">Cascadia Code</option>
+        <option value="Consolas, monospace" style="font-family:'Consolas',monospace;">Consolas</option>
+        <option value="JetBrains Mono, Consolas, monospace" style="font-family:'JetBrains Mono',monospace;">JetBrains Mono</option>
+        <option value="Arial, Helvetica, sans-serif" style="font-family:Arial,sans-serif;">Arial</option>
+        <option value="Verdana, Geneva, sans-serif" style="font-family:Verdana,sans-serif;">Verdana</option>
+        <option value="Trebuchet MS, sans-serif" style="font-family:'Trebuchet MS',sans-serif;">Trebuchet MS</option>
+        <option value="Georgia, serif" style="font-family:Georgia,serif;">Georgia</option>
+        <option value="Courier New, monospace" style="font-family:'Courier New',monospace;">Courier New</option>
+      </select>
+    </div>
+
+    <div class="field">
+      <label class="title" data-i18n="settings_capture_options">Opciones al capturar</label>
+      <label class="check-row">
+        <input type="checkbox" id="opt-dimensions" />
+        <span data-i18n="settings_show_dimensions">Mostrar dimensiones (px) durante el recorte</span>
+      </label>
+      <label class="check-row">
+        <input type="checkbox" id="opt-crosshair" />
+        <span data-i18n="settings_show_crosshair">Mostrar guías de alineación</span>
+      </label>
+      <label class="check-row">
+        <input type="checkbox" id="opt-hide-toolbar" />
+        <span data-i18n="settings_hide_toolbar">Ocultar barra flotante al capturar</span>
+      </label>
+    </div>
+  </div>
+
+  <div id="tab-shortcuts" class="tab-panel">
+    <div class="field">
+      <label class="title" for="shortcut-input" data-i18n="settings_shortcut_label">Atajo de recorte</label>
+      <input id="shortcut-input" type="text" readonly />
+    </div>
+
+    <div class="field">
+      <label class="title" for="fullscreen-shortcut-input" data-i18n="settings_fullscreen_shortcut_label">Atajo de pantalla completa</label>
+      <input id="fullscreen-shortcut-input" type="text" readonly />
+    </div>
+
+    <div class="field">
+      <label class="title" for="queue-shortcut-input" data-i18n="settings_queue_shortcut_label">Atajo para enviar a cola</label>
+      <input id="queue-shortcut-input" type="text" readonly />
+      <div class="hint" data-i18n="settings_shortcut_hint">Haz clic y presiona la combinación (ej. Alt+S, Ctrl+Shift+S o Alt+LeftClick)</div>
+    </div>
+
+    <div class="field">
+      <label class="title">Atajos de herramientas</label>
+      <div class="tools-grid">
+        <div><label>Seleccionar</label><input id="tool-select" type="text" readonly /></div>
+        <div><label>Flecha</label><input id="tool-arrow" type="text" readonly /></div>
+        <div><label>Línea</label><input id="tool-line" type="text" readonly /></div>
+        <div><label>Recuadro</label><input id="tool-rect" type="text" readonly /></div>
+        <div><label>Lápiz</label><input id="tool-pen" type="text" readonly /></div>
+        <div><label>Resaltar</label><input id="tool-highlight" type="text" readonly /></div>
+        <div><label>Texto</label><input id="tool-text" type="text" readonly /></div>
+        <div><label>Numeración</label><input id="tool-step" type="text" readonly /></div>
+        <div><label>Opacar</label><input id="tool-blur" type="text" readonly /></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="tab-colors" class="tab-panel">
+    <div class="field">
+      <label class="title">Colores predeterminados (Nombre + RGB)</label>
+      <div id="colors-list" style="display:flex; flex-direction:column; gap:8px;"></div>
+    </div>
+  </div>
+
+  <div id="tab-video" class="tab-panel">
+    <div class="field">
+      <label class="title" for="vid-resolution">Resolución</label>
+      <select id="vid-resolution">
+        <option value="720p">720p (HD)</option>
+        <option value="1080p">1080p (Full HD)</option>
+        <option value="native">Nativa (Monitor)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label class="title" for="vid-fps">Cuadros por segundo (FPS)</label>
+      <select id="vid-fps">
+        <option value="15">15 FPS (Liviano)</option>
+        <option value="30">30 FPS (Estándar)</option>
+        <option value="60">60 FPS (Fluido)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label class="title" for="vid-bitrate">Calidad / Bitrate</label>
+      <select id="vid-bitrate">
+        <option value="low">Baja (1.5 Mbps)</option>
+        <option value="medium">Media (4 Mbps)</option>
+        <option value="high">Alta (8 Mbps)</option>
+      </select>
+    </div>
+    <div class="field">
+      <label class="title" for="vid-audio">Audio</label>
+      <select id="vid-audio">
+        <option value="none">Sin audio</option>
+        <option value="system">Audio del sistema</option>
+      </select>
+    </div>
+    <div class="field">
+      <label class="title" for="video-screen-shortcut">Atajo grabar pantalla</label>
+      <input id="video-screen-shortcut" type="text" readonly />
+    </div>
+    <div class="field">
+      <label class="title" for="video-region-shortcut">Atajo grabar zona</label>
+      <input id="video-region-shortcut" type="text" readonly />
+    </div>
+  </div>
+
+  <div id="status" class="status"></div>
+  </div>
+
+  <div class="actions">
+    <button id="btn-cancel" data-i18n="settings_cancel">Cancelar</button>
+    <button id="btn-save" class="primary" data-i18n="settings_save">Guardar</button>
+  </div>
+
+  <script src="../shared/i18n.js"></script>
+  <script src="../shared/app-i18n.js"></script>
+  <script src="./settings.js"></script>
+</body>
+</html>

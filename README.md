@@ -10,7 +10,7 @@ Aplicación de escritorio open-source para capturas de pantalla rápidas en segu
 
 ## Descarga e Instalación
 
-Visita el **[Sitio Web de Descarga](https://manriquerecinos.github.io/Klipex-Captura-edita-y-pega./)** o descarga directamente desde GitHub Releases (solo por HTTPS):
+Visita el **[Sitio Web de Descarga](https://manriquerecinos.github.io/Klipex/)** o descarga directamente desde GitHub Releases (solo por HTTPS):
 
 | Plataforma | Instalador / Archivo | Descripción |
 |------------|----------------------|-------------|
