@@ -29,7 +29,8 @@ function copy(from, to) {
       fs.mkdirSync(b, { recursive: true });
       copy(a, b);
     } else if (entry.name.endsWith('.html')) {
-      fs.writeFileSync(b, fs.readFileSync(a, 'utf8').replace(CSP_META_RE, ''));
+      // Las vistas referencian ../../../assets (raíz del repo en Electron); en Tauri van a tauri-dist/assets.
+      fs.writeFileSync(b, fs.readFileSync(a, 'utf8').replace(CSP_META_RE, '').replaceAll('../../../assets/', '../assets/'));
     } else {
       fs.copyFileSync(a, b);
     }
@@ -37,6 +38,8 @@ function copy(from, to) {
 }
 fs.mkdirSync(outDir, { recursive: true });
 copy(srcDir, outDir);
+fs.mkdirSync(path.join(outDir, 'assets'), { recursive: true });
+copy(path.join(root, 'assets'), path.join(outDir, 'assets'));
 fs.writeFileSync(path.join(outDir, 'index.html'), '<!DOCTYPE html><meta charset="utf-8"><title>Klipex</title>');
 
 const tray = {};
