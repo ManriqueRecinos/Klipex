@@ -1,5 +1,11 @@
 # Notas de la Versión — Klipex
 
+## Versión `1.0.2` (2026-12-05)
+
+- **Novedades con formato**: la ventana de actualización muestra las notas como Markdown (títulos, tablas, negritas, código y avisos), no como texto plano.
+- **Actualización más fiable**: el proceso que reemplaza Klipex y lo vuelve a abrir ya no se cierra junto con la app cuando se abrió desde otro programa.
+- README, guía de contribución y política de seguridad renovados.
+
 ## Versión `1.0.1` (2026-12-05)
 
 - **Texto en varias líneas**: en el recorte y en el editor, **Ctrl + Enter** o **Shift + Enter** hacen un salto de línea (dos seguidos, un párrafo); **Enter** confirma el texto y **Esc** lo cancela.
