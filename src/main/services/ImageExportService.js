@@ -6,8 +6,8 @@ const PNG_PREFIX = 'data:image/png;base64,';
 
 /** Portapapeles y guardado de imágenes. */
 class ImageExportService {
-  constructor({ clipboard, nativeImage, dialog, fsImpl = require('fs'), picturesDir }) {
-    Object.assign(this, { clipboard, nativeImage, dialog, fs: fsImpl, picturesDir });
+  constructor({ clipboard, nativeImage, dialog, fsImpl = require('fs'), picturesDir, t = (k) => k }) {
+    Object.assign(this, { clipboard, nativeImage, dialog, fs: fsImpl, picturesDir, t });
   }
 
   copyImage(dataUrl) {
@@ -27,9 +27,9 @@ class ImageExportService {
     const dir = path.join(this.picturesDir, 'Klipex');
     await this.fs.promises.mkdir(dir, { recursive: true });
     const { canceled, filePath } = await this.dialog.showSaveDialog(parentWindow, {
-      title: 'Guardar captura de pantalla',
+      title: this.t('dialogs.save_capture'),
       defaultPath: path.join(dir, ImageExportService.defaultFileName()),
-      filters: [{ name: 'PNG Image', extensions: ['png'] }]
+      filters: [{ name: this.t('dialogs.png_image'), extensions: ['png'] }]
     });
     if (canceled || !filePath) return { ok: false, canceled: true };
     // La ruta la eligió el usuario en el diálogo nativo; solo se fuerza la extensión.

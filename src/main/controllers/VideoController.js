@@ -11,8 +11,8 @@ const COUNTDOWN_SECONDS = 3;
  * cuenta regresiva, grabación en la ventana oculta "recorder" y post-proceso.
  */
 class VideoController {
-  constructor({ windows, screen, capture, captureController, shortcuts, settings, files, dialog }) {
-    Object.assign(this, { windows, screen, capture, captureController, shortcuts, settings, files, dialog });
+  constructor({ windows, screen, capture, captureController, shortcuts, settings, files, dialog, t = (k) => k }) {
+    Object.assign(this, { windows, screen, capture, captureController, shortcuts, settings, files, dialog, t });
     this.recording = false;
     this.paused = false;
     this.countingDown = false;
@@ -152,7 +152,7 @@ class VideoController {
     this.dismiss();
     if (!buffer) {
       this.status({ recording: false });
-      this.dialog.showMessageBox({ type: 'info', title: 'Klipex', message: 'No se ha capturado nada (grabación menor a 1 segundo).' });
+      this.dialog.showMessageBox({ type: 'info', title: 'Klipex', message: this.t('dialogs.video_too_short') });
       return { ok: false, tooShort: true };
     }
     const videoId = await this.files.store(buffer);

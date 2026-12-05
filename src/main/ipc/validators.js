@@ -10,7 +10,9 @@ const BASE64_TAIL_RE = /^[A-Za-z0-9+/]*={0,2}$/;
 const QUEUE_ID_RE = /^[A-Za-z0-9-]{1,64}$/;
 const VIDEO_ID_RE = /^klipex-[A-Za-z0-9-]{1,80}\.webm$/;
 const SOURCE_ID_RE = /^[\w:.-]{1,128}$/;
-const SETTINGS_TABS = Object.freeze(['general', 'shortcuts', 'video', 'colors', 'capture']);
+const SETTINGS_TABS = Object.freeze(['general', 'shortcuts', 'video', 'colors', 'report']);
+const EMAIL_RE = /^[^\s@<>]{1,64}@[^\s@<>]{1,190}$/;
+const str = (value, max, required) => (typeof value === 'string' ? value.length <= max && (!required || value.trim().length > 0) : !required && (value === undefined || value === null));
 const UPDATE_ACTIONS = Object.freeze(['install', 'retry', 'recheck', 'cancel', 'skip', 'later', 'close', 'github']);
 
 const v = {
@@ -38,6 +40,11 @@ const v = {
     value.h >= 1,
   videoBuffer: (value) =>
     value === null || (value instanceof ArrayBuffer && value.byteLength > 0 && value.byteLength <= LIMITS.maxVideoBytes),
+  bugReport: (value) =>
+    Boolean(value) && typeof value === 'object' && !Array.isArray(value) &&
+    str(value.title, 120, true) && str(value.description, 5000, true) && str(value.steps, 5000, false) &&
+    (value.contact === undefined || value.contact === '' || (typeof value.contact === 'string' && EMAIL_RE.test(value.contact))) &&
+    Array.isArray(value.images) && value.images.length <= 5 && value.images.every((img) => v.pngDataUrl(img) && img.length <= 25 * 1024 * 1024),
   requiredVideoBuffer: (value) => value instanceof ArrayBuffer && value.byteLength > 0 && value.byteLength <= LIMITS.maxVideoBytes
 };
 

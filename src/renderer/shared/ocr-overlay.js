@@ -15,6 +15,7 @@
  */
 (function () {
   const sel = window.KlipexOcrSelection;
+  const t = (key, params) => (window.KlipexI18n ? window.KlipexI18n.t(key, params) : key);
   let active = null;
 
   const el = (tag, className, text) => {
@@ -28,7 +29,7 @@
     return new Promise((resolve, reject) => {
       const img = new Image();
       img.onload = () => resolve(img);
-      img.onerror = () => reject(new Error('No se pudo leer la imagen.'));
+      img.onerror = () => reject(new Error(t('ocr.image_error')));
       img.src = dataUrl;
     });
   }
@@ -74,15 +75,15 @@
     backdrop.append(layer, marquee);
 
     const panel = el('div', 'kx-ocr-panel');
-    const status = el('span', 'kx-ocr-status', 'Reconociendo texto…');
+    const status = el('span', 'kx-ocr-status', t('ocr.recognizing'));
     const preview = el('span', 'kx-ocr-preview', '');
-    const btnAll = el('button', '', 'Seleccionar todo');
-    const btnCopy = el('button', 'primary', 'Copiar selección');
-    const btnClose = el('button', '', 'Cerrar (Esc)');
+    const btnAll = el('button', '', t('ocr.select_all'));
+    const btnCopy = el('button', 'primary', t('ocr.copy_selection'));
+    const btnClose = el('button', '', t('ocr.close'));
     btnAll.disabled = true;
     btnCopy.disabled = true;
     panel.append(status, preview, btnAll, btnCopy, btnClose);
-    const hint = el('div', 'kx-ocr-hint', 'Arrastra o haz clic sobre el texto que quieras copiar');
+    const hint = el('div', 'kx-ocr-hint', t('ocr.hint'));
     hint.hidden = true;
     document.body.append(backdrop, panel, hint);
 
@@ -101,7 +102,7 @@
       state.boxes.forEach((box, id) => box.classList.toggle('selected', state.selected.has(id)));
       const text = sel.selectionText(state.words, Array.from(state.selected));
       const count = state.selected.size;
-      status.textContent = count ? `${count} palabra${count === 1 ? '' : 's'}` : `${state.words.length} palabras detectadas`;
+      status.textContent = count ? t('ocr.selected', { count }) : t('ocr.detected', { count: state.words.length });
       preview.textContent = text.replace(/\n/g, ' ⏎ ');
       btnCopy.disabled = count === 0;
       return text;
@@ -111,7 +112,7 @@
       const text = sel.selectionText(state.words, Array.from(state.selected));
       if (!text) return;
       const res = await window.electronAPI.copyText(text);
-      status.textContent = res && res.ok ? '✓ Texto copiado' : 'No se pudo copiar';
+      status.textContent = res && res.ok ? t('ocr.copied') : t('ocr.copy_failed');
     };
 
     const selectAll = () => {
@@ -183,10 +184,10 @@
       const prepared = await prepareForOcr(dataUrl);
       const res = await window.electronAPI.extractTextOcr(prepared.dataUrl);
       if (active !== state) return;
-      if (!res || !res.ok) throw new Error((res && res.error) || 'Error en OCR');
+      if (!res || !res.ok) throw new Error((res && res.error) || t('ocr.error'));
       state.words = sel.buildWords(res.lines, prepared.width, prepared.height, prepared.scale);
       if (!state.words.length) {
-        status.textContent = 'No se detectó texto en la imagen';
+        status.textContent = t('ocr.no_text');
         return;
       }
       state.words.forEach((w) => {
@@ -216,7 +217,7 @@
       hint.hidden = false;
       refresh();
     } catch (err) {
-      if (active === state) status.textContent = err.message || 'Error en OCR';
+      if (active === state) status.textContent = err.message || t('ocr.error');
     }
   }
 

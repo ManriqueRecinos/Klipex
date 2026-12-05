@@ -13,7 +13,12 @@
     list.forEach((item, idx) => {
       const el = document.createElement('div');
       el.className = 'eq-thumb';
-      el.innerHTML = `<img src="${item.dataUrl}" alt="#${idx + 1}" /><span>#${idx + 1}</span>`;
+      const img = document.createElement('img');
+        if (typeof item.dataUrl === 'string' && item.dataUrl.startsWith('data:image/')) img.src = item.dataUrl;
+        img.alt = `#${idx + 1}`;
+        const label = document.createElement('span');
+        label.textContent = `#${idx + 1}`;
+        el.append(img, label);
       el.addEventListener('click', () => window.electronAPI.editQueueItem(item.id));
       drawer.appendChild(el);
     });
@@ -34,7 +39,8 @@
     document.querySelectorAll('[data-tool]').forEach((btn) => {
       const rawTool = btn.getAttribute('data-tool');
       const tool = rawTool === 'highlighter' ? 'highlight' : rawTool;
-      const base = btn.dataset.baseTitle || btn.title.replace(/\s*\([^)]*\)$/, '') || btn.textContent.trim();
+      const source = btn.dataset.i18nTitle && window.KlipexI18n ? window.KlipexI18n.t(btn.dataset.i18nTitle) : (btn.dataset.baseTitle || btn.title);
+      const base = source.replace(/\s*\([^)]*\)$/, '') || btn.textContent.trim();
       btn.dataset.baseTitle = base;
       const sc = toolShortcuts[tool];
       btn.title = sc ? `${base} (${sc})` : base;
@@ -66,17 +72,14 @@
     window.electronAPI.getSettings().then((s) => {
       if (s && s.toolShortcuts) toolShortcuts = { ...toolShortcuts, ...s.toolShortcuts };
       if (s && s.customColors) applyCustomColors(s.customColors);
-      if (s && s.fontFamily) document.documentElement.style.setProperty('--font-sans', s.fontFamily);
-      if (s && s.language && window.applyKlipexI18n) window.applyKlipexI18n(s.language);
       updateEditorToolTitles();
     });
   }
+  if (window.KlipexI18n) window.KlipexI18n.onChange(() => updateEditorToolTitles());
   if (window.electronAPI && window.electronAPI.onSettingsUpdated) {
     window.electronAPI.onSettingsUpdated((s) => {
       if (s && s.toolShortcuts) toolShortcuts = { ...toolShortcuts, ...s.toolShortcuts };
       if (s && s.customColors) applyCustomColors(s.customColors);
-      if (s && s.fontFamily) document.documentElement.style.setProperty('--font-sans', s.fontFamily);
-      if (s && s.language && window.applyKlipexI18n) window.applyKlipexI18n(s.language);
       updateEditorToolTitles();
     });
   }

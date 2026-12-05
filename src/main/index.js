@@ -45,7 +45,12 @@ const { VideoController } = require('./controllers/VideoController');
 const { OcrController } = require('./controllers/OcrController');
 const { UpdateController } = require('./controllers/UpdateController');
 const { AppController } = require('./controllers/AppController');
+const { BugReportController } = require('./controllers/BugReportController');
+const { BugReportService } = require('./services/BugReportService');
+const { createTranslator } = require('./i18n');
 
+// Todas las vistas en sandbox (también las que se creen en el futuro).
+app.enableSandbox();
 registerMediaScheme(protocol);
 
 if (!app.requestSingleInstanceLock()) {
@@ -59,11 +64,13 @@ function bootstrap() {
 
   // Modelos
   const settings = new SettingsStore({ filePath: paths.settingsFile });
+  const t = createTranslator(() => settings.get().language);
   const queue = new CaptureQueue({ repository: new QueueRepository({ dir: paths.queueDir }) });
 
   // Servicios
-  const capture = new ScreenCaptureService({ desktopCapturer, screen, systemPreferences, dialog, shell });
-  const images = new ImageExportService({ clipboard, nativeImage, dialog, picturesDir: app.getPath('pictures') });
+  const capture = new ScreenCaptureService({ desktopCapturer, screen, systemPreferences, dialog, shell, t });
+  const reports = new BugReportService({ shell, reportsDir: path.join(app.getPath('documents'), 'Klipex', 'Reportes'), appVersion: app.getVersion() });
+  const images = new ImageExportService({ clipboard, nativeImage, dialog, picturesDir: app.getPath('pictures'), t });
   const videoFiles = new VideoFileService({ cacheDir: paths.videoCacheDir, videosDir: path.join(app.getPath('videos'), 'Klipex'), dialog, shell });
   const ocr = new OcrService();
   const shortcuts = new ShortcutService({ globalShortcut });
@@ -79,7 +86,7 @@ function bootstrap() {
   });
 
   // Vistas
-  const windows = new WindowManager({ BrowserWindow, paths, appVersion: app.getVersion() });
+  const windows = new WindowManager({ BrowserWindow, paths, appVersion: app.getVersion(), devTools: !app.isPackaged });
   const tray = new TrayView({ Tray, Menu, nativeImage, iconPath: paths.appIcon });
   const router = new IpcRouter({ ipcMain, rendererDir: paths.rendererDir, windows });
 
@@ -88,7 +95,7 @@ function bootstrap() {
   const editor = new EditorController({ windows, queue, images });
   const queueController = new QueueController({ windows, queue, editor });
   const captureController = new CaptureController({ windows, capture, toolbar, editor });
-  const video = new VideoController({ windows, screen, capture, captureController, shortcuts, settings, files: videoFiles, dialog });
+  const video = new VideoController({ windows, screen, capture, captureController, shortcuts, settings, files: videoFiles, dialog, t });
   const actions = {
     showToolbar: () => toolbar.show(),
     captureRegion: () => captureController.captureRegion(),
@@ -96,14 +103,15 @@ function bootstrap() {
     startVideo: (mode) => video.start(mode),
     openQueue: () => queueController.openWindow(),
     openSettings: () => settingsController.openWindow('general'),
+    openReport: () => settingsController.openWindow('report'),
     checkUpdates: () => updateController.check({ manual: true }),
     quit: () => app.quit()
   };
   const settingsController = new SettingsController({ windows, settings, shortcuts, actions });
   const updateController = new UpdateController({ windows, updates, settings, shell, app });
-  const appController = new AppController({ app, windows, toolbar, tray, settings, updateController, actions });
+  const appController = new AppController({ app, windows, toolbar, tray, settings, updateController, actions, t });
 
-  [toolbar, editor, queueController, settingsController, captureController, video, new OcrController({ ocr }), updateController]
+  [toolbar, editor, queueController, settingsController, captureController, video, new OcrController({ ocr }), new BugReportController({ reports }), updateController]
     .forEach((controller) => controller.register(router, actions));
 
   app.on('second-instance', () => appController.onSecondInstance());

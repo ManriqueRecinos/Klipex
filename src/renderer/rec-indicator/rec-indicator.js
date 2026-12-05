@@ -36,10 +36,10 @@ window.electronAPI.onVideoStatus((st) => {
   }
   if (st.recording && !st.paused) {
     dot.className = 'dot recording';
-    recLabel.textContent = 'REC';
+    recLabel.textContent = window.KlipexI18n.t('recIndicator.rec');
     btnStart.disabled = true;
     btnPause.disabled = false;
-    btnPause.title = 'Pausar (F10)';
+    btnPause.title = window.KlipexI18n.t('recIndicator.pause');
     btnStop.disabled = false;
     paused = false;
     if (!intervalId) {
@@ -50,7 +50,7 @@ window.electronAPI.onVideoStatus((st) => {
   } else if (st.paused) {
     paused = true;
     dot.className = 'dot paused';
-    recLabel.textContent = 'PAUSA';
-    btnPause.title = 'Reanudar (F10)';
+    recLabel.textContent = window.KlipexI18n.t('recIndicator.paused');
+    btnPause.title = window.KlipexI18n.t('recIndicator.resume');
   }
 });

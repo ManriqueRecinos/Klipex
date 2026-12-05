@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Seleccionar pantalla</title>
+  <title data-i18n="picker.seleccionar_pantalla">Seleccionar pantalla</title>
   <link rel="stylesheet" href="../shared/theme.css" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -71,12 +71,16 @@
 </head>
 <body>
   <header>
-    <h2>Selecciona la pantalla a capturar</h2>
+    <h2 data-i18n="picker.selecciona_la_pantalla_a_capturar">Selecciona la pantalla a capturar</h2>
     <button class="close-btn" id="btn-cancel">✕</button>
   </header>
   <div class="grid" id="screens-grid"></div>
+  <script src="../shared/locales/es.js"></script>
+  <script src="../shared/locales/en.js"></script>
+  <script src="../shared/locales/pt.js"></script>
+  <script src="../shared/locales/de.js"></script>
+  <script src="../shared/i18n.js"></script>
 
   <script src="./picker.js"></script>
-  <script src="../shared/app-i18n.js"></script>
 </body>
 </html>

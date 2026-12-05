@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Captura y Anotación</title>
+  <title data-i18n="crop.captura_y_anotacion">Captura y Anotación</title>
   <link rel="stylesheet" href="../shared/theme.css" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -148,63 +148,67 @@
   <div id="overlay"></div>
   <div id="selection"></div>
   <div id="size-badge"></div>
-  <div class="hint" id="hint">Arrastra para seleccionar el área · Esc para cancelar</div>
+  <div class="hint" id="hint" data-i18n="crop.arrastra_para_seleccionar_el_area_esc_pa">Arrastra para seleccionar el área · Esc para cancelar</div>
 
   <div id="floating-toolbar">
-    <button type="button" class="tb-drag" id="tb-drag" title="Mantén presionado para mover">
+    <button type="button" class="tb-drag" id="tb-drag" title="Mantén presionado para mover" data-i18n-title="crop.manten_presionado_para_mover">
       <i data-lucide="grip-vertical" style="width:15px;height:15px;"></i>
     </button>
-    <button class="tb-btn" data-tool="select" title="Seleccionar y modificar (V)">
+    <button class="tb-btn" data-tool="select" title="Seleccionar y modificar (V)" data-i18n-title="crop.seleccionar_y_modificar_v">
       <i data-lucide="mouse-pointer-2" style="width:15px;height:15px;"></i>
     </button>
-    <button class="tb-btn active" data-tool="arrow" title="Flecha">
+    <button class="tb-btn active" data-tool="arrow" title="Flecha" data-i18n-title="crop.flecha">
       <i data-lucide="arrow-up-right" style="width:15px;height:15px;"></i>
     </button>
-    <button class="tb-btn" data-tool="line" title="Línea">
+    <button class="tb-btn" data-tool="line" title="Línea" data-i18n-title="crop.linea">
       <i data-lucide="minus" style="width:15px;height:15px;transform:rotate(-45deg);"></i>
     </button>
-    <button class="tb-btn" data-tool="rect" title="Recuadro">
+    <button class="tb-btn" data-tool="rect" title="Recuadro" data-i18n-title="crop.recuadro">
       <i data-lucide="square" style="width:15px;height:15px;"></i>
     </button>
-    <button class="tb-btn" data-tool="pen" title="Lápiz">
+    <button class="tb-btn" data-tool="pen" title="Lápiz" data-i18n-title="crop.lapiz">
       <i data-lucide="pencil" style="width:15px;height:15px;"></i>
     </button>
-    <button class="tb-btn" data-tool="highlighter" title="Resaltar">
+    <button class="tb-btn" data-tool="highlighter" title="Resaltar" data-i18n-title="crop.resaltar">
       <i data-lucide="highlighter" style="width:15px;height:15px;"></i>
     </button>
-    <button class="tb-btn" data-tool="text" title="Texto">
+    <button class="tb-btn" data-tool="text" title="Texto" data-i18n-title="crop.texto">
       <i data-lucide="type" style="width:15px;height:15px;"></i>
     </button>
-    <button class="tb-btn" data-tool="step" title="Numeración 1,2,3">
+    <button class="tb-btn" data-tool="step" title="Numeración 1,2,3" data-i18n-title="crop.numeracion_1_2_3">
       <i data-lucide="list-ordered" style="width:15px;height:15px;"></i>
     </button>
-    <button class="tb-btn" data-tool="blur" title="Opacar">
+    <button class="tb-btn" data-tool="blur" title="Opacar" data-i18n-title="crop.opacar">
       <i data-lucide="grid-3x3" style="width:15px;height:15px;"></i>
     </button>
     <div class="tb-sep"></div>
-    <button class="color-dot active" data-color="#3499cb" style="background:#3499cb" title="Azul Principal"></button>
-    <button class="color-dot" data-color="#89c0dc" style="background:#89c0dc" title="Celeste"></button>
-    <button class="color-dot" data-color="#ef4444" style="background:#ef4444" title="Rojo"></button>
-    <button class="color-dot" data-color="#facc15" style="background:#facc15" title="Amarillo"></button>
-    <input type="color" id="crop-rgb-picker" value="#3499cb" title="Color RGB personalizado" style="width:18px;height:18px;padding:0;border:1px solid #3c4f5c;border-radius:3px;background:transparent;cursor:pointer;" />
-    <input id="tb-stroke" class="tb-stroke" type="range" min="2" max="14" value="4" title="Grosor / Tamaño" />
+    <button class="color-dot active" data-color="#3499cb" style="background:#3499cb" title="Azul Principal" data-i18n-title="crop.azul_principal"></button>
+    <button class="color-dot" data-color="#89c0dc" style="background:#89c0dc" title="Celeste" data-i18n-title="crop.celeste"></button>
+    <button class="color-dot" data-color="#ef4444" style="background:#ef4444" title="Rojo" data-i18n-title="crop.rojo"></button>
+    <button class="color-dot" data-color="#facc15" style="background:#facc15" title="Amarillo" data-i18n-title="crop.amarillo"></button>
+    <input type="color" id="crop-rgb-picker" value="#3499cb" title="Color RGB personalizado" style="width:18px;height:18px;padding:0;border:1px solid #3c4f5c;border-radius:3px;background:transparent;cursor:pointer;"  data-i18n-title="crop.color_rgb_personalizado"/>
+    <input id="tb-stroke" class="tb-stroke" type="range" min="2" max="14" value="4" title="Grosor / Tamaño"  data-i18n-title="crop.grosor_tamano"/>
     <div class="tb-sep"></div>
-    <button class="tb-btn" id="btn-undo" title="Deshacer (Ctrl+Z)"><i data-lucide="undo-2" style="width:15px;height:15px;"></i></button>
-    <button class="tb-btn" id="btn-redo" title="Rehacer (Ctrl+Y)"><i data-lucide="redo-2" style="width:15px;height:15px;"></i></button>
-    <button class="tb-btn" id="btn-zoom" title="Lupa / Zoom (Ctrl+Scroll)"><i data-lucide="zoom-in" style="width:15px;height:15px;"></i> <span id="zoom-label">1x</span></button>
-    <button class="tb-btn" id="btn-queue" title="Enviar a la cola en memoria"><i data-lucide="layers" style="width:14px;height:14px;"></i> + Cola</button>
-    <button class="tb-btn" id="btn-crop-ocr" title="Seleccionar y copiar texto (OCR)">OCR</button>
-    <button class="tb-btn active" id="btn-copy" title="Copiar (Ctrl+C)"><i data-lucide="copy" style="width:14px;height:14px;"></i> Copiar</button>
-    <button class="tb-btn success" id="btn-save" title="Guardar PNG (Ctrl+S)"><i data-lucide="save" style="width:14px;height:14px;"></i> Guardar</button>
-    <button class="tb-btn danger" id="btn-close" title="Cancelar (Esc)"><i data-lucide="x" style="width:15px;height:15px;"></i></button>
+    <button class="tb-btn" id="btn-undo" title="Deshacer (Ctrl+Z)" data-i18n-title="crop.deshacer_ctrl_z"><i data-lucide="undo-2" style="width:15px;height:15px;"></i></button>
+    <button class="tb-btn" id="btn-redo" title="Rehacer (Ctrl+Y)" data-i18n-title="crop.rehacer_ctrl_y"><i data-lucide="redo-2" style="width:15px;height:15px;"></i></button>
+    <button class="tb-btn" id="btn-zoom" title="Lupa / Zoom (Ctrl+Scroll)" data-i18n-title="crop.lupa_zoom_ctrl_scroll"><i data-lucide="zoom-in" style="width:15px;height:15px;"></i> <span id="zoom-label">1x</span></button>
+    <button class="tb-btn" id="btn-queue" title="Enviar a la cola en memoria" data-i18n-title="crop.enviar_a_la_cola_en_memoria"><i data-lucide="layers" style="width:14px;height:14px;"></i> <span data-i18n="crop.cola">+ Cola</span></button>
+    <button class="tb-btn" id="btn-crop-ocr" title="Seleccionar y copiar texto (OCR)" data-i18n-title="crop.seleccionar_y_copiar_texto_ocr" data-i18n="crop.ocr">OCR</button>
+    <button class="tb-btn active" id="btn-copy" title="Copiar (Ctrl+C)" data-i18n-title="crop.copiar_ctrl_c"><i data-lucide="copy" style="width:14px;height:14px;"></i> <span data-i18n="crop.copiar">Copiar</span></button>
+    <button class="tb-btn success" id="btn-save" title="Guardar PNG (Ctrl+S)" data-i18n-title="crop.guardar_png_ctrl_s"><i data-lucide="save" style="width:14px;height:14px;"></i> <span data-i18n="crop.guardar">Guardar</span></button>
+    <button class="tb-btn danger" id="btn-close" title="Cancelar (Esc)" data-i18n-title="crop.cancelar_esc"><i data-lucide="x" style="width:15px;height:15px;"></i></button>
   </div>
 
-  <input id="inline-text" type="text" placeholder="Escribe y Enter..." />
+  <input id="inline-text" type="text" placeholder="Escribe y Enter..."  data-i18n-placeholder="crop.escribe_y_enter"/>
+  <script src="../shared/locales/es.js"></script>
+  <script src="../shared/locales/en.js"></script>
+  <script src="../shared/locales/pt.js"></script>
+  <script src="../shared/locales/de.js"></script>
+  <script src="../shared/i18n.js"></script>
 
   <script src="../shared/vendor/lucide.min.js"></script>
   <script src="../shared/ocr-selection.js"></script>
   <script src="../shared/ocr-overlay.js"></script>
   <script src="./crop.js"></script>
-  <script src="../shared/app-i18n.js"></script>
 </body>
 </html>

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Klipex - Cola de capturas</title>
+  <title data-i18n="queue.klipex_cola_de_capturas">Klipex - Cola de capturas</title>
   <link rel="stylesheet" href="../shared/theme.css" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -128,7 +128,7 @@
 </head>
 <body>
   <header>
-    <h1 data-i18n="queue_title">Cola de capturas</h1>
+    <h1 data-i18n="toolbar.queue">Cola de capturas</h1>
     <div class="meta">
       <span id="count-label" class="count"></span>
     </div>
@@ -139,9 +139,12 @@
     <div id="track" class="track"></div>
     <button id="btn-next" class="nav-btn">›</button>
   </div>
-
+  <script src="../shared/locales/es.js"></script>
+  <script src="../shared/locales/en.js"></script>
+  <script src="../shared/locales/pt.js"></script>
+  <script src="../shared/locales/de.js"></script>
   <script src="../shared/i18n.js"></script>
-  <script src="../shared/app-i18n.js"></script>
+
   <script src="./queue.js"></script>
 </body>
 </html>

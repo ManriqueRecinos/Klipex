@@ -30,6 +30,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
 
   // Barra flotante / app
   triggerCapture: send('trigger-capture'),
+  triggerFullScreen: send('trigger-fullscreen'),
   checkForUpdates: send('check-updates'),
   minimizeToolbar: send('minimize-toolbar'),
   quitApp: send('quit-app'),
@@ -71,6 +72,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
   // Ajustes
   getSettings: invoke('settings:get'),
   updateSettings: invoke('settings:update'),
+  getDefaultSettings: invoke('settings:defaults'),
+  submitBugReport: invoke('bug:submit'),
   openSettings: (tab, singleMode = false) => ipcRenderer.send('settings:open', tab || undefined, Boolean(singleMode)),
   pauseGlobalShortcuts: (paused) => ipcRenderer.send('settings:pause-shortcuts', Boolean(paused)),
   onSettingsUpdated: listen('settings:updated'),

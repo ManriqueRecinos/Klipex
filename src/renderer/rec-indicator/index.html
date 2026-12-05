@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';" />
-  <title>Control de Grabación</title>
+  <title data-i18n="recIndicator.control_de_grabacion">Control de Grabación</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
@@ -59,19 +59,23 @@
 <body>
   <div class="bar">
     <span id="dot" class="dot"></span>
-    <span id="rec-label">LISTO</span>
+    <span id="rec-label" data-i18n="recIndicator.listo">LISTO</span>
     <span id="timer">00:00:00</span>
-    <button id="btn-start" class="btn-start" title="Iniciar (F9)">
+    <button id="btn-start" class="btn-start" title="Iniciar (F9)" data-i18n-title="recIndicator.iniciar_f9">
       <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
     </button>
-    <button id="btn-pause" class="btn-pause" title="Pausar / Reanudar (F10)" disabled>
+    <button id="btn-pause" class="btn-pause" title="Pausar / Reanudar (F10)" disabled data-i18n-title="recIndicator.pausar_reanudar_f10">
       <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
     </button>
-    <button id="btn-stop" class="btn-stop" title="Detener (F11)" disabled>
+    <button id="btn-stop" class="btn-stop" title="Detener (F11)" disabled data-i18n-title="recIndicator.detener_f11">
       <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><rect x="4" y="4" width="16" height="16" rx="2"/></svg>
     </button>
   </div>
+  <script src="../shared/locales/es.js"></script>
+  <script src="../shared/locales/en.js"></script>
+  <script src="../shared/locales/pt.js"></script>
+  <script src="../shared/locales/de.js"></script>
+  <script src="../shared/i18n.js"></script>
   <script src="./rec-indicator.js"></script>
-  <script src="../shared/app-i18n.js"></script>
 </body>
 </html>

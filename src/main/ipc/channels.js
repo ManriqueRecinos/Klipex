@@ -8,6 +8,7 @@
 /** Renderer → main sin respuesta (ipcRenderer.send). */
 const SEND = Object.freeze({
   TRIGGER_CAPTURE: 'trigger-capture',
+  TRIGGER_FULLSCREEN: 'trigger-fullscreen',
   CHECK_UPDATES: 'check-updates',
   MINIMIZE_TOOLBAR: 'minimize-toolbar',
   QUIT_APP: 'quit-app',
@@ -46,6 +47,8 @@ const INVOKE = Object.freeze({
   OCR_EXTRACT: 'ocr:extract',
   SETTINGS_GET: 'settings:get',
   SETTINGS_UPDATE: 'settings:update',
+  SETTINGS_DEFAULTS: 'settings:defaults',
+  BUG_SUBMIT: 'bug:submit',
   QUEUE_LIST: 'queue:list',
   QUEUE_EDIT: 'queue:edit',
   QUEUE_DELETE: 'queue:remove',

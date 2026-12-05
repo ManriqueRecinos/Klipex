@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';" />
-  <title>Seleccionar zona de video</title>
+  <title data-i18n="videoRegion.seleccionar_zona_de_video">Seleccionar zona de video</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
@@ -38,9 +38,13 @@
   </style>
 </head>
 <body>
-  <div id="hint">Arrastra para seleccionar la zona a grabar (Esc para cancelar)</div>
+  <div id="hint" data-i18n="videoRegion.arrastra_para_seleccionar_la_zona_a_grab">Arrastra para seleccionar la zona a grabar (Esc para cancelar)</div>
   <div id="box"></div>
+  <script src="../shared/locales/es.js"></script>
+  <script src="../shared/locales/en.js"></script>
+  <script src="../shared/locales/pt.js"></script>
+  <script src="../shared/locales/de.js"></script>
+  <script src="../shared/i18n.js"></script>
   <script src="./video-region.js"></script>
-  <script src="../shared/app-i18n.js"></script>
 </body>
 </html>

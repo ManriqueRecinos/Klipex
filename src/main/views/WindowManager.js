@@ -6,8 +6,8 @@
  * rutas, de modo que ningún controlador construye rutas a archivos HTML.
  */
 class WindowManager {
-  constructor({ BrowserWindow, paths, appVersion }) {
-    Object.assign(this, { BrowserWindow, paths, appVersion });
+  constructor({ BrowserWindow, paths, appVersion, devTools = false }) {
+    Object.assign(this, { BrowserWindow, paths, appVersion, devTools });
     this.windows = new Map();
   }
 
@@ -19,6 +19,7 @@ class WindowManager {
       sandbox: true,
       webviewTag: false,
       spellcheck: false,
+      devTools: this.devTools,
       additionalArguments: [`--app-version=${this.appVersion}`],
       ...extra
     };

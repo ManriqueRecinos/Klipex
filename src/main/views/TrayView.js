@@ -42,18 +42,22 @@ class TrayView {
   }
 
   /** `model`: { autoCheckUpdates, login: { available, packaged, checked } } y acciones. */
-  render(model, actions) {
+  render(model, actions, t) {
     if (!this.tray) return;
     const template = [
-      { label: 'Mostrar barra flotante', click: actions.showToolbar },
-      { label: 'Capturar recorte (Alt+S)', click: actions.captureRegion },
-      { label: 'Capturar pantalla (Ctrl+Shift+S)', click: actions.captureFullScreen },
-      { label: 'Ver imágenes en cola', click: actions.openQueue },
-      { label: 'Configuraciones', click: actions.openSettings },
+      { label: t('tray.show_toolbar'), click: actions.showToolbar },
+      { label: t('tray.capture_region', { shortcut: model.shortcuts.region }), click: actions.captureRegion },
+      { label: t('tray.capture_fullscreen', { shortcut: model.shortcuts.fullScreen }), click: actions.captureFullScreen },
+      { label: t('tray.record_screen', { shortcut: model.shortcuts.videoScreen }), click: () => actions.startVideo('screen') },
+      { label: t('tray.record_region', { shortcut: model.shortcuts.videoRegion }), click: () => actions.startVideo('region') },
       { type: 'separator' },
-      { label: 'Buscar actualizaciones...', click: actions.checkUpdates },
+      { label: t('tray.open_queue'), click: actions.openQueue },
+      { label: t('tray.settings'), click: actions.openSettings },
+      { label: t('tray.report_bug'), click: actions.openReport },
+      { type: 'separator' },
+      { label: t('tray.check_updates'), click: actions.checkUpdates },
       {
-        label: 'Buscar actualizaciones al iniciar',
+        label: t('tray.auto_updates'),
         type: 'checkbox',
         checked: model.autoCheckUpdates,
         click: (item) => actions.setAutoCheckUpdates(item.checked)
@@ -63,7 +67,7 @@ class TrayView {
       template.push(
         { type: 'separator' },
         {
-          label: model.login.packaged ? 'Iniciar con el sistema' : 'Iniciar con el sistema (solo versión instalada)',
+          label: model.login.packaged ? t('tray.open_at_login') : t('tray.open_at_login_installed_only'),
           type: 'checkbox',
           checked: model.login.checked,
           enabled: model.login.packaged,
@@ -71,8 +75,12 @@ class TrayView {
         }
       );
     }
-    template.push({ type: 'separator' }, { label: 'Salir', click: actions.quit });
+    template.push({ type: 'separator' }, { label: t('tray.quit'), click: actions.quit });
     this.tray.setContextMenu(this.Menu.buildFromTemplate(template));
+  }
+
+  setTooltip(text) {
+    if (this.tray) this.tray.setToolTip(text);
   }
 
   destroy() {

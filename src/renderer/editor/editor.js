@@ -358,7 +358,7 @@ function renderQueueBar(items) {
     const removeBtn = document.createElement('button');
     removeBtn.className = 'queue-remove';
     removeBtn.textContent = '×';
-    removeBtn.title = 'Quitar de la cola';
+    removeBtn.title = window.KlipexI18n.t('editor.remove_from_queue');
     removeBtn.addEventListener('click', (e) => {
       e.stopPropagation();
       perItemAnnotations.delete(item.id);
@@ -638,7 +638,7 @@ async function handleCopy() {
   const dataUrl = canvas.toDataURL('image/png');
   render(true);
   const res = await window.electronAPI.copyImage(dataUrl);
-  showToast(res.ok ? 'Captura copiada al portapapeles' : 'Error al copiar la captura');
+  showToast(res.ok ? window.KlipexI18n.t('editor.toast_copied') : window.KlipexI18n.t('editor.toast_copy_error'));
 }
 
 async function handleSave() {
@@ -646,8 +646,8 @@ async function handleSave() {
   const dataUrl = canvas.toDataURL('image/png');
   render(true);
   const res = await window.electronAPI.saveImage(dataUrl);
-  if (res.ok) showToast('Captura guardada correctamente');
-  else if (!res.canceled) showToast('Error al guardar la captura');
+  if (res.ok) showToast(window.KlipexI18n.t('editor.toast_saved'));
+  else if (!res.canceled) showToast(window.KlipexI18n.t('editor.toast_save_error'));
 }
 
 document.getElementById('btn-undo')?.addEventListener('click', undo);
@@ -687,8 +687,6 @@ if (window.electronAPI.platform === 'darwin') {
   document.querySelectorAll('.menu-dropdown button span').forEach((el) => {
     el.textContent = el.textContent.replace('Ctrl+', '⌘');
   });
-  const scBtn = document.getElementById('menu-shortcuts');
-  if (scBtn) scBtn.textContent = 'Atajos: ⌥S (Recorte) · ⌘⇧S (Pantalla)';
 }
 
 // Interactive Menubar (click + hover switch + close on outside click)
@@ -752,7 +750,7 @@ document.addEventListener('keydown', (e) => {
   } else if ((e.ctrlKey || e.metaKey) && e.key === '0') {
     e.preventDefault();
     applyEditorZoom(1);
-    showToast('Zoom 100%');
+    showToast(window.KlipexI18n.t('editor.zoom_reset'));
   } else if (e.key === 'Escape') {
     window.electronAPI.closeEditor();
   }

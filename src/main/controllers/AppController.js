@@ -1,21 +1,27 @@
 'use strict';
 
 const { windowOptions } = require('../views/windowOptions');
+const Shortcuts = require('../../renderer/shared/shortcuts');
 
 const SPLASH_MIN_DURATION_MS = 1400;
 const AUTO_UPDATE_DELAY_MS = 10000;
 
 /** Ciclo de vida: arranque con splash, bandeja, segunda instancia y salida. */
 class AppController {
-  constructor({ app, windows, toolbar, tray, settings, updateController, actions, platform = process.platform }) {
-    Object.assign(this, { app, windows, toolbar, tray, settings, updateController, actions, platform });
+  constructor({ app, windows, toolbar, tray, settings, updateController, actions, t, platform = process.platform }) {
+    Object.assign(this, { app, windows, toolbar, tray, settings, updateController, actions, t, platform });
+    // Idioma o atajos nuevos → menú de la bandeja actualizado.
+    settings.on('change', () => this.refreshTray());
   }
 
   trayModel() {
     const available = this.platform === 'win32' || this.platform === 'darwin';
     const packaged = this.app.isPackaged;
+    const s = this.settings.get();
+    const fmt = (accel) => Shortcuts.format(accel, this.platform);
     return {
-      autoCheckUpdates: this.settings.get().autoCheckUpdates,
+      shortcuts: { region: fmt(s.captureShortcut), fullScreen: fmt(s.fullScreenShortcut), videoScreen: fmt(s.videoScreenShortcut), videoRegion: fmt(s.videoRegionShortcut) },
+      autoCheckUpdates: s.autoCheckUpdates,
       login: {
         available,
         packaged,
@@ -29,13 +35,13 @@ class AppController {
       ...this.actions,
       setAutoCheckUpdates: (checked) => {
         this.settings.update({ autoCheckUpdates: checked });
-        this.refreshTray();
       },
       setOpenAtLogin: (checked) => {
         this.app.setLoginItemSettings({ openAtLogin: checked, args: ['--hidden'] });
         this.refreshTray();
       }
-    });
+    }, this.t);
+    this.tray.setTooltip(this.t('tray.tooltip', this.trayModel().shortcuts));
   }
 
   onSecondInstance() {
@@ -44,10 +50,7 @@ class AppController {
   }
 
   async start({ hidden }) {
-    this.tray.create({
-      tooltip: this.platform === 'darwin' ? 'Klipex (⌥S / ⌘⇧S)' : 'Klipex (Alt+S / Ctrl+Shift+S)',
-      onClick: () => this.toolbar.toggle()
-    });
+    this.tray.create({ tooltip: 'Klipex', onClick: () => this.toolbar.toggle() });
     this.refreshTray();
 
     if (hidden) {

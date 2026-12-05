@@ -1,137 +1,125 @@
-// Diccionario ligero de internacionalización (ES / EN) para Klipex
-window.KLIPEX_I18N = {
-  es: {
-    toolbar_drag: 'Arrastrar barra',
-    toolbar_capture: 'Capturar recorte',
-    toolbar_queue: 'Imágenes en cola',
-    toolbar_settings: 'Configuraciones',
-    toolbar_minimize: 'Minimizar',
-    toolbar_quit: 'Salir',
-    settings_title: 'Configuraciones',
-    settings_shortcut_label: 'Atajo de recorte',
-    settings_fullscreen_shortcut_label: 'Atajo de pantalla completa',
-    settings_queue_shortcut_label: 'Atajo para enviar a cola',
-    settings_shortcut_hint: 'Haz clic y presiona la combinación (ej. Alt+S o Ctrl+Shift+S)',
-    settings_shortcut_recording: 'Presiona teclas...',
-    settings_language_label: 'Idioma',
-    settings_capture_options: 'Opciones al capturar',
-    settings_show_dimensions: 'Mostrar dimensiones (px) durante el recorte',
-    settings_show_crosshair: 'Mostrar guías de alineación',
-    settings_hide_toolbar: 'Ocultar barra flotante al capturar',
-    settings_save: 'Guardar',
-    settings_cancel: 'Cancelar',
-    settings_saved: 'Configuración guardada',
-    settings_shortcut_error: 'No se pudo registrar ese atajo. Prueba otra combinación.',
-    queue_title: 'Cola de capturas',
-    queue_empty: 'No hay imágenes en cola todavía.',
-    queue_edit: 'Editar',
-    queue_delete: 'Eliminar',
-    queue_clear: 'Vaciar cola',
-    queue_count_single: '1 captura',
-    queue_count_plural: '{n} capturas'
-  },
-  en: {
-    toolbar_drag: 'Drag toolbar',
-    toolbar_capture: 'Capture region',
-    toolbar_queue: 'Queued images',
-    toolbar_settings: 'Settings',
-    toolbar_minimize: 'Minimize',
-    toolbar_quit: 'Quit',
-    settings_title: 'Settings',
-    settings_shortcut_label: 'Region capture shortcut',
-    settings_fullscreen_shortcut_label: 'Fullscreen capture shortcut',
-    settings_queue_shortcut_label: 'Send to queue shortcut',
-    settings_shortcut_hint: 'Click and press a combination (e.g. Alt+S or Ctrl+Shift+S)',
-    settings_shortcut_recording: 'Press keys...',
-    settings_language_label: 'Language',
-    settings_capture_options: 'Capture options',
-    settings_show_dimensions: 'Show dimensions (px) while cropping',
-    settings_show_crosshair: 'Show alignment crosshair',
-    settings_hide_toolbar: 'Hide floating toolbar while capturing',
-    settings_save: 'Save',
-    settings_cancel: 'Cancel',
-    settings_saved: 'Settings saved',
-    settings_shortcut_error: 'Could not register that shortcut. Try another combination.',
-    queue_title: 'Capture Queue',
-    queue_empty: 'No queued images yet.',
-    queue_edit: 'Edit',
-    queue_delete: 'Delete',
-    queue_clear: 'Clear queue',
-    queue_count_single: '1 capture',
-    queue_count_plural: '{n} captures'
-  },
-  pt: {
-    toolbar_drag: 'Arrastar barra',
-    toolbar_capture: 'Capturar região',
-    toolbar_queue: 'Imagens na fila',
-    toolbar_settings: 'Configurações',
-    toolbar_minimize: 'Minimizar',
-    toolbar_quit: 'Sair',
-    settings_title: 'Configurações',
-    settings_shortcut_label: 'Atalho de recorte',
-    settings_fullscreen_shortcut_label: 'Atalho de tela cheia',
-    settings_queue_shortcut_label: 'Atalho para enviar à fila',
-    settings_shortcut_hint: 'Clique e pressione a combinação (ex. Alt+S ou Ctrl+Shift+S)',
-    settings_shortcut_recording: 'Pressione teclas...',
-    settings_language_label: 'Idioma',
-    settings_capture_options: 'Opções de captura',
-    settings_show_dimensions: 'Mostrar dimensões (px) ao recortar',
-    settings_show_crosshair: 'Mostrar guias de alinhamento',
-    settings_hide_toolbar: 'Ocultar barra flutuante ao capturar',
-    settings_save: 'Salvar',
-    settings_cancel: 'Cancelar',
-    settings_saved: 'Configurações salvas',
-    settings_shortcut_error: 'Não foi possível registrar esse atalho.',
-    queue_title: 'Fila de capturas',
-    queue_empty: 'Nenhuma imagem na fila ainda.',
-    queue_edit: 'Editar',
-    queue_delete: 'Excluir',
-    queue_clear: 'Limpar fila',
-    queue_count_single: '1 captura',
-    queue_count_plural: '{n} capturas'
-  },
-  de: {
-    toolbar_drag: 'Leiste ziehen',
-    toolbar_capture: 'Bereich aufnehmen',
-    toolbar_queue: 'Warteschlange',
-    toolbar_settings: 'Einstellungen',
-    toolbar_minimize: 'Minimieren',
-    toolbar_quit: 'Beenden',
-    settings_title: 'Einstellungen',
-    settings_shortcut_label: 'Bereichs-Tastenkürzel',
-    settings_fullscreen_shortcut_label: 'Vollbild-Tastenkürzel',
-    settings_queue_shortcut_label: 'Warteschlangen-Kürzel',
-    settings_shortcut_hint: 'Klicken und Kombination drücken (z. B. Alt+S oder Ctrl+Shift+S)',
-    settings_shortcut_recording: 'Tasten drücken...',
-    settings_language_label: 'Sprache',
-    settings_capture_options: 'Aufnahmeoptionen',
-    settings_show_dimensions: 'Abmessungen (px) beim Zuschneiden anzeigen',
-    settings_show_crosshair: 'Ausrichtungslinien anzeigen',
-    settings_hide_toolbar: 'Schwebende Leiste bei Aufnahme ausblenden',
-    settings_save: 'Speichern',
-    settings_cancel: 'Abbrechen',
-    settings_saved: 'Einstellungen gespeichert',
-    settings_shortcut_error: 'Tastenkürzel konnte nicht registriert werden.',
-    queue_title: 'Aufnahme-Warteschlange',
-    queue_empty: 'Noch keine Bilder in der Warteschlange.',
-    queue_edit: 'Bearbeiten',
-    queue_delete: 'Löschen',
-    queue_clear: 'Warteschlange leeren',
-    queue_count_single: '1 Aufnahme',
-    queue_count_plural: '{n} Aufnahmen'
-  }
-};
+'use strict';
 
-window.applyKlipexI18n = function applyKlipexI18n(lang) {
-  const dict = window.KLIPEX_I18N[lang] || window.KLIPEX_I18N.es;
-  document.documentElement.lang = ['es', 'en', 'pt', 'de'].includes(lang) ? lang : 'es';
-  document.querySelectorAll('[data-i18n]').forEach((el) => {
-    const key = el.getAttribute('data-i18n');
-    if (dict[key]) el.textContent = dict[key];
-  });
-  document.querySelectorAll('[data-i18n-title]').forEach((el) => {
-    const key = el.getAttribute('data-i18n-title');
-    if (dict[key]) el.title = dict[key];
-  });
-  return dict;
-};
+/**
+ * Internacionalización de Klipex (renderer).
+ *
+ * Buenas prácticas aplicadas:
+ * - Textos identificados por CLAVE (`toolbar.capture_region`), nunca por el texto en español.
+ * - Catálogos por idioma en `shared/locales/<lang>.js` con las mismas claves (lo comprueba un test).
+ * - Interpolación `{name}` y plurales con Intl.PluralRules: `{ one: '1 captura', other: '{count} capturas' }`.
+ * - Cadena de respaldo: idioma elegido → español → la propia clave (nunca un hueco vacío).
+ * - El HTML declara qué traducir con atributos:
+ *     data-i18n="clave"               → textContent
+ *     data-i18n-title / -placeholder / -aria-label / -alt="clave" → atributo
+ * - Cambiar de idioma re-aplica todo al instante en todas las ventanas (evento settings:updated).
+ *
+ * API: KlipexI18n.t(key, params) · .apply(root) · .setLanguage(lang) · .language · .onChange(fn)
+ */
+(function (root) {
+  const SUPPORTED = ['es', 'en', 'pt', 'de'];
+  const FALLBACK = 'es';
+  const ATTRS = ['title', 'placeholder', 'aria-label', 'alt'];
+  const catalogs = () => root.KLIPEX_LOCALES || {};
+  const listeners = new Set();
+  let language = FALLBACK;
+  let pluralRules = new Intl.PluralRules(FALLBACK);
+
+  function lookup(key) {
+    const own = catalogs()[language];
+    if (own && Object.prototype.hasOwnProperty.call(own, key)) return own[key];
+    const base = catalogs()[FALLBACK];
+    if (base && Object.prototype.hasOwnProperty.call(base, key)) return base[key];
+    return undefined;
+  }
+
+  function interpolate(text, params) {
+    if (!params) return text;
+    return text.replace(/\{(\w+)\}/g, (m, name) => (params[name] !== undefined ? String(params[name]) : m));
+  }
+
+  function t(key, params) {
+    let value = lookup(key);
+    if (value === undefined) return key;
+    if (value && typeof value === 'object') {
+      const count = params && Number(params.count);
+      const form = Number.isFinite(count) ? pluralRules.select(count) : 'other';
+      value = value[form] !== undefined ? value[form] : value.other;
+    }
+    return interpolate(String(value), params);
+  }
+
+  function apply(scope) {
+    const rootEl = scope || document;
+    if (!rootEl.querySelectorAll) return;
+    const nodes = rootEl.nodeType === 1 ? [rootEl, ...rootEl.querySelectorAll('*')] : rootEl.querySelectorAll('*');
+    nodes.forEach((el) => {
+      if (!el.attributes) return;
+      const textKey = el.getAttribute('data-i18n');
+      if (textKey) el.textContent = t(textKey);
+      ATTRS.forEach((attr) => {
+        const key = el.getAttribute(`data-i18n-${attr}`);
+        if (key) el.setAttribute(attr, t(key));
+      });
+    });
+    if (rootEl === document) document.documentElement.lang = language;
+  }
+
+  function setLanguage(lang) {
+    const next = SUPPORTED.includes(lang) ? lang : FALLBACK;
+    const changed = next !== language;
+    language = next;
+    pluralRules = new Intl.PluralRules(language);
+    if (typeof document !== 'undefined') apply(document);
+    if (changed) listeners.forEach((fn) => { try { fn(language); } catch (_e) { /* ignore */ } });
+    return language;
+  }
+
+  function onChange(fn) {
+    listeners.add(fn);
+    return () => listeners.delete(fn);
+  }
+
+  /** Aplica la fuente global elegida en Configuraciones. */
+  function applyFont(font) {
+    if (typeof font !== 'string' || !font.trim() || typeof document === 'undefined') return;
+    document.documentElement.style.setProperty('--font-sans', font);
+    let style = document.getElementById('klipex-global-font');
+    if (!style) {
+      style = document.createElement('style');
+      style.id = 'klipex-global-font';
+      (document.head || document.documentElement).appendChild(style);
+    }
+    style.textContent = `html, body, button, input, select, textarea, label { font-family: ${font.replace(/[;{}<>]/g, '')} !important; }`;
+  }
+
+  function applySettings(settings) {
+    if (!settings) return;
+    applyFont(settings.fontFamily);
+    setLanguage(settings.language);
+  }
+
+  const api = {
+    SUPPORTED,
+    t,
+    apply,
+    setLanguage,
+    onChange,
+    applyFont,
+    applySettings,
+    get language() { return language; }
+  };
+  root.KlipexI18n = api;
+
+  // Arranque automático: idioma y fuente de los ajustes, y escucha de cambios.
+  function init() {
+    apply(document);
+    const bridge = root.electronAPI;
+    if (!bridge || !bridge.getSettings) return;
+    bridge.getSettings().then(applySettings).catch(() => {});
+    if (bridge.onSettingsUpdated) bridge.onSettingsUpdated(applySettings);
+  }
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+    else init();
+  }
+})(typeof self !== 'undefined' ? self : globalThis);

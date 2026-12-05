@@ -12,8 +12,8 @@ const windowOptions = {
     skipTaskbar: true, backgroundColor: '#081f2b'
   }),
   toolbar: (workArea) => {
-    const width = 42;
-    const height = 242;
+    const width = 46;
+    const height = 400;
     return {
       width, height,
       x: workArea.x + workArea.width - width - 16,
@@ -39,8 +39,8 @@ const windowOptions = {
     alwaysOnTop: true, backgroundColor: '#0f172a', title: 'Seleccionar pantalla'
   }),
   settings: () => ({
-    width: 420, height: 520, resizable: false, minimizable: false, maximizable: false,
-    title: 'Klipex - Configuraciones'
+    width: 820, height: 620, minWidth: 680, minHeight: 520, resizable: true, minimizable: false, maximizable: false,
+    title: 'Klipex', backgroundColor: '#081f2b'
   }),
   queue: () => ({
     width: 560, height: 230, resizable: true, minimizable: false, maximizable: false, alwaysOnTop: true,
@@ -60,7 +60,7 @@ const windowOptions = {
     skipTaskbar: true, focusable: false, hasShadow: false
   }),
   videoPreview: () => ({ width: 760, height: 520, title: 'Klipex - Vista previa de video' }),
-  videoEditor: () => ({ width: 1100, height: 760, minWidth: 820, minHeight: 580, title: 'Klipex - Editor de Video Lite' }),
+  videoEditor: () => ({ width: 1320, height: 820, minWidth: 980, minHeight: 640, title: 'Klipex - Editor de video', backgroundColor: '#0b0f14' }),
   update: () => ({
     width: 500, height: 460, resizable: false, minimizable: false, maximizable: false, fullscreenable: false,
     show: false, alwaysOnTop: true, autoHideMenuBar: true, title: 'Klipex', backgroundColor: '#081f2b'

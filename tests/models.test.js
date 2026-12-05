@@ -30,9 +30,9 @@ test('sanitizeSettings conserva valores válidos', () => {
   assert.equal(s.skippedVersion, '1.2.3');
 });
 
-test('toPublicSettings no expone claves internas de actualización', () => {
+test('toPublicSettings expone la preferencia de actualización pero no el estado interno', () => {
   const pub = toPublicSettings(sanitizeSettings({}));
-  assert.equal('autoCheckUpdates' in pub, false);
+  assert.equal(pub.autoCheckUpdates, false);
   assert.equal('lastUpdateCheckAt' in pub, false);
   assert.equal(pub.language, 'es');
 });

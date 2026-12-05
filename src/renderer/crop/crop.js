@@ -689,18 +689,25 @@ if (btnCropOcr) {
 
 let configuredQueueShortcut = 'Alt+LeftClick';
 let configuredToolShortcuts = { select: 'V', arrow: '1', line: 'L', rect: '2', pen: '3', highlight: 'H', text: '4', step: '5', blur: '6' };
+/** Título base traducido (sin el atajo entre paréntesis que se añade después). */
+function baseTitleOf(btn) {
+  const source = btn.dataset.i18nTitle && window.KlipexI18n ? window.KlipexI18n.t(btn.dataset.i18nTitle) : (btn.dataset.baseTitle || btn.title);
+  return source.replace(/\s*\([^)]*\)$/, '');
+}
+if (window.KlipexI18n) window.KlipexI18n.onChange(() => updateShortcutTitles());
+
 function updateShortcutTitles() {
   document.querySelectorAll('[data-tool]').forEach((btn) => {
     const rawTool = btn.getAttribute('data-tool');
     const tool = rawTool === 'highlighter' ? 'highlight' : rawTool;
-    const base = btn.dataset.baseTitle || btn.title.replace(/\s*\([^)]*\)$/, '');
+    const base = baseTitleOf(btn);
     btn.dataset.baseTitle = base;
     const sc = configuredToolShortcuts[tool];
     btn.title = sc ? `${base} (${sc})` : base;
   });
   const qBtn = document.getElementById('btn-queue');
   if (qBtn) {
-    const base = qBtn.dataset.baseTitle || qBtn.title.replace(/\s*\([^)]*\)$/, '');
+    const base = baseTitleOf(qBtn);
     qBtn.dataset.baseTitle = base;
     qBtn.title = configuredQueueShortcut ? `${base} (${configuredQueueShortcut})` : base;
   }

@@ -75,7 +75,7 @@ function sanitizeSettings(raw, base = DEFAULT_SETTINGS) {
 /** Claves que la vista de ajustes puede cambiar (las de actualización solo las cambia el proceso principal). */
 const RENDERER_EDITABLE_KEYS = Object.freeze([
   'captureShortcut', 'fullScreenShortcut', 'queueShortcut', 'videoScreenShortcut', 'videoRegionShortcut',
-  'language', 'fontFamily', 'videoSettings', 'toolShortcuts', 'customColors', 'captureOptions'
+  'language', 'fontFamily', 'videoSettings', 'toolShortcuts', 'customColors', 'captureOptions', 'autoCheckUpdates'
 ]);
 
 /** Vista pública de los ajustes (lo que se envía a los renderers). */

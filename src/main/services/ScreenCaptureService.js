@@ -5,8 +5,8 @@
  * No conoce ventanas: el controlador decide qué ocultar antes de capturar.
  */
 class ScreenCaptureService {
-  constructor({ desktopCapturer, screen, systemPreferences, dialog, shell, platform = process.platform }) {
-    Object.assign(this, { desktopCapturer, screen, systemPreferences, dialog, shell, platform });
+  constructor({ desktopCapturer, screen, systemPreferences, dialog, shell, t = (k) => k, platform = process.platform }) {
+    Object.assign(this, { desktopCapturer, screen, systemPreferences, dialog, shell, t, platform });
   }
 
   async ensurePermission() {
@@ -14,10 +14,10 @@ class ScreenCaptureService {
     if (this.systemPreferences.getMediaAccessStatus('screen') === 'granted') return true;
     const { response } = await this.dialog.showMessageBox({
       type: 'info',
-      title: 'Permiso de Grabación de Pantalla requerido',
-      message: 'Klipex necesita permiso para capturar tu pantalla en macOS.',
-      detail: 'Abre Ajustes del Sistema → Privacidad y seguridad → Grabación de pantalla, activa Klipex y vuelve a intentarlo.',
-      buttons: ['Abrir Ajustes del Sistema', 'Cancelar'],
+      title: this.t('dialogs.mac_permission_title'),
+      message: this.t('dialogs.mac_permission_message'),
+      detail: this.t('dialogs.mac_permission_detail'),
+      buttons: [this.t('dialogs.mac_permission_open'), this.t('common.cancel')],
       defaultId: 0,
       cancelId: 1
     });

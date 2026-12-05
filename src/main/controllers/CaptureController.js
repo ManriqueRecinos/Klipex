@@ -98,6 +98,7 @@ class CaptureController {
 
   register(router) {
     router.on(SEND.TRIGGER_CAPTURE, [], () => this.captureRegion());
+    router.on(SEND.TRIGGER_FULLSCREEN, [], () => this.captureFullScreen());
     router.on(SEND.CROP_READY, [], () => this.cropReveal && this.cropReveal.reveal(), { from: ['crop'] });
     router.on(SEND.CROP_CANCEL, [], () => this.windows.close('crop'), { from: ['crop'] });
     router.on(SEND.CROP_COMPLETE, [v.pngDataUrl], (_e, dataUrl) => {

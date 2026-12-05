@@ -4,277 +4,182 @@
   <meta charset="UTF-8" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Klipex - Configuraciones</title>
+  <title data-i18n="settings.window_title">Klipex - Configuraciones</title>
   <link rel="stylesheet" href="../shared/theme.css" />
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      background: var(--color-shades-100);
-      color: var(--color-shades-900);
-      font-family: var(--font-sans);
-      padding: 16px 18px;
-      user-select: none;
-      height: 100vh;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-    }
-    .settings-scroll {
-      flex: 1;
-      overflow-y: auto;
-      padding-right: 4px;
-    }
-    .tabs {
-      display: flex;
-      gap: 6px;
-      margin-bottom: 14px;
-      border-bottom: 1px solid var(--color-shades-300);
-      padding-bottom: 8px;
-    }
-    .tab-btn {
-      padding: 6px 12px;
-      font-size: 12px;
-      font-weight: 600;
-      border-radius: 4px;
-      border: 1px solid var(--color-shades-300);
-      background: var(--color-shades-200);
-      color: var(--color-shades-700);
-      cursor: pointer;
-    }
-    .tab-btn.active {
-      background: var(--color-shades-500);
-      border-color: var(--color-shades-600);
-      color: var(--color-shades-100);
-    }
-    .tab-panel { display: none; }
-    .tab-panel.active { display: block; }
-    .tools-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-    }
-    .tools-grid label { font-size: 11px; color: var(--color-shades-700); display: block; margin-bottom: 3px; }
-    h1 {
-      font-size: 16px;
-      font-weight: 600;
-      margin-bottom: 14px;
-      padding-bottom: 10px;
-      border-bottom: 1px solid var(--color-shades-300);
-    }
-    .field { margin-bottom: 14px; }
-    .field label.title {
-      display: block;
-      font-size: 12px;
-      font-weight: 600;
-      margin-bottom: 6px;
-      color: var(--color-shades-800);
-    }
-    .hint {
-      font-size: 11px;
-      color: var(--color-shades-600);
-      margin-top: 4px;
-    }
-    input[type="text"], select {
-      width: 100%;
-      padding: 8px 10px;
-      background: var(--color-shades-200);
-      border: 1px solid var(--color-shades-300);
-      border-radius: 4px;
-      color: var(--color-shades-900);
-      font-size: 13px;
-      outline: none;
-    }
-    input[type="text"]:focus, select:focus {
-      border-color: var(--color-shades-500);
-    }
-    .check-row {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 12px;
-      margin-bottom: 8px;
-      cursor: pointer;
-    }
-    .actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: 8px;
-      margin-top: 18px;
-      padding-top: 12px;
-      border-top: 1px solid var(--color-shades-300);
-    }
-    button {
-      padding: 7px 14px;
-      border-radius: 4px;
-      border: 1px solid var(--color-shades-300);
-      background: var(--color-shades-200);
-      color: var(--color-shades-900);
-      font-size: 12px;
-      cursor: pointer;
-    }
-    button.primary {
-      background: var(--color-shades-500);
-      border-color: var(--color-shades-600);
-      color: var(--color-shades-100);
-      font-weight: 600;
-    }
-    .status {
-      font-size: 11px;
-      margin-top: 8px;
-      min-height: 16px;
-      color: #4ade80;
-    }
-    .status.error { color: #f87171; }
-  </style>
+  <link rel="stylesheet" href="./settings.css" />
 </head>
 <body>
-  <h1 data-i18n="settings_title">Configuraciones</h1>
+  <div class="layout">
+    <nav class="sidebar" aria-label="Secciones" data-i18n-aria-label="settings.sections">
+      <div class="brand"><img src="../../../assets/logo.png" alt="" /><span>Klipex</span></div>
+      <button class="nav-btn active" data-tab="general"><span class="ico">⚙</span><span data-i18n="settings.tab_general">General</span></button>
+      <button class="nav-btn" data-tab="shortcuts"><span class="ico">✂</span><span data-i18n="settings.tab_captures">Capturas</span></button>
+      <button class="nav-btn" data-tab="video"><span class="ico">⏺</span><span data-i18n="settings.tab_video">Video</span></button>
+      <button class="nav-btn" data-tab="colors"><span class="ico">◐</span><span data-i18n="settings.tab_colors">Colores</span></button>
+      <button class="nav-btn" data-tab="report"><span class="ico">🐞</span><span data-i18n="settings.tab_report">Reportar un problema</span></button>
+      <div class="sidebar-foot" id="app-version"></div>
+    </nav>
 
-  <div class="tabs">
-    <button type="button" class="tab-btn active" data-tab="general">General</button>
-    <button type="button" class="tab-btn" data-tab="shortcuts">Atajos</button>
-    <button type="button" class="tab-btn" data-tab="colors">Colores</button>
-    <button type="button" class="tab-btn" data-tab="video">Video</button>
+    <main class="content">
+      <!-- GENERAL -->
+      <section id="tab-general" class="tab-panel active">
+        <h1 data-i18n="settings.tab_general">General</h1>
+        <div class="card">
+          <div class="field">
+            <label for="lang-select" data-i18n="settings.language">Idioma</label>
+            <select id="lang-select">
+              <option value="es">Español</option>
+              <option value="en">English</option>
+              <option value="pt">Português</option>
+              <option value="de">Deutsch</option>
+            </select>
+            <p class="hint" data-i18n="settings.language_hint">Se aplica al instante en todas las ventanas.</p>
+          </div>
+          <div class="field">
+            <label id="font-label" data-i18n="settings.font">Fuente de la interfaz</label>
+            <div class="font-picker" id="font-picker">
+              <button type="button" class="font-trigger" id="font-trigger" aria-haspopup="listbox" aria-labelledby="font-label">
+                <span class="font-current" id="font-current">Arial</span><span class="chev">▾</span>
+              </button>
+              <div class="font-popover" id="font-popover" hidden>
+                <input type="search" id="font-search" placeholder="Buscar fuente…" data-i18n-placeholder="settings.font_search" autocomplete="off" />
+                <div class="font-list" id="font-list" role="listbox" aria-labelledby="font-label"></div>
+              </div>
+            </div>
+            <p class="font-preview" id="font-preview" data-i18n="settings.font_preview">Klipex · Captura, edita y pega — 0123456789</p>
+          </div>
+        </div>
+
+        <h2 data-i18n="settings.capture_options">Opciones al capturar</h2>
+        <div class="card">
+          <label class="switch-row"><input type="checkbox" id="opt-dimensions" /><span data-i18n="settings.show_dimensions">Mostrar dimensiones (px) durante el recorte</span></label>
+          <label class="switch-row"><input type="checkbox" id="opt-crosshair" /><span data-i18n="settings.show_crosshair">Mostrar guías de alineación</span></label>
+          <label class="switch-row"><input type="checkbox" id="opt-hide-toolbar" /><span data-i18n="settings.hide_toolbar">Ocultar barra flotante al capturar</span></label>
+        </div>
+
+        <h2 data-i18n="settings.updates">Actualizaciones</h2>
+        <div class="card">
+          <label class="switch-row"><input type="checkbox" id="opt-auto-update" /><span data-i18n="settings.auto_check_updates">Buscar actualizaciones al iniciar (cada 12 h)</span></label>
+          <button type="button" class="ghost" id="btn-check-updates" data-i18n="settings.check_now">Buscar ahora</button>
+        </div>
+      </section>
+
+      <!-- CAPTURAS -->
+      <section id="tab-shortcuts" class="tab-panel">
+        <h1 data-i18n="settings.tab_captures">Capturas</h1>
+        <p class="lead" data-i18n="settings.shortcuts_lead">Haz clic en un atajo y pulsa la nueva combinación. Esc cancela, Retroceso restaura el valor por defecto.</p>
+        <div class="card">
+          <div class="sc-row" data-field="captureShortcut" data-kind="global"><span data-i18n="settings.sc_region">Captura de recorte</span></div>
+          <div class="sc-row" data-field="fullScreenShortcut" data-kind="global"><span data-i18n="settings.sc_fullscreen">Captura de pantalla completa</span></div>
+          <div class="sc-row" data-field="queueShortcut" data-kind="queue"><span data-i18n="settings.sc_queue">Enviar recorte a la cola</span></div>
+        </div>
+        <h2 data-i18n="settings.tool_shortcuts">Herramientas del editor</h2>
+        <div class="card grid-2">
+          <div class="sc-row" data-tool="select" data-kind="tool"><span data-i18n="tools.select">Seleccionar</span></div>
+          <div class="sc-row" data-tool="arrow" data-kind="tool"><span data-i18n="tools.arrow">Flecha</span></div>
+          <div class="sc-row" data-tool="line" data-kind="tool"><span data-i18n="tools.line">Línea</span></div>
+          <div class="sc-row" data-tool="rect" data-kind="tool"><span data-i18n="tools.rect">Recuadro</span></div>
+          <div class="sc-row" data-tool="pen" data-kind="tool"><span data-i18n="tools.pen">Lápiz</span></div>
+          <div class="sc-row" data-tool="highlight" data-kind="tool"><span data-i18n="tools.highlight">Resaltar</span></div>
+          <div class="sc-row" data-tool="text" data-kind="tool"><span data-i18n="tools.text">Texto</span></div>
+          <div class="sc-row" data-tool="step" data-kind="tool"><span data-i18n="tools.step">Numeración</span></div>
+          <div class="sc-row" data-tool="blur" data-kind="tool"><span data-i18n="tools.blur">Opacar</span></div>
+        </div>
+      </section>
+
+      <!-- VIDEO -->
+      <section id="tab-video" class="tab-panel">
+        <h1 data-i18n="settings.tab_video">Video</h1>
+        <div class="card">
+          <div class="sc-row" data-field="videoScreenShortcut" data-kind="global"><span data-i18n="settings.sc_video_screen">Grabar pantalla completa</span></div>
+          <div class="sc-row" data-field="videoRegionShortcut" data-kind="global"><span data-i18n="settings.sc_video_region">Grabar una zona</span></div>
+          <p class="hint" data-i18n="settings.video_keys_hint">Durante la grabación: F9 iniciar · F10 pausar/reanudar · F11 detener · Esc cerrar la barra.</p>
+        </div>
+        <h2 data-i18n="settings.video_quality">Calidad</h2>
+        <div class="card grid-2">
+          <div class="field"><label for="vid-resolution" data-i18n="settings.resolution">Resolución</label>
+            <select id="vid-resolution">
+              <option value="720p" data-i18n="settings.res_720">720p (HD)</option>
+              <option value="1080p" data-i18n="settings.res_1080">1080p (Full HD)</option>
+              <option value="native" data-i18n="settings.res_native">Nativa (monitor)</option>
+            </select></div>
+          <div class="field"><label for="vid-fps" data-i18n="settings.fps">Fotogramas por segundo</label>
+            <select id="vid-fps">
+              <option value="15" data-i18n="settings.fps_15">15 FPS (ligero)</option>
+              <option value="30" data-i18n="settings.fps_30">30 FPS (estándar)</option>
+              <option value="60" data-i18n="settings.fps_60">60 FPS (fluido)</option>
+            </select></div>
+          <div class="field"><label for="vid-bitrate" data-i18n="settings.bitrate">Calidad de compresión</label>
+            <select id="vid-bitrate">
+              <option value="low" data-i18n="settings.bitrate_low">Baja (1,5 Mbps)</option>
+              <option value="medium" data-i18n="settings.bitrate_medium">Media (4 Mbps)</option>
+              <option value="high" data-i18n="settings.bitrate_high">Alta (8 Mbps)</option>
+            </select></div>
+          <div class="field"><label for="vid-audio" data-i18n="settings.audio">Audio</label>
+            <select id="vid-audio">
+              <option value="none" data-i18n="settings.audio_none">Sin audio</option>
+              <option value="system" data-i18n="settings.audio_system">Audio del sistema</option>
+            </select></div>
+        </div>
+      </section>
+
+      <!-- COLORES -->
+      <section id="tab-colors" class="tab-panel">
+        <h1 data-i18n="settings.tab_colors">Colores</h1>
+        <p class="lead" data-i18n="settings.colors_lead">Paleta del editor y del recorte. Pon nombre a cada color para reconocerlo.</p>
+        <div class="card" id="colors-list"></div>
+        <button type="button" class="ghost" id="btn-add-color" data-i18n="settings.add_color">+ Añadir color</button>
+      </section>
+
+      <!-- REPORTAR -->
+      <section id="tab-report" class="tab-panel">
+        <h1 data-i18n="settings.tab_report">Reportar un problema</h1>
+        <p class="lead" data-i18n="report.lead">¿Algo no funciona? Cuéntanoslo sin tocar código: preparamos un correo para el desarrollador con tu descripción y las capturas que elijas.</p>
+        <div class="card">
+          <div class="field"><label for="rp-title" data-i18n="report.title">Resumen</label>
+            <input id="rp-title" type="text" maxlength="120" placeholder="Ej.: El recorte no se abre con Alt+S" data-i18n-placeholder="report.title_placeholder" /></div>
+          <div class="field"><label for="rp-desc" data-i18n="report.description">¿Qué pasó?</label>
+            <textarea id="rp-desc" rows="4" maxlength="5000" placeholder="Describe el problema y lo que esperabas que pasara." data-i18n-placeholder="report.description_placeholder"></textarea></div>
+          <div class="field"><label for="rp-steps" data-i18n="report.steps">Pasos para reproducirlo (opcional)</label>
+            <textarea id="rp-steps" rows="3" maxlength="5000" placeholder="1. Abro…&#10;2. Pulso…" data-i18n-placeholder="report.steps_placeholder"></textarea></div>
+          <div class="field"><label for="rp-contact" data-i18n="report.contact">Tu correo para responderte (opcional)</label>
+            <input id="rp-contact" type="email" maxlength="200" placeholder="tu@correo.com" /></div>
+          <div class="field">
+            <label data-i18n="report.attachments">Capturas adjuntas (máx. 5)</label>
+            <div class="attach-grid" id="rp-attachments"></div>
+            <div class="row-actions">
+              <button type="button" class="ghost" id="rp-add-file" data-i18n="report.add_image">+ Imagen del equipo</button>
+              <button type="button" class="ghost" id="rp-add-queue" data-i18n="report.add_from_queue">+ Desde la cola de capturas</button>
+              <input type="file" id="rp-file" accept="image/png,image/jpeg" multiple hidden />
+            </div>
+            <div class="queue-pick" id="rp-queue-pick" hidden></div>
+          </div>
+          <label class="switch-row"><input type="checkbox" id="rp-sysinfo" checked /><span data-i18n="report.include_system">Incluir versión de Klipex y del sistema operativo</span></label>
+        </div>
+        <div class="report-actions">
+          <button type="button" class="primary" id="rp-send" data-i18n="report.send">Preparar correo</button>
+          <span class="hint" data-i18n="report.how_it_works">Se abrirá tu programa de correo y la carpeta con las capturas para que las adjuntes.</span>
+        </div>
+        <div class="status" id="rp-status" role="status"></div>
+      </section>
+    </main>
   </div>
 
-  <div class="settings-scroll">
+  <footer class="footer">
+    <div id="status" class="status" role="status"></div>
+    <div class="footer-actions">
+      <button type="button" class="ghost" id="btn-reset" data-i18n="settings.reset_defaults">Restaurar predeterminados</button>
+      <button type="button" id="btn-cancel" data-i18n="common.cancel">Cancelar</button>
+      <button type="button" id="btn-save" class="primary" data-i18n="common.save">Guardar</button>
+    </div>
+  </footer>
 
-  <div id="tab-general" class="tab-panel active">
-    <div class="field">
-      <label class="title" for="lang-select" data-i18n="settings_language_label">Idioma</label>
-      <select id="lang-select">
-        <option value="es">Español</option>
-        <option value="en">English</option>
-        <option value="pt">Português</option>
-        <option value="de">Deutsch</option>
-      </select>
-    </div>
-
-    <div class="field">
-      <label class="title" for="font-select">Fuente de prueba (solo este modal)</label>
-      <select id="font-select">
-        <option value="Segoe UI, system-ui, sans-serif" style="font-family:'Segoe UI',sans-serif;">Segoe UI (Sistema)</option>
-        <option value="Inter, Segoe UI, sans-serif" style="font-family:'Inter',sans-serif;">Inter</option>
-        <option value="Cascadia Code, Consolas, monospace" style="font-family:'Cascadia Code',monospace;">Cascadia Code</option>
-        <option value="Consolas, monospace" style="font-family:'Consolas',monospace;">Consolas</option>
-        <option value="JetBrains Mono, Consolas, monospace" style="font-family:'JetBrains Mono',monospace;">JetBrains Mono</option>
-        <option value="Arial, Helvetica, sans-serif" style="font-family:Arial,sans-serif;">Arial</option>
-        <option value="Verdana, Geneva, sans-serif" style="font-family:Verdana,sans-serif;">Verdana</option>
-        <option value="Trebuchet MS, sans-serif" style="font-family:'Trebuchet MS',sans-serif;">Trebuchet MS</option>
-        <option value="Georgia, serif" style="font-family:Georgia,serif;">Georgia</option>
-        <option value="Courier New, monospace" style="font-family:'Courier New',monospace;">Courier New</option>
-      </select>
-    </div>
-
-    <div class="field">
-      <label class="title" data-i18n="settings_capture_options">Opciones al capturar</label>
-      <label class="check-row">
-        <input type="checkbox" id="opt-dimensions" />
-        <span data-i18n="settings_show_dimensions">Mostrar dimensiones (px) durante el recorte</span>
-      </label>
-      <label class="check-row">
-        <input type="checkbox" id="opt-crosshair" />
-        <span data-i18n="settings_show_crosshair">Mostrar guías de alineación</span>
-      </label>
-      <label class="check-row">
-        <input type="checkbox" id="opt-hide-toolbar" />
-        <span data-i18n="settings_hide_toolbar">Ocultar barra flotante al capturar</span>
-      </label>
-    </div>
-  </div>
-
-  <div id="tab-shortcuts" class="tab-panel">
-    <div class="field">
-      <label class="title" for="shortcut-input" data-i18n="settings_shortcut_label">Atajo de recorte</label>
-      <input id="shortcut-input" type="text" readonly />
-    </div>
-
-    <div class="field">
-      <label class="title" for="fullscreen-shortcut-input" data-i18n="settings_fullscreen_shortcut_label">Atajo de pantalla completa</label>
-      <input id="fullscreen-shortcut-input" type="text" readonly />
-    </div>
-
-    <div class="field">
-      <label class="title" for="queue-shortcut-input" data-i18n="settings_queue_shortcut_label">Atajo para enviar a cola</label>
-      <input id="queue-shortcut-input" type="text" readonly />
-      <div class="hint" data-i18n="settings_shortcut_hint">Haz clic y presiona la combinación (ej. Alt+S, Ctrl+Shift+S o Alt+LeftClick)</div>
-    </div>
-
-    <div class="field">
-      <label class="title">Atajos de herramientas</label>
-      <div class="tools-grid">
-        <div><label>Seleccionar</label><input id="tool-select" type="text" readonly /></div>
-        <div><label>Flecha</label><input id="tool-arrow" type="text" readonly /></div>
-        <div><label>Línea</label><input id="tool-line" type="text" readonly /></div>
-        <div><label>Recuadro</label><input id="tool-rect" type="text" readonly /></div>
-        <div><label>Lápiz</label><input id="tool-pen" type="text" readonly /></div>
-        <div><label>Resaltar</label><input id="tool-highlight" type="text" readonly /></div>
-        <div><label>Texto</label><input id="tool-text" type="text" readonly /></div>
-        <div><label>Numeración</label><input id="tool-step" type="text" readonly /></div>
-        <div><label>Opacar</label><input id="tool-blur" type="text" readonly /></div>
-      </div>
-    </div>
-  </div>
-
-  <div id="tab-colors" class="tab-panel">
-    <div class="field">
-      <label class="title">Colores predeterminados (Nombre + RGB)</label>
-      <div id="colors-list" style="display:flex; flex-direction:column; gap:8px;"></div>
-    </div>
-  </div>
-
-  <div id="tab-video" class="tab-panel">
-    <div class="field">
-      <label class="title" for="vid-resolution">Resolución</label>
-      <select id="vid-resolution">
-        <option value="720p">720p (HD)</option>
-        <option value="1080p">1080p (Full HD)</option>
-        <option value="native">Nativa (Monitor)</option>
-      </select>
-    </div>
-    <div class="field">
-      <label class="title" for="vid-fps">Cuadros por segundo (FPS)</label>
-      <select id="vid-fps">
-        <option value="15">15 FPS (Liviano)</option>
-        <option value="30">30 FPS (Estándar)</option>
-        <option value="60">60 FPS (Fluido)</option>
-      </select>
-    </div>
-    <div class="field">
-      <label class="title" for="vid-bitrate">Calidad / Bitrate</label>
-      <select id="vid-bitrate">
-        <option value="low">Baja (1.5 Mbps)</option>
-        <option value="medium">Media (4 Mbps)</option>
-        <option value="high">Alta (8 Mbps)</option>
-      </select>
-    </div>
-    <div class="field">
-      <label class="title" for="vid-audio">Audio</label>
-      <select id="vid-audio">
-        <option value="none">Sin audio</option>
-        <option value="system">Audio del sistema</option>
-      </select>
-    </div>
-    <div class="field">
-      <label class="title" for="video-screen-shortcut">Atajo grabar pantalla</label>
-      <input id="video-screen-shortcut" type="text" readonly />
-    </div>
-    <div class="field">
-      <label class="title" for="video-region-shortcut">Atajo grabar zona</label>
-      <input id="video-region-shortcut" type="text" readonly />
-    </div>
-  </div>
-
-  <div id="status" class="status"></div>
-  </div>
-
-  <div class="actions">
-    <button id="btn-cancel" data-i18n="settings_cancel">Cancelar</button>
-    <button id="btn-save" class="primary" data-i18n="settings_save">Guardar</button>
-  </div>
-
+  <script src="../shared/locales/es.js"></script>
+  <script src="../shared/locales/en.js"></script>
+  <script src="../shared/locales/pt.js"></script>
+  <script src="../shared/locales/de.js"></script>
   <script src="../shared/i18n.js"></script>
-  <script src="../shared/app-i18n.js"></script>
+  <script src="../shared/shortcuts.js"></script>
   <script src="./settings.js"></script>
 </body>
 </html>
