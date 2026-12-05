@@ -43,7 +43,7 @@ jobs:
       - name: Upload macOS artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: ScreenShot-macOS-v1
+          name: Klipex-macOS-v1
           path: |
             dist/*.dmg
             dist/*.zip

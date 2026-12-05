@@ -286,8 +286,8 @@ async function ensureMacScreenPermission() {
   const { response } = await dialog.showMessageBox({
     type: 'info',
     title: 'Permiso de Grabación de Pantalla requerido',
-    message: 'ScreenShot necesita permiso para capturar tu pantalla en macOS.',
-    detail: 'Abre Ajustes del Sistema → Privacidad y seguridad → Grabación de pantalla, activa ScreenShot y vuelve a intentarlo.',
+    message: 'Klipex necesita permiso para capturar tu pantalla en macOS.',
+    detail: 'Abre Ajustes del Sistema → Privacidad y seguridad → Grabación de pantalla, activa Klipex y vuelve a intentarlo.',
     buttons: ['Abrir Ajustes del Sistema', 'Cancelar'],
     defaultId: 0,
     cancelId: 1
@@ -627,7 +627,7 @@ app.on('will-quit', () => {
 });
 
 app.on('window-all-closed', () => {
-  // Keep ScreenShot alive in the System Tray across all platforms until explicit Quit.
+  // Keep Klipex alive in the System Tray across all platforms until explicit Quit.
 });
 
 // IPC Handlers

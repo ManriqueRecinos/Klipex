@@ -1,14 +1,14 @@
-# Contributing to ScreenShot
+# Contributing to Klipex
 
-¡Gracias por querer contribuir a **ScreenShot**!
+¡Gracias por querer contribuir a **Klipex**!
 
 ## Pasos para contribuir (Fork & Pull Request)
 
 1. Haz un **Fork** de este repositorio en GitHub.
 2. Clona tu fork localmente:
    ```bash
-   git clone https://github.com/<tu-usuario>/ScreenShot.git
-   cd ScreenShot
+   git clone https://github.com/<tu-usuario>/Klipex.git
+   cd Klipex
    ```
 3. Crea una rama descriptiva para tu cambio:
    ```bash

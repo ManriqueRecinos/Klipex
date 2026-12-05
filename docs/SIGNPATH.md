@@ -1,6 +1,6 @@
 # Guía Breve: Firma Digital Gratuita con SignPath Foundation
 
-**ScreenShot** ya tiene su instalador (`build/installer.iss`) y su pipeline de GitHub Actions (`.github/workflows/release.yml`) preparados para aplicar firma Authenticode con sello de tiempo RFC 3161 mediante [**SignPath Foundation**](https://about.signpath.io/product/open-source), que otorga certificados gratuitos de código a proyectos open-source verificables.
+**Klipex** ya tiene su instalador (`build/installer.iss`) y su pipeline de GitHub Actions (`.github/workflows/release.yml`) preparados para aplicar firma Authenticode con sello de tiempo RFC 3161 mediante [**SignPath Foundation**](https://about.signpath.io/product/open-source), que otorga certificados gratuitos de código a proyectos open-source verificables.
 
 ---
 
@@ -14,13 +14,13 @@
 ## 2. Pasos para solicitar la firma en SignPath Foundation
 
 1. **Crear solicitud Open Source**:
-   - Ingresa a https://signpath.org/ y completa el formulario *Apply for a free Open Source account* indicando el repositorio `https://github.com/ManriqueRecinos/ScreenShot`.
+   - Ingresa a https://signpath.org/ y completa el formulario *Apply for a free Open Source account* indicando el repositorio `https://github.com/ManriqueRecinos/Klipex`.
 2. **Agregar el aviso de atribución en `README.md`** *(cuando sea aprobado)*:
    - SignPath pide añadir una línea en el README:
      > *Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).*
 3. **Configurar el proyecto en el panel de SignPath**:
    - Crea el proyecto con slug `screenshot` conectado a tu repositorio de GitHub y al workflow `.github/workflows/release.yml`.
-   - Define una *Artifact Configuration* que firme tanto los `.exe` internos de `ScreenShot-Setup.exe` (Inno Setup es soportado nativamente por SignPath para inspección y firma profunda) como `ScreenShot-Portable.exe`, con sello de tiempo habilitado.
+   - Define una *Artifact Configuration* que firme tanto los `.exe` internos de `Klipex-Setup.exe` (Inno Setup es soportado nativamente por SignPath para inspección y firma profunda) como `Klipex-Portable.exe`, con sello de tiempo habilitado.
    - Crea la política de firma `release-signing` restringida a tags `v*` de la rama `main`.
 4. **Activar el paso en GitHub**:
    - En tu repositorio de GitHub ve a **Settings → Secrets and variables → Actions**:
@@ -34,4 +34,4 @@ Si en algún momento cuentas con un archivo `.pfx` propio, basta con definir dos
 - `WINDOWS_PFX_BASE64` (el archivo `.pfx` codificado en Base64)
 - `WINDOWS_PFX_PASSWORD` (su contraseña)
 
-El workflow aplicará automáticamente `signtool.exe` con servidor de sello de tiempo `http://timestamp.digicert.com` (`SHA-256`) tanto al desinstalador como a `ScreenShot-Setup.exe`.
+El workflow aplicará automáticamente `signtool.exe` con servidor de sello de tiempo `http://timestamp.digicert.com` (`SHA-256`) tanto al desinstalador como a `Klipex-Setup.exe`.

@@ -1,7 +1,7 @@
 {
   "name": "screenshot-rec",
   "version": "1.0.1",
-  "description": "Aplicación de escritorio estilo ScreenRec para capturas de pantalla y anotaciones rápidas",
+  "description": "Klipex: aplicación de escritorio open source para capturar, anotar, grabar y pegar capturas de pantalla",
   "author": "ManriqueRecinos <manrique.recinos23@gmail.com>",
   "main": "src/main.js",
   "scripts": {
@@ -63,16 +63,6 @@
         "portable"
       ]
     },
-    "nsis": {
-      "oneClick": false,
-      "perMachine": false,
-      "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": true,
-      "createStartMenuShortcut": true,
-      "shortcutName": "ScreenShot",
-      "runAfterFinish": true,
-      "artifactName": "ScreenShot-Setup.${ext}"
-    },
     "portable": {
       "artifactName": "Klipex-Portable.${ext}"
     },
@@ -93,7 +83,7 @@
       "entitlements": "build/entitlements.mac.plist",
       "entitlementsInherit": "build/entitlements.mac.plist",
       "extendInfo": {
-        "NSScreenCaptureUsageDescription": "ScreenShot necesita permiso para capturar tu pantalla y permitirte hacer anotaciones."
+        "NSScreenCaptureUsageDescription": "Klipex necesita permiso para capturar tu pantalla y permitirte hacer anotaciones."
       },
       "target": [
         {
@@ -112,5 +102,9 @@
         }
       ]
     }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ManriqueRecinos/Klipex.git"
   }
 }

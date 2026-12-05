@@ -8,10 +8,10 @@
 
 ## Electron & Binary Hardening (Anti-Tampering / Anti-Backdoor)
 
-ScreenShot applies defense-in-depth across its packaged executable, IPC layer, renderer views, update checker, and CI/CD pipeline:
+Klipex applies defense-in-depth across its packaged executable, IPC layer, renderer views, update checker, and CI/CD pipeline:
 
 1. **Electron Fuses (`build.electronFuses` in `package.json`)**:
-   - `runAsNode: false` — Prevents external processes from abusing `ScreenShot.exe` as a Node.js interpreter via `ELECTRON_RUN_AS_NODE` (anti-LOLBin).
+   - `runAsNode: false` — Prevents external processes from abusing `Klipex.exe` as a Node.js interpreter via `ELECTRON_RUN_AS_NODE` (anti-LOLBin).
    - `enableNodeOptionsEnvironmentVariable: false` — Blocks code injection through `NODE_OPTIONS` or `NODE_EXTRA_CA_CERTS`.
    - `enableNodeCliInspectArguments: false` — Disables `--inspect` / `--inspect-brk` memory debugging in packaged builds.
    - `onlyLoadAppFromAsar: true` & `enableEmbeddedAsarIntegrityValidation: true` — Validates the embedded cryptographic integrity hash of `resources/app.asar` on startup and ignores loose `resources/app` folders, preventing local tampering in user-writable directories.
@@ -26,7 +26,7 @@ ScreenShot applies defense-in-depth across its packaged executable, IPC layer, r
 
 3. **Zero-Telemetry & Verified Updates (`src/updater.js`)**:
    - Automatic background update checks are **disabled by default** (`autoCheckUpdates: false`) — zero unsolicited network traffic on startup.
-   - Update checks only query `https://api.github.com/repos/ManriqueRecinos/ScreenShot/releases/latest` and only accept asset URLs under `https://github.com/ManriqueRecinos/ScreenShot/releases/download/`.
+   - Update checks only query `https://api.github.com/repos/ManriqueRecinos/Klipex/releases/latest` and only accept asset URLs under `https://github.com/ManriqueRecinos/Klipex/releases/download/`.
    - Downloaded installers are written with exclusive creation (`wx`, `0o600`) inside the user's private profile directory, verified against `SHA256SUMS.txt` before use, and **never** executed silently (`/SILENT` is not used — the user explicitly reviews the verified SHA-256 hash and walks through the visible installer wizard).
 
 4. **CI/CD Supply Chain Protections (`.github/workflows/`)**:
@@ -37,4 +37,4 @@ ScreenShot applies defense-in-depth across its packaged executable, IPC layer, r
 ## Reporting a Vulnerability
 
 If you discover a security vulnerability, please **do not** open a public issue.
-Report it privately via [GitHub Security Advisories](https://github.com/ManriqueRecinos/ScreenShot/security/advisories/new) or email `manrique.recinos23@gmail.com`.
+Report it privately via [GitHub Security Advisories](https://github.com/ManriqueRecinos/Klipex/security/advisories/new) or email `manrique.recinos23@gmail.com`.

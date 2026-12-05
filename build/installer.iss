@@ -1,5 +1,5 @@
 ﻿; =============================================================================
-; ScreenShot — Script oficial de instalación para Windows 10/11 (64 bits)
+; Klipex — Script oficial de instalación para Windows 10/11 (64 bits)
 ; Herramienta: Inno Setup 6 (https://jrsoftware.org/isinfo.php)
 ; Licencia del proyecto: MIT
 ; =============================================================================
@@ -13,8 +13,8 @@
 #endif
 
 #define MyAppPublisher "ManriqueRecinos"
-#define MyAppURL "https://github.com/ManriqueRecinos/Klipex-Captura-edita-y-pega."
-#define MyAppReleasesURL "https://github.com/ManriqueRecinos/Klipex-Captura-edita-y-pega./releases/latest"
+#define MyAppURL "https://github.com/ManriqueRecinos/Klipex"
+#define MyAppReleasesURL "https://github.com/ManriqueRecinos/Klipex/releases/latest"
 #define MyAppExeName "Klipex.exe"
 #define MyUnpackedDir "..\dist\win-unpacked"
 

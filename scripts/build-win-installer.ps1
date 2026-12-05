@@ -1,5 +1,5 @@
 #!/usr/bin/env pwsh
-# Compila la aplicación Electron desempaquetada + Portable, empaqueta ScreenShot-Setup.exe con Inno Setup 6 y genera SHA256SUMS.txt
+# Compila la aplicación Electron desempaquetada + Portable, empaqueta Klipex-Setup.exe con Inno Setup 6 y genera SHA256SUMS.txt
 # Endurecido: no ejecuta comandos dinámicos desde variables de entorno arbitrarias.
 $ErrorActionPreference = 'Stop'
 
@@ -35,7 +35,7 @@ function Find-WindowsKitSigntool {
 if ($env:WINDOWS_PFX_PATH -and $env:WINDOWS_PFX_PASSWORD -and (Test-Path -LiteralPath $env:WINDOWS_PFX_PATH -PathType Leaf)) {
     $signtoolPath = Find-WindowsKitSigntool
     if ($signtoolPath) {
-        Write-Host "    Firmando ScreenShot.exe y ScreenShot-Portable.exe con Windows SDK signtool.exe..." -ForegroundColor Green
+        Write-Host "    Firmando Klipex.exe y Klipex-Portable.exe con Windows SDK signtool.exe..." -ForegroundColor Green
         & $signtoolPath sign /f $env:WINDOWS_PFX_PATH /p $env:WINDOWS_PFX_PASSWORD /tr "http://timestamp.digicert.com" /td sha256 /fd sha256 (Join-Path $RepoRoot "dist\win-unpacked\Klipex.exe")
         & $signtoolPath sign /f $env:WINDOWS_PFX_PATH /p $env:WINDOWS_PFX_PASSWORD /tr "http://timestamp.digicert.com" /td sha256 /fd sha256 (Join-Path $RepoRoot "dist\Klipex-Portable.exe")
     }
@@ -52,11 +52,11 @@ $isccPath = $isccCandidates | Where-Object { Test-Path -LiteralPath $_ -PathType
 
 if (-not $isccPath) {
     Write-Warning "ISCC.exe (Inno Setup 6) no está instalado en rutas estándar. Instálalo con: winget install JRSoftware.InnoSetup"
-    Write-Warning "Se generó dist\win-unpacked y dist\ScreenShot-Portable.exe correctamente."
+    Write-Warning "Se generó dist\win-unpacked y dist\Klipex-Portable.exe correctamente."
     exit 0
 }
 
-Write-Host "==> 3/4 Compilando instalador ScreenShot-Setup.exe con Inno Setup 6 ($isccPath)..." -ForegroundColor Cyan
+Write-Host "==> 3/4 Compilando instalador Klipex-Setup.exe con Inno Setup 6 ($isccPath)..." -ForegroundColor Cyan
 & $isccPath "/DMyAppVersion=$version" (Join-Path $RepoRoot "build\installer.iss")
 if ($LASTEXITCODE -ne 0) {
     throw "ISCC.exe falló con código $LASTEXITCODE"
@@ -65,7 +65,7 @@ if ($LASTEXITCODE -ne 0) {
 if ($env:WINDOWS_PFX_PATH -and $env:WINDOWS_PFX_PASSWORD -and (Test-Path -LiteralPath $env:WINDOWS_PFX_PATH -PathType Leaf)) {
     $signtoolPath = Find-WindowsKitSigntool
     if ($signtoolPath) {
-        Write-Host "    Aplicando firma Authenticode + Timestamp RFC 3161 a ScreenShot-Setup.exe..." -ForegroundColor Green
+        Write-Host "    Aplicando firma Authenticode + Timestamp RFC 3161 a Klipex-Setup.exe..." -ForegroundColor Green
         & $signtoolPath sign /f $env:WINDOWS_PFX_PATH /p $env:WINDOWS_PFX_PASSWORD /tr "http://timestamp.digicert.com" /td sha256 /fd sha256 (Join-Path $RepoRoot "dist\Klipex-Setup.exe")
     }
 }
