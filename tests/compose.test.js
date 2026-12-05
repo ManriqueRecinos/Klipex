@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const C = require('../src/renderer/shared/image-compose');
+const C = require('../src/shared/image-compose');
 
 const measure = (t) => t.length * 10; // 10 px por carácter
 

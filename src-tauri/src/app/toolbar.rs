@@ -1,0 +1,121 @@
+//! Barra flotante: posición en el borde derecho del monitor principal y visibilidad.
+
+use crate::prelude::*;
+use std::sync::atomic::AtomicU32;
+
+/// Ancho y alto (px lógicos) que pide la vista: la barra completa o contraída en un botón.
+static WIDTH: AtomicU32 = AtomicU32::new(46);
+static HEIGHT: AtomicU32 = AtomicU32::new(400);
+const MARGIN: f64 = 16.0;
+/// Las peticiones de tamaño llegan en paralelo: se aplican de una en una.
+static RESIZING: Mutex<()> = Mutex::new(());
+
+/// Fija el tamaño exacto de la ventana (Windows impone un mínimo a las ventanas sin marco).
+fn set_exact_size(win: &WebviewWindow, w: i32, h: i32) {
+    let size = PhysicalSize::new(w.max(1) as u32, h.max(1) as u32);
+    let _ = win.set_min_size(None::<PhysicalSize<u32>>);
+    let _ = win.set_max_size(None::<PhysicalSize<u32>>);
+    let _ = win.set_size(size);
+    let _ = win.set_min_size(Some(size));
+    let _ = win.set_max_size(Some(size));
+}
+
+/// Crea la barra flotante (oculta si `show` es false).
+pub(crate) fn create_toolbar(app: &AppHandle, show: bool) {
+    if app.get_webview_window("toolbar").is_some() {
+        if show {
+            focus(app, "toolbar");
+        }
+        return;
+    }
+    let mut spec = WinSpec::new("toolbar", 46.0, 400.0);
+    spec.frameless = true;
+    spec.transparent = true;
+    spec.on_top = true;
+    spec.resizable = false;
+    spec.skip_taskbar = true;
+    spec.visible = show;
+    let Ok(win) = open_window(app, "toolbar", spec, "") else { return };
+    place_toolbar(&win);
+}
+
+/// Tamaño en píxeles físicos del monitor, limitado a su área de trabajo.
+fn physical_size(s: f64, wa_h: i32) -> (i32, i32) {
+    let w = (WIDTH.load(Ordering::Relaxed) as f64 * s).round() as i32;
+    let h = ((HEIGHT.load(Ordering::Relaxed) as f64 * s).round() as i32).min(wa_h - 2 * (MARGIN * s) as i32);
+    (w, h)
+}
+
+/// Coloca la barra centrada en el borde derecho del área de trabajo del monitor principal.
+/// Primero se mueve al monitor (Windows reajusta el tamaño al cambiar de escala) y después
+/// se fijan tamaño y posición en píxeles físicos de ese monitor.
+fn place_toolbar(win: &WebviewWindow) {
+    let Ok(Some(m)) = win.primary_monitor() else { return };
+    let wa = m.work_area();
+    let s = m.scale_factor();
+    let _ = win.set_position(PhysicalPosition::new(wa.position.x + (wa.size.width as i32) / 2, wa.position.y + (wa.size.height as i32) / 2));
+    let (w, h) = physical_size(s, wa.size.height as i32);
+    set_exact_size(win, w, h);
+    let x = wa.position.x + wa.size.width as i32 - w - (MARGIN * s).round() as i32;
+    let y = wa.position.y + (wa.size.height as i32 - h) / 2;
+    let _ = win.set_position(PhysicalPosition::new(x, y));
+}
+
+/// La vista pide otro tamaño (px lógicos): se redimensiona manteniendo el borde derecho y el
+/// centro vertical, así al abrir o contraer la barra no "salta" aunque el usuario la haya movido.
+pub(crate) fn resize_toolbar(win: &WebviewWindow, width: u32, height: u32) {
+    let _guard = RESIZING.lock().unwrap_or_else(|e| e.into_inner());
+    WIDTH.store(width.clamp(24, 80), Ordering::Relaxed);
+    HEIGHT.store(height.clamp(24, 800), Ordering::Relaxed);
+    let (Ok(pos), Ok(size), Ok(Some(m))) = (win.outer_position(), win.outer_size(), win.current_monitor()) else { return };
+    let wa = m.work_area();
+    let (w, h) = physical_size(m.scale_factor(), wa.size.height as i32);
+    let right = pos.x + size.width as i32;
+    let center = pos.y + size.height as i32 / 2;
+    let top = (center - h / 2).clamp(wa.position.y, wa.position.y + wa.size.height as i32 - h);
+    set_exact_size(win, w, h);
+    let _ = win.set_position(PhysicalPosition::new(right - w, top));
+}
+
+/// Muestra la barra (recolocada) o la crea si no existe.
+pub(crate) fn show_toolbar(app: &AppHandle) {
+    match app.get_webview_window("toolbar") {
+        Some(w) => {
+            place_toolbar(&w);
+            let _ = w.show();
+            let _ = w.set_focus();
+        }
+        None => create_toolbar(app, true),
+    }
+}
+
+/// Muestra u oculta la barra (clic en la bandeja).
+pub(crate) fn toggle_toolbar(app: &AppHandle) {
+    match app.get_webview_window("toolbar") {
+        Some(w) if w.is_visible().unwrap_or(false) => {
+            let _ = w.hide();
+        }
+        _ => show_toolbar(app),
+    }
+}
+
+/// Ejecuta `task` con la barra oculta (si el ajuste lo pide) y la restaura después.
+pub(crate) async fn while_toolbar_hidden<T>(app: &AppHandle, settle_ms: u64, task: impl FnOnce() -> T) -> T {
+    let hide_opt = state(app).settings.lock().unwrap().state["captureOptions"]["hideToolbarOnCapture"].as_bool().unwrap_or(true);
+    let win = app.get_webview_window("toolbar").filter(|w| w.is_visible().unwrap_or(false));
+    let hidden = match (&win, hide_opt) {
+        (Some(w), true) => {
+            let _ = w.hide();
+            tokio_sleep(settle_ms).await;
+            true
+        }
+        _ => false,
+    };
+    let out = task();
+    if hidden {
+        if let Some(w) = app.get_webview_window("toolbar") {
+            let _ = w.show();
+        }
+    }
+    out
+}

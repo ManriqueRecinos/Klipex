@@ -8,7 +8,7 @@
 
 ## Application Hardening
 
-Klipex is a [Tauri 2](https://tauri.app) app: a Rust main process (`src-tauri/`) and plain HTML/JS views (`src/renderer/`) embedded in the executable.
+Klipex is a [Tauri 2](https://tauri.app) app: a Rust main process (`src-tauri/`) and plain HTML/JS views (`src/`) embedded in the executable.
 
 1. **Minimal native surface**:
    - The views only reach Rust through two commands (`ipc_send` / `ipc_invoke`) and one binary command for video export. Each channel validates its arguments and can be restricted to specific windows (`require_from` in `src-tauri/src/lib.rs`).

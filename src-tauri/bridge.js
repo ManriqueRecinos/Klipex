@@ -1,7 +1,7 @@
 /*
  * Puente entre las vistas y Rust: expone window.electronAPI (nombre histórico) sobre el IPC de Tauri.
  * Se inyecta como initialization_script en cada ventana, antes que las vistas.
- * Las vistas de src/renderer solo usan esta interfaz.
+ * Las vistas de src solo usan esta interfaz.
  *
  *  - send(canal, ...args)   → comando Rust `ipc_send`   (sin respuesta)
  *  - invoke(canal, ...args) → comando Rust `ipc_invoke` (Promise)
@@ -75,6 +75,7 @@
     triggerFullScreen: send('trigger-fullscreen'),
     checkForUpdates: send('check-updates'),
     minimizeToolbar: send('minimize-toolbar'),
+    resizeToolbar: (width, height) => send('toolbar:resize')(Number(width), Number(height)),
     quitApp: send('quit-app'),
 
     closeEditor: send('close-editor'),

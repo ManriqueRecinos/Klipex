@@ -3,11 +3,11 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 
-const S = require('../src/renderer/shared/shortcuts');
-const T = require('../src/renderer/shared/timecode');
-const CATALOGS = Object.fromEntries(['es', 'en', 'pt', 'de'].map((l) => [l, require(`../src/renderer/shared/locales/${l}`)]));
+const S = require('../src/shared/shortcuts');
+const T = require('../src/shared/timecode');
+const CATALOGS = Object.fromEntries(['es', 'en', 'pt', 'de'].map((l) => [l, require(`../src/shared/locales/${l}`)]));
 
-const RENDERER = path.join(__dirname, '..', 'src', 'renderer');
+const RENDERER = path.join(__dirname, '..', 'src');
 
 function walk(dir, ext, out = []) {
   for (const name of fs.readdirSync(dir)) {

@@ -1,6 +1,6 @@
 ﻿const test = require('node:test');
 const assert = require('node:assert/strict');
-const sel = require('../src/renderer/shared/ocr-selection');
+const sel = require('../src/shared/ocr-selection');
 
 // Salida ya normalizada (la normalización del OCR vive en src-tauri/src/native.rs).
 const RAW = {

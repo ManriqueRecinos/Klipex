@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none';" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Klipex</title>
+  <link rel="stylesheet" href="editor.css" />
+  <link rel="stylesheet" href="../shared/ocr-overlay.css" />
+</head>
+<body>
+  <div class="titlebar">
+    <div class="titlebar-left">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span>Klipex <small id="app-version" style="opacity:0.7;font-weight:400;"></small></span>
+      </div>
+      <nav class="menubar">
+        <div class="menu-item">
+          <button class="menu-trigger" data-i18n="editor.archivo">Archivo</button>
+          <div class="menu-dropdown">
+            <button id="menu-copy"><span data-i18n="editor.copiar_al_portapapeles">Copiar al portapapeles</span> <span>Ctrl+C</span></button>
+            <button id="menu-save"><span data-i18n="editor.guardar_como_png">Guardar como PNG</span> <span>Ctrl+S</span></button>
+            <hr />
+            <button id="menu-close"><span data-i18n="editor.cerrar_editor">Cerrar editor</span> <span>Esc</span></button>
+          </div>
+        </div>
+        <div class="menu-item">
+          <button class="menu-trigger" data-i18n="editor.edicion">Edición</button>
+          <div class="menu-dropdown">
+            <button id="menu-undo"><span data-i18n="editor.deshacer">Deshacer</span> <span>Ctrl+Z</span></button>
+            <button id="menu-redo"><span data-i18n="editor.rehacer">Rehacer</span> <span>Ctrl+Y</span></button>
+            <hr />
+            <button id="menu-clear" data-i18n="editor.limpiar_todo">Limpiar todo</button>
+          </div>
+        </div>
+        <div class="menu-item">
+          <button class="menu-trigger" data-i18n="editor.configuracion">Configuración</button>
+          <div class="menu-dropdown">
+            <button id="menu-shortcuts" data-i18n="editor.capturas">Capturas</button>
+            <button id="menu-video-cfg" data-i18n="editor.video">Video</button>
+            <button id="menu-colors" data-i18n="editor.colores">Colores</button>
+            <button id="menu-general-cfg" data-i18n="editor.idioma_y_general">Idioma y general</button>
+            <hr />
+            <button id="menu-check-updates" data-i18n="editor.buscar_actualizaciones">Buscar actualizaciones...</button>
+          </div>
+        </div>
+      </nav>
+    </div>
+    <div class="titlebar-drag"></div>
+    <div class="window-controls">
+      <button id="win-min" class="win-btn" title="Minimizar" data-i18n-title="editor.minimizar">—</button>
+      <button id="win-max" class="win-btn" title="Maximizar / Restaurar" data-i18n-title="editor.maximizar_restaurar">▢</button>
+      <button id="win-close" class="win-btn danger" title="Cerrar" data-i18n-title="editor.cerrar">✕</button>
+    </div>
+  </div>
+
+  <header class="topbar">
+    <div class="tools-group" role="toolbar" aria-label="Herramientas de anotación" data-i18n-aria-label="editor.herramientas_de_anotacion">
+      <button class="tool-btn" data-tool="select" title="Seleccionar y editar (V)" data-i18n-title="editor.seleccionar_y_editar_v">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 3l7.07 16.97 2.51-7.39 7.39-2.51L3 3z"/>
+        </svg>
+        <span data-i18n="editor.seleccionar">Seleccionar</span>
+      </button>
+
+      <button class="tool-btn active" data-tool="arrow" title="Flecha" data-i18n-title="editor.flecha">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="5" y1="19" x2="19" y2="5"/>
+          <polyline points="9 5 19 5 19 15"/>
+        </svg>
+        <span data-i18n="editor.flecha">Flecha</span>
+      </button>
+
+      <button class="tool-btn" data-tool="line" title="Línea" data-i18n-title="editor.linea">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="4" y1="20" x2="20" y2="4"/>
+        </svg>
+        <span data-i18n="editor.linea">Línea</span>
+      </button>
+
+      <button class="tool-btn" data-tool="rect" title="Rectángulo" data-i18n-title="editor.rectangulo">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/>
+        </svg>
+        <span data-i18n="editor.recuadro">Recuadro</span>
+      </button>
+
+      <button class="tool-btn" data-tool="pen" title="Lápiz libre" data-i18n-title="editor.lapiz_libre">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 19l7-7 3 3-7 7-3-3z"/>
+          <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/>
+        </svg>
+        <span data-i18n="editor.lapiz">Lápiz</span>
+      </button>
+
+      <button class="tool-btn" data-tool="highlighter" title="Resaltador" data-i18n-title="editor.resaltador">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M9 11l-6 6v3h9l3-3"/>
+          <path d="M22 12l-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/>
+        </svg>
+        <span data-i18n="editor.resaltar">Resaltar</span>
+      </button>
+
+      <button class="tool-btn" data-tool="text" title="Texto" data-i18n-title="editor.texto">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="4 7 4 4 20 4 20 7"/>
+          <line x1="9" y1="20" x2="15" y2="20"/>
+          <line x1="12" y1="4" x2="12" y2="20"/>
+        </svg>
+        <span data-i18n="editor.texto">Texto</span>
+      </button>
+
+      <button class="tool-btn" data-tool="step" title="Numeración (1, 2, 3...)" data-i18n-title="editor.numeracion_1_2_3">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="9"/>
+          <path d="M11 8h1v8"/>
+        </svg>
+        <span>1,2,3</span>
+      </button>
+
+      <button class="tool-btn" data-tool="blur" title="Opacar / Máscara" data-i18n-title="editor.opacar_mascara">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="18" height="18" rx="2"/>
+          <path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>
+        </svg>
+        <span data-i18n="editor.opacar">Opacar</span>
+      </button>
+    </div>
+
+    <div class="style-group">
+      <div class="colors" id="color-palette" title="Color" data-i18n-title="editor.color">
+        <button class="color-dot active" data-color="#3499cb" style="background:#3499cb" aria-label="Azul Principal" data-i18n-aria-label="editor.azul_principal"></button>
+        <button class="color-dot" data-color="#89c0dc" style="background:#89c0dc" aria-label="Celeste" data-i18n-aria-label="editor.celeste"></button>
+        <button class="color-dot" data-color="#d9eaf2" style="background:#d9eaf2" aria-label="Hielo" data-i18n-aria-label="editor.hielo"></button>
+        <button class="color-dot" data-color="#ef4444" style="background:#ef4444" aria-label="Rojo" data-i18n-aria-label="editor.rojo"></button>
+        <button class="color-dot" data-color="#facc15" style="background:#facc15" aria-label="Amarillo" data-i18n-aria-label="editor.amarillo"></button>
+        <button class="color-dot" data-color="#081f2b" style="background:#081f2b" aria-label="Oscuro" data-i18n-aria-label="editor.oscuro"></button>
+        <input type="color" id="editor-rgb-picker" value="#3499cb" title="Color RGB personalizado" style="width:22px; height:22px; padding:0; border:1px solid var(--color-shades-400); border-radius:4px; background:transparent; cursor:pointer;"  data-i18n-title="editor.color_rgb_personalizado"/>
+      </div>
+
+      <label class="stroke-control" title="Grosor" data-i18n-title="editor.grosor">
+        <span data-i18n="editor.grosor">Grosor</span>
+        <input id="stroke-width" type="range" min="2" max="16" value="4" />
+      </label>
+    </div>
+
+    <div class="actions-group">
+      <button id="btn-undo" class="action-btn" title="Deshacer (Ctrl+Z)" data-i18n-title="editor.deshacer_ctrl_z" data-i18n="editor.deshacer">Deshacer</button>
+      <button id="btn-clear" class="action-btn" title="Limpiar anotaciones" data-i18n-title="editor.limpiar_anotaciones" data-i18n="editor.limpiar">Limpiar</button>
+      <button id="btn-design" class="action-btn" aria-pressed="false" title="Marco y leyenda" data-i18n-title="editor.design_title" data-i18n="editor.design">Diseño</button>
+      <button id="btn-ocr" class="action-btn" title="Seleccionar y copiar texto (OCR)" data-i18n-title="editor.seleccionar_y_copiar_texto_ocr" data-i18n="editor.ocr">OCR</button>
+      <button id="btn-copy" class="action-btn primary" title="Copiar al portapapeles (Ctrl+C)" data-i18n-title="editor.copiar_al_portapapeles_ctrl_c" data-i18n="editor.copiar">Copiar</button>
+      <button id="btn-save" class="action-btn success" title="Guardar como PNG (Ctrl+S)" data-i18n-title="editor.guardar_como_png_ctrl_s" data-i18n="editor.guardar_png">Guardar PNG</button>
+    </div>
+  </header>
+
+  <div class="editor-body">
+  <main class="canvas-stage" id="canvas-stage">
+    <div class="frame-preview" id="frame-preview">
+      <div class="canvas-wrapper" id="canvas-wrapper">
+        <canvas id="editor-canvas"></canvas>
+        <textarea id="text-input" rows="1" class="floating-text-input hidden" placeholder="Escribe y presiona Enter..."  data-i18n-placeholder="editor.escribe_y_presiona_enter"></textarea>
+      </div>
+      <ol class="legend-preview hidden" id="legend-preview"></ol>
+    </div>
+  </main>
+
+  <!-- Panel de diseño: marco decorativo y leyenda de pasos (se aplican al copiar y guardar). -->
+  <aside class="design-panel hidden" id="design-panel" aria-label="Diseño" data-i18n-aria-label="editor.design">
+    <section>
+      <label class="dp-switch"><input type="checkbox" id="dp-frame" /> <span data-i18n="editor.frame">Marco decorativo</span></label>
+      <div class="dp-group" id="dp-frame-opts">
+        <div class="dp-label" data-i18n="editor.background">Fondo</div>
+        <div class="dp-swatches" id="dp-backgrounds"></div>
+        <label class="dp-row"><span data-i18n="editor.margin">Margen</span><input type="range" id="dp-padding" min="0" max="30" step="1" /><output id="dp-padding-out"></output></label>
+        <label class="dp-row"><span data-i18n="editor.corners">Esquinas</span><input type="range" id="dp-radius" min="0" max="64" step="2" /><output id="dp-radius-out"></output></label>
+        <label class="dp-switch"><input type="checkbox" id="dp-shadow" /> <span data-i18n="editor.shadow">Sombra</span></label>
+      </div>
+    </section>
+    <section>
+      <label class="dp-switch"><input type="checkbox" id="dp-legend" /> <span data-i18n="editor.legend">Leyenda de pasos</span></label>
+      <div class="dp-group" id="dp-legend-opts">
+        <div class="dp-seg" role="group">
+          <button type="button" data-pos="right" data-i18n="editor.legend_right">Derecha</button>
+          <button type="button" data-pos="bottom" data-i18n="editor.legend_bottom">Abajo</button>
+        </div>
+        <div class="dp-seg" role="group">
+          <button type="button" data-theme="light" data-i18n="editor.legend_light">Claro</button>
+          <button type="button" data-theme="dark" data-i18n="editor.legend_dark">Oscuro</button>
+        </div>
+      </div>
+      <div class="dp-label" data-i18n="editor.steps">Pasos</div>
+      <ol class="dp-steps" id="dp-steps"></ol>
+      <p class="dp-hint" id="dp-steps-empty" data-i18n="editor.steps_empty">Usa la herramienta de numeración para añadir pasos y descríbelos aquí.</p>
+    </section>
+    <p class="dp-hint" data-i18n="editor.design_hint">El marco y la leyenda se incluyen al copiar y al guardar.</p>
+  </aside>
+  </div>
+
+  <section id="queue-bar" class="queue-bar hidden" aria-label="Cola de capturas en memoria" data-i18n-aria-label="editor.cola_de_capturas_en_memoria">
+    <div class="queue-label"><span data-i18n="editor.cola">Cola</span> (<span id="queue-count">0</span>)</div>
+    <div id="queue-list" class="queue-list"></div>
+    <button id="btn-queue-clear" class="queue-clear-btn" title="Vaciar cola" data-i18n-title="editor.vaciar_cola" data-i18n="editor.limpiar_cola">Limpiar cola</button>
+  </section>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <div class="editor-queue-hotspot"></div>
+  <div id="editor-queue-drawer" class="editor-queue-drawer empty"></div>
+  <script src="../shared/locales/es.js"></script>
+  <script src="../shared/locales/en.js"></script>
+  <script src="../shared/locales/pt.js"></script>
+  <script src="../shared/locales/de.js"></script>
+  <script src="../shared/i18n.js"></script>
+
+  <script src="../shared/image-compose.js"></script>
+  <script src="../shared/multiline-text.js"></script>
+  <script src="editor.js"></script>
+  <script src="./editor-design.js"></script>
+  <script src="../shared/ocr-selection.js"></script>
+  <script src="../shared/ocr-overlay.js"></script>
+  <script src="./editor-shell.js"></script>
+</body>
+</html>

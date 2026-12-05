@@ -1,5 +1,13 @@
 # Notas de la Versión — Klipex
 
+## Versión `1.0.1` (2026-12-05)
+
+- **Texto en varias líneas**: en el recorte y en el editor, **Ctrl + Enter** o **Shift + Enter** hacen un salto de línea (dos seguidos, un párrafo); **Enter** confirma el texto y **Esc** lo cancela.
+- **Barra lateral más compacta**: ajusta su altura al contenido, sin espacio vacío bajo Minimizar y Salir.
+- **Barra contraíble**: el nuevo botón **›** la recoge en un botón pequeño en el borde de la pantalla. Al pasar el mouse por encima se abre y, con un clic, queda abierta. Klipex recuerda tu elección.
+- Código del proceso principal reorganizado por capas (`app`, `features`, `core`) y vistas en `src/`.
+- Primera actualización que se instala con **parche delta**: desde 1.0.0 solo se descargan los cambios.
+
 ## Versión `1.0.0` (2026-12-05)
 
 Primera versión estable de **Klipex | Captura, edita y pega**, lista para producción en **Windows 10/11 (64 bits)**, **macOS** y **Linux**.
@@ -60,7 +68,7 @@ Primera versión estable de **Klipex | Captura, edita y pega**, lista para produ
 - También disponible como **portable** (`Klipex-Portable.exe`), **`.dmg`** para macOS (Apple Silicon e Intel) y **AppImage** para Linux.
 
 ### Seguridad y código abierto
-- Construido con **Tauri 2**: proceso principal en Rust (`src-tauri`) y vistas HTML/JS (`src/renderer`).
+- Construido con **Tauri 2**: proceso principal en Rust (`src-tauri`) y vistas HTML/JS (`src`).
 - Vistas con **CSP estricta** sin scripts inline, IPC validado por remitente y argumentos, y rutas de archivo confinadas a las carpetas de Klipex.
 - Pruebas automatizadas con `pnpm test` (vistas) y `pnpm test:rust`.
 - Grabación de video nativa (H.264/MP4) con audio del sistema en Windows.

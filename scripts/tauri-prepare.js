@@ -2,49 +2,42 @@
 
 /**
  * Prepara el frontend para Tauri (beforeBuildCommand / beforeDevCommand):
- *  1. Copia src/renderer → tauri-dist/ quitando la <meta> de CSP de cada vista.
- *     La CSP la aplica Tauri desde tauri.conf.json (necesita permitir su IPC y
- *     añade hashes a sus scripts); dos políticas a la vez bloquearían el IPC.
- *  2. Extrae las claves `tray.*` de los catálogos de idioma a
- *     src-tauri/gen/tray-i18n.json para el menú de la bandeja (Rust).
+ *  1. Copia src/ → tauri-dist/ quitando la <meta> de CSP de cada vista: la CSP la aplica
+ *     Tauri desde tauri.conf.json (con permiso para su IPC); dos políticas bloquearían el IPC.
+ *  2. Extrae las claves `tray.*` y `dialogs.*` de los idiomas a src-tauri/gen/tray-i18n.json
+ *     para los textos del proceso principal (bandeja y avisos nativos).
  */
 const fs = require('fs');
 const path = require('path');
 
 const root = path.resolve(__dirname, '..');
-const srcDir = path.join(root, 'src', 'renderer');
+const srcDir = path.join(root, 'src');
 const outDir = path.join(root, 'tauri-dist');
 const CSP_META_RE = /\s*<meta http-equiv="Content-Security-Policy"[^>]*>/i;
 
-fs.rmSync(outDir, { recursive: true, force: true });
-
+/** Copia recursiva; en los HTML elimina la CSP de la vista. */
 function copy(from, to) {
+  fs.mkdirSync(to, { recursive: true });
   for (const entry of fs.readdirSync(from, { withFileTypes: true })) {
     const a = path.join(from, entry.name);
     const b = path.join(to, entry.name);
-    if (entry.isDirectory()) {
-      fs.mkdirSync(b, { recursive: true });
-      copy(a, b);
-    } else if (entry.name.endsWith('.html')) {
-      // Las vistas referencian ../../../assets (desde src/renderer/<vista>); en tauri-dist quedan en ../assets.
-      fs.writeFileSync(b, fs.readFileSync(a, 'utf8').replace(CSP_META_RE, '').replaceAll('../../../assets/', '../assets/'));
-    } else {
-      fs.copyFileSync(a, b);
-    }
+    if (entry.isDirectory()) copy(a, b);
+    else if (entry.name.endsWith('.html')) fs.writeFileSync(b, fs.readFileSync(a, 'utf8').replace(CSP_META_RE, ''));
+    else fs.copyFileSync(a, b);
   }
 }
-fs.mkdirSync(outDir, { recursive: true });
+
+fs.rmSync(outDir, { recursive: true, force: true });
 copy(srcDir, outDir);
-fs.mkdirSync(path.join(outDir, 'assets'), { recursive: true });
-copy(path.join(root, 'assets'), path.join(outDir, 'assets'));
+// Página raíz vacía: cada ventana abre su propia vista (toolbar/, editor/…).
 fs.writeFileSync(path.join(outDir, 'index.html'), '<!DOCTYPE html><meta charset="utf-8"><title>Klipex</title>');
 
-const tray = {};
+const texts = {};
 for (const lang of ['es', 'en', 'pt', 'de']) {
   const catalog = require(path.join(srcDir, 'shared', 'locales', `${lang}.js`));
-  tray[lang] = Object.fromEntries(Object.entries(catalog).filter(([k]) => k.startsWith('tray.') || k.startsWith('dialogs.')));
+  texts[lang] = Object.fromEntries(Object.entries(catalog).filter(([k]) => k.startsWith('tray.') || k.startsWith('dialogs.')));
 }
 const genDir = path.join(root, 'src-tauri', 'gen');
 fs.mkdirSync(genDir, { recursive: true });
-fs.writeFileSync(path.join(genDir, 'tray-i18n.json'), JSON.stringify(tray, null, 2));
+fs.writeFileSync(path.join(genDir, 'tray-i18n.json'), JSON.stringify(texts, null, 2));
 console.log('[tauri-prepare] tauri-dist/ y src-tauri/gen/tray-i18n.json listos');

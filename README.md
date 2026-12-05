@@ -1,4 +1,4 @@
-<img src="assets/logo.png" alt="Klipex Logo" width="96" align="left" />
+<img src="src/assets/logo.png" alt="Klipex Logo" width="96" align="left" />
 
 # Klipex `v1.0.0` | Captura, edita y pega
 
@@ -59,7 +59,7 @@ shasum -a 256 Klipex-*
 
 ## Desarrollo y compilación local
 
-Klipex está hecho con [Tauri 2](https://tauri.app): el proceso principal en Rust (`src-tauri/`) y las vistas en HTML/JS sin empaquetador (`src/renderer/`). Requiere **Rust** (estable), **Node.js 22+** y, en Linux, las bibliotecas de WebKitGTK (ver `.github/workflows/release.yml`).
+Klipex está hecho con [Tauri 2](https://tauri.app): el proceso principal en Rust (`src-tauri/`) y las vistas en HTML/JS sin empaquetador (`src/`). Requiere **Rust** (estable), **Node.js 22+** y, en Linux, las bibliotecas de WebKitGTK (ver `.github/workflows/release.yml`).
 
 ```bash
 git clone https://github.com/ManriqueRecinos/Klipex.git

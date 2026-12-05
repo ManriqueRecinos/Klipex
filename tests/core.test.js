@@ -23,7 +23,7 @@ test('sintaxis válida en todos los módulos JS de src y scripts', () => {
 });
 
 test('theme.css define Arial como fuente global y scrollbar personalizado', () => {
-  const css = fs.readFileSync(path.join(root, 'src/renderer/shared/theme.css'), 'utf8');
+  const css = fs.readFileSync(path.join(root, 'src/shared/theme.css'), 'utf8');
   assert.match(css, /--font-sans:\s*Arial/);
   assert.match(css, /::-webkit-scrollbar/);
 });
