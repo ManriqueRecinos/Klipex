@@ -56,3 +56,4 @@ jobs:
           node scripts/tauri-prepare.js
           cd src-tauri
           cargo test --lib
+          cargo clippy --all-targets -- -D warnings

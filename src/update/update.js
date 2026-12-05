@@ -52,6 +52,13 @@ const I18N = {
 };
 
 const $ = (id) => document.getElementById(id);
+const ALERTS = {
+  es: { note: 'Nota', tip: 'Consejo', important: 'Importante', warning: 'Aviso', caution: 'Precaución' },
+  en: { note: 'Note', tip: 'Tip', important: 'Important', warning: 'Warning', caution: 'Caution' },
+  pt: { note: 'Nota', tip: 'Dica', important: 'Importante', warning: 'Aviso', caution: 'Cuidado' },
+  de: { note: 'Hinweis', tip: 'Tipp', important: 'Wichtig', warning: 'Warnung', caution: 'Vorsicht' },
+};
+
 let t = I18N.es;
 let currentVersion = '';
 let canAuto = false;
@@ -99,9 +106,10 @@ function render(state) {
       setHeader(t.title, `v${currentVersion}  →  v${state.next}`);
       show('notesBox', true);
       $('notesTitle').textContent = t.notes;
-      $('notes').textContent = canAuto
+      // Notas en Markdown; los enlaces abren la release en GitHub (única URL permitida).
+      KlipexMarkdown.render($('notes'), canAuto
         ? (state.notes || t.noNotes)
-        : `${t.manual}\n\n${state.notes || ''}`.trim();
+        : `${t.manual}\n\n${state.notes || ''}`.trim(), () => window.electronAPI.updateAction('github'));
       setButtons(canAuto ? ['btnSkip', 'btnGithub', 'btnInstall'] : ['btnSkip', 'btnGithub', 'btnLater']);
       break;
     case 'preparing':
@@ -164,6 +172,7 @@ $('btnGithub').addEventListener('click', () => window.electronAPI.updateAction('
 
 window.electronAPI.onUpdateInit((info) => {
   t = I18N[info.lang] || I18N.es;
+  window.KlipexMarkdownLabels = ALERTS[info.lang] || ALERTS.es;
   currentVersion = info.current;
   document.documentElement.lang = I18N[info.lang] ? info.lang : 'es';
 

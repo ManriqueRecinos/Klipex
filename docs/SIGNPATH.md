@@ -1,37 +1,41 @@
-# Guía Breve: Firma Digital Gratuita con SignPath Foundation
+# Firma de código con SignPath Foundation
 
-**Klipex** ya tiene su instalador (`build/installer.iss`) y su pipeline de GitHub Actions (`.github/workflows/release.yml`) preparados para aplicar firma Authenticode con sello de tiempo RFC 3161 mediante [**SignPath Foundation**](https://about.signpath.io/product/open-source), que otorga certificados gratuitos de código a proyectos open-source verificables.
+[SignPath Foundation](https://signpath.org) da certificados Authenticode gratuitos a proyectos open source. Esta guía resume qué cumple ya Klipex y cómo activar la firma.
 
----
+## 1. Requisitos de SignPath y estado
 
-## 1. Requisitos que este repositorio ya cumple
+| Requisito | Estado |
+| :--- | :--- |
+| Licencia OSI sin cláusulas comerciales | ✅ MIT ([LICENSE](../LICENSE)) |
+| Repositorio público y mantenido | ✅ Público; releases activas |
+| Sin malware, adware ni software de terceros incluido | ✅ |
+| Binarios compilados desde el código en CI | ✅ [`release.yml`](../.github/workflows/release.yml) desde etiquetas `vX.Y.Z` |
+| *Code signing policy* publicada | ✅ Sección en el [README](../README.md#code-signing-policy) |
+| Roles del equipo (committers, reviewers, approvers) | ✅ En la misma sección |
+| Declaración de privacidad | ✅ README y [SECURITY.md](../SECURITY.md) |
+| MFA en las cuentas con acceso al repositorio y a SignPath | ⚠️ Activar en GitHub (Settings → Password and authentication) |
+| Ramas protegidas para el código que se firma | ⚠️ Protege `dev` (o la rama de releases): PR obligatorio y sin force-push |
+| Uso real y reputación del proyecto | ⚠️ Necesita usuarios, descargas y estrellas antes de solicitarlo |
+| Metadatos del binario (producto, versión, copyright) | ✅ Los pone Tauri desde `tauri.conf.json` |
 
-- Licencia OSI aprobada (**MIT** en [LICENSE](../LICENSE)).
-- Cero adware, telemetría ni software empaquetado de terceros.
-- Compilación 100% reproducible desde el código fuente público en GitHub Actions (`windows-latest`), sin binarios precompilados subidos manualmente.
-- Política de seguridad pública en [SECURITY.md](../SECURITY.md).
+## 2. Solicitud
+1. Rellena el formulario de [signpath.org/apply](https://signpath.org/apply) con `https://github.com/ManriqueRecinos/Klipex`.
+2. Cuando lo aprueben, cambia la frase del README a: *Free code signing provided by SignPath.io, certificate by SignPath Foundation.*
 
-## 2. Pasos para solicitar la firma en SignPath Foundation
+## 3. Configuración en SignPath
+1. Proyecto con slug `klipex`, conectado al repositorio y como *trusted build system* GitHub Actions.
+2. *Artifact configuration* que firme:
+   - `Klipex-Portable.exe` (PE),
+   - `Klipex-Setup.exe` (instalador NSIS) y el `klipex.exe` que lleva dentro.
+3. Política `release-signing` limitada a etiquetas `v*` creadas desde `dev`, con aprobación manual.
 
-1. **Crear solicitud Open Source**:
-   - Ingresa a https://signpath.org/ y completa el formulario *Apply for a free Open Source account* indicando el repositorio `https://github.com/ManriqueRecinos/Klipex`.
-2. **Agregar el aviso de atribución en `README.md`** *(cuando sea aprobado)*:
-   - SignPath pide añadir una línea en el README:
-     > *Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).*
-3. **Configurar el proyecto en el panel de SignPath**:
-   - Crea el proyecto con slug `screenshot` conectado a tu repositorio de GitHub y al workflow `.github/workflows/release.yml`.
-   - Define una *Artifact Configuration* que firme tanto los `.exe` internos de `Klipex-Setup.exe` (Inno Setup es soportado nativamente por SignPath para inspección y firma profunda) como `Klipex-Portable.exe`, con sello de tiempo habilitado.
-   - Crea la política de firma `release-signing` restringida a tags `v*` de la rama `main`.
-4. **Activar el paso en GitHub**:
-   - En tu repositorio de GitHub ve a **Settings → Secrets and variables → Actions**:
-     - Secret: `SIGNPATH_API_TOKEN`
-     - Variable: `SIGNPATH_ORGANIZATION_ID`
-   - Descomenta el bloque `Submit installer to SignPath Foundation` en [release.yml](../.github/workflows/release.yml).
+## 4. Integración en la CI
+1. En GitHub, **Settings → Secrets and variables → Actions**: secreto `SIGNPATH_API_TOKEN` y variable `SIGNPATH_ORGANIZATION_ID`.
+2. En el job de Windows de `release.yml`, tras compilar y **antes** de generar el delta y `latest.json`:
+   - subir los `.exe` como artefacto,
+   - firmarlos con `signpath/github-action-submit-signing-request` (fijada por SHA),
+   - reemplazar los `.exe` por los firmados.
+3. El delta y los hashes de `latest.json` deben calcularse sobre los binarios **ya firmados**, porque el actualizador compara el SHA-256 del ejecutable instalado.
 
-## 3. Alternativa con certificado propio (`.pfx`)
-
-Si en algún momento cuentas con un archivo `.pfx` propio, basta con definir dos secretos en GitHub Actions sin tocar código:
-- `WINDOWS_PFX_BASE64` (el archivo `.pfx` codificado en Base64)
-- `WINDOWS_PFX_PASSWORD` (su contraseña)
-
-El workflow aplicará automáticamente `signtool.exe` con servidor de sello de tiempo `http://timestamp.digicert.com` (`SHA-256`) tanto al desinstalador como a `Klipex-Setup.exe`.
+## 5. macOS
+La firma y notarización de Apple requieren una cuenta de Apple Developer de pago; SignPath no la cubre.

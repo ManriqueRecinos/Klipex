@@ -413,13 +413,18 @@ pub fn is_installed() -> bool {
 pub fn launch_script(script: &Path) -> Result<(), String> {
     use std::os::windows::process::CommandExt;
     const DETACHED: u32 = 0x0000_0008 | 0x0800_0000; // DETACHED_PROCESS | CREATE_NO_WINDOW
-    std::process::Command::new("powershell.exe")
-        .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File"])
-        .arg(script)
-        .creation_flags(DETACHED)
-        .spawn()
-        .map(|_| ())
-        .map_err(|e| e.to_string())
+    const BREAKAWAY: u32 = 0x0100_0000; // CREATE_BREAKAWAY_FROM_JOB
+    let spawn = |flags: u32| {
+        std::process::Command::new("powershell.exe")
+            .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File"])
+            .arg(script)
+            .creation_flags(flags)
+            .spawn()
+    };
+    // Si Klipex se abrió dentro de un job (lanzadores, terminales), el script debe salir de él:
+    // si no, muere junto con Klipex y la actualización nunca se aplica. Si el job no lo permite,
+    // se lanza igualmente sin esa opción.
+    spawn(DETACHED | BREAKAWAY).or_else(|_| spawn(DETACHED)).map(|_| ()).map_err(|e| e.to_string())
 }
 
 /// Borra instaladores y scripts sobrantes.

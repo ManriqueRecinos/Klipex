@@ -1,8 +1,9 @@
 [package]
 name = "klipex"
 version = "1.0.0"
-description = "Klipex (Tauri, experimental)"
-authors = ["ManriqueRecinos"]
+description = "Klipex: capturas de pantalla, anotaciones y video"
+authors = ["Manrique Recinos"]
+repository = "https://github.com/ManriqueRecinos/Klipex"
 license = "MIT"
 edition = "2021"
 
