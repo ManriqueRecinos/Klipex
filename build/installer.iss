@@ -93,11 +93,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Name: "autostart"; Description: "{cm:TaskAutostart}"; GroupDescription: "{cm:GroupShortcuts}"; Flags: unchecked
 
 [Files]
-Source: "{#MyUnpackedDir}\*"; DestDir: "{app}"; Excludes: "locales\*"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "{#MyUnpackedDir}\locales\en-US.pak"; DestDir: "{app}\locales"; Flags: ignoreversion
-Source: "{#MyUnpackedDir}\locales\en-GB.pak"; DestDir: "{app}\locales"; Flags: ignoreversion
-Source: "{#MyUnpackedDir}\locales\es.pak"; DestDir: "{app}\locales"; Flags: ignoreversion
-Source: "{#MyUnpackedDir}\locales\es-419.pak"; DestDir: "{app}\locales"; Flags: ignoreversion
+; Los idiomas de Chromium ya vienen recortados por "electronLanguages" (es, en, pt, de).
+Source: "{#MyUnpackedDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 Source: "..\RELEASE_NOTES.md"; DestDir: "{app}"; Flags: ignoreversion
 

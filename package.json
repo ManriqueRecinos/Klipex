@@ -92,7 +92,16 @@
           ]
         }
       ]
-    }
+    },
+    "electronLanguages": [
+      "es",
+      "es-419",
+      "en-US",
+      "en-GB",
+      "pt-BR",
+      "pt-PT",
+      "de"
+    ]
   },
   "repository": {
     "type": "git",

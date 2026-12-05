@@ -158,3 +158,25 @@ test('scripts/sign-manifest.js produce un manifiesto verificable', () => {
   assert.equal(m.version, '2.0.0');
   assert.equal(m.installer.size, 'installer-bytes'.length);
 });
+
+test('la limpieza programada no borra el instalador mientras se descarga (bug ENOENT de 1.0.0)', async () => {
+  const { service, launched } = makeService();
+  await service.check({ manual: true });
+  const realDownload = service.http.download;
+  service.http.download = async (url, dest, opts) => {
+    const res = await realDownload(url, dest, opts);
+    assert.equal(service.cleanup(), false); // el temporizador de arranque llega en plena descarga
+    return res;
+  };
+  assert.equal(await service.install('es'), true);
+  assert.equal(launched.length, 1);
+  assert.ok(fs.existsSync(launched[0]));
+});
+
+test('la limpieza sí borra instaladores sobrantes cuando no hay actualización en curso', () => {
+  const { service } = makeService();
+  fs.mkdirSync(service.updatesDir, { recursive: true });
+  fs.writeFileSync(path.join(service.updatesDir, 'Klipex-Setup-1.0.0-abc123.exe'), 'x');
+  assert.equal(service.cleanup(), true);
+  assert.deepEqual(fs.readdirSync(service.updatesDir), []);
+});

@@ -120,10 +120,21 @@ class UpdateService extends EventEmitter {
     this.fs.mkdirSync(this.updatesDir, { recursive: true, mode: 0o700 });
     const stat = this.fs.lstatSync(this.updatesDir);
     if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error('Directorio de actualizaciones inválido.');
-    this.cleanup();
+    this.removeInstallers();
   }
 
+  /**
+   * Borra instaladores sobrantes de una actualización anterior. Nunca durante una descarga o
+   * instalación en curso: en Windows, borrar el archivo que se está escribiendo lo hace
+   * desaparecer al cerrarse y la verificación final fallaba con ENOENT.
+   */
   cleanup() {
+    if (this.busy) return false;
+    this.removeInstallers();
+    return true;
+  }
+
+  removeInstallers() {
     try {
       for (const entry of this.fs.readdirSync(this.updatesDir)) {
         if (/^Klipex-Setup-[\w.-]+\.exe$/.test(entry)) {
