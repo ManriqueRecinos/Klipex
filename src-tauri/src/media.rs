@@ -340,7 +340,7 @@ fn ask_target(app: &AppHandle, window: &WebviewWindow, base: &str, ext: &str) ->
     Some(if path.extension().map_or(false, |e| e.eq_ignore_ascii_case(ext)) { path } else { path.with_extension(ext) })
 }
 
-fn reveal(path: &std::path::Path) {
+pub(crate) fn reveal(path: &std::path::Path) {
     #[cfg(windows)]
     let _ = std::process::Command::new("explorer").arg(format!("/select,{}", path.display())).spawn();
     #[cfg(target_os = "macos")]
@@ -421,13 +421,13 @@ fn available_state(r: &update::Release, current: &str, auto: bool) -> Value {
     json!({ "phase": "available", "next": r.version, "notes": r.notes, "canAutoInstall": auto && r.manifest.is_some(), "mandatory": mandatory })
 }
 
-/// Solo la app instalada (compilación release) puede instalarse sola.
+/// La versión compilada de Windows (instalada o portable) se actualiza sola; en desarrollo no.
 fn can_auto_install() -> bool {
-    !cfg!(debug_assertions) && update::is_installed()
+    cfg!(windows) && !cfg!(debug_assertions)
 }
 
 /// Abre una URL en el navegador predeterminado.
-fn open_url(url: &str) {
+pub(crate) fn open_url(url: &str) {
     #[cfg(windows)]
     let _ = std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", url]).spawn();
     #[cfg(target_os = "macos")]
@@ -508,7 +508,7 @@ pub fn install(app: &AppHandle) {
     let (rel, cancel) = {
         let st_ = state(app); let mut u = st_.upd.lock().unwrap();
         let Some(rel) = u.release.clone() else { return };
-        if u.busy || rel.manifest.is_none() || rel.installer_url.is_none() || !can_auto_install() { return }
+        if u.busy || rel.manifest.is_none() || !can_auto_install() { return }
         u.busy = true;
         u.cancel = Arc::new(AtomicBool::new(false));
         (rel, u.cancel.clone())
@@ -518,25 +518,55 @@ pub fn install(app: &AppHandle) {
         set_update_state(&app, json!({ "phase": "preparing" }));
         let dir = update::updates_dir(&app.path().app_data_dir().unwrap_or_default());
         let version = app.package_info().version.to_string();
-        let m = rel.manifest.clone().unwrap();
-        let url = rel.installer_url.clone().unwrap();
-        let target = dir.join(format!("Klipex-Tauri-Setup-{}-{}.exe", rel.version, std::process::id()));
+        let tag = format!("{}-{}", rel.version, std::process::id());
         let app2 = app.clone();
-        let target2 = target.clone();
+        let dir2 = dir.clone();
         let job = tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
-            std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-            update::cleanup(&dir);
-            set_update_state(&app2, json!({ "phase": "downloading", "received": 0, "total": m.size }));
-            let (size, sha) = update::download(&url, &target2, m.size, &version, cancel, |r, t| {
+            std::fs::create_dir_all(&dir2).map_err(|e| e.to_string())?;
+            update::cleanup(&dir2);
+            let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+            // Exe actual visto como el portable base del delta (el instalado solo cambia la marca de paquete).
+            let base = rel.manifest.as_ref().and_then(|m| m.delta.as_ref()).map(|d| d.from_sha256.clone());
+            let raw = std::fs::read(&exe).map_err(|e| e.to_string())?;
+            let (current, mark) = base.as_deref().and_then(|b| update::as_portable(&raw, b)).unwrap_or((raw, None));
+            let exe_sha = Some(update::sha256_bytes(&current));
+            let plan = update::plan(&rel, exe_sha.as_deref(), update::is_installed()).ok_or("La release no tiene archivos de actualización para esta copia.")?;
+            let (url, file) = plan.download();
+            let download = dir2.join(format!("Klipex-dl-{tag}"));
+            set_update_state(&app2, json!({ "phase": "downloading", "received": 0, "total": file.size }));
+            let (size, sha) = update::download(url, &download, file.size, &version, cancel, |r, t| {
                 set_update_state(&app2, json!({ "phase": "downloading", "received": r, "total": t }));
             })?;
             set_update_state(&app2, json!({ "phase": "verifying" }));
-            if size != m.size { return Err("El tamaño del instalador no coincide con el manifiesto firmado.".into()) }
-            if sha != m.sha256 { return Err("El SHA-256 del instalador no coincide con el manifiesto firmado.".into()) }
-            if update::sha256_file(&target2)? != m.sha256 { return Err("El instalador cambió en disco tras verificarse.".into()) }
-            let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-            let script = dir.join("relaunch.ps1");
-            std::fs::write(&script, format!("\u{feff}{}", update::relaunch_script(std::process::id(), &target2, &exe))).map_err(|e| e.to_string())?;
+            if size != file.size { return Err("El tamaño de la descarga no coincide con el manifiesto firmado.".into()) }
+            if sha != file.sha256 { return Err("El SHA-256 de la descarga no coincide con el manifiesto firmado.".into()) }
+            let script = dir2.join("relaunch.ps1");
+            let body = match &plan {
+                update::Plan::Installer { .. } => {
+                    let setup = dir2.join(format!("Klipex-Setup-{tag}.exe"));
+                    std::fs::rename(&download, &setup).map_err(|e| e.to_string())?;
+                    if update::sha256_file(&setup)? != file.sha256 { return Err("El instalador cambió en disco tras verificarse.".into()) }
+                    update::relaunch_script(std::process::id(), &setup, &exe)
+                }
+                update::Plan::Exe { .. } | update::Plan::Delta { .. } => {
+                    let new_exe = dir2.join(format!("Klipex-new-{tag}.exe"));
+                    let bytes = std::fs::read(&download).map_err(|e| e.to_string())?;
+                    let _ = std::fs::remove_file(&download);
+                    let mut out = match &plan {
+                        update::Plan::Delta { target, .. } => update::apply_delta(&current, &bytes, target)?,
+                        _ => bytes,
+                    };
+                    // Ya verificado contra el manifiesto: se le devuelve la marca original (NSIS o portable).
+                    if let Some(mark) = mark {
+                        update::set_bundle_type(&mut out, mark);
+                    }
+                    let expected = update::sha256_bytes(&out);
+                    std::fs::write(&new_exe, &out).map_err(|e| e.to_string())?;
+                    if update::sha256_file(&new_exe)? != expected { return Err("El ejecutable nuevo cambió en disco tras verificarse.".into()) }
+                    update::replace_script(std::process::id(), &new_exe, &exe, &rel.version)
+                }
+            };
+            std::fs::write(&script, format!("﻿{body}")).map_err(|e| e.to_string())?;
             update::launch_script(&script)
         })
         .await
@@ -550,7 +580,7 @@ pub fn install(app: &AppHandle) {
                 app.exit(0);
             }
             Err(e) => {
-                let _ = std::fs::remove_file(&target);
+                update::cleanup(&dir);
                 let rel = { let st_ = state(&app); let mut u = st_.upd.lock().unwrap(); u.busy = false; u.release.clone() };
                 if e == "cancelled" {
                     if let Some(r) = rel { set_update_state(&app, available_state(&r, &app.package_info().version.to_string(), can_auto_install())) }

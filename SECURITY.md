@@ -6,32 +6,24 @@
 | ------- | --------- |
 | 1.0.x   | Yes       |
 
-## Electron & Binary Hardening (Anti-Tampering / Anti-Backdoor)
+## Application Hardening
 
-Klipex applies defense-in-depth across its packaged executable, IPC layer, renderer views, update checker, and CI/CD pipeline:
+Klipex is a [Tauri 2](https://tauri.app) app: a Rust main process (`src-tauri/`) and plain HTML/JS views (`src/renderer/`) embedded in the executable.
 
-1. **Electron Fuses (`build.electronFuses` in `package.json`)**:
-   - `runAsNode: false` — Prevents external processes from abusing `Klipex.exe` as a Node.js interpreter via `ELECTRON_RUN_AS_NODE` (anti-LOLBin).
-   - `enableNodeOptionsEnvironmentVariable: false` — Blocks code injection through `NODE_OPTIONS` or `NODE_EXTRA_CA_CERTS`.
-   - `enableNodeCliInspectArguments: false` — Disables `--inspect` / `--inspect-brk` memory debugging in packaged builds.
-   - `onlyLoadAppFromAsar: true` & `enableEmbeddedAsarIntegrityValidation: true` — Validates the embedded cryptographic integrity hash of `resources/app.asar` on startup and ignores loose `resources/app` folders, preventing local tampering in user-writable directories.
-   - `enableCookieEncryption: true` — OS-level encryption for Chromium storage.
+1. **Minimal native surface**:
+   - The views only reach Rust through two commands (`ipc_send` / `ipc_invoke`) and one binary command for video export. Each channel validates its arguments and can be restricted to specific windows (`require_from` in `src-tauri/src/lib.rs`).
+   - Tauri capabilities (`src-tauri/capabilities/default.json`) grant only event listening and window dragging, and only to Klipex's own window labels.
+   - A strict Content Security Policy (`src-tauri/tauri.conf.json`) applies to every view: no remote scripts, no inline scripts, no outbound connections from the UI.
+   - Recorded videos are served through the `klipex-media` protocol using opaque ids confined to the app cache, never `file://` paths.
 
-2. **Renderer Isolation & Zero-Exfiltration Firewall (`src/main.js` & `src/*.html`)**:
-   - Every `BrowserWindow` enforces `sandbox: true`, `contextIsolation: true`, and `nodeIntegration: false`.
-   - Strict Content Security Policy (`default-src 'none'; connect-src 'none'; object-src 'none'`) in every HTML view.
-   - `session.defaultSession.webRequest.onBeforeRequest` cancels any non-local (`http:`/`https:`/`ws:`) request originating from renderer windows, guaranteeing captured screenshots can never leave the user's machine from the UI.
-   - All web permissions (camera, microphone, notifications, geolocation), navigation (`will-navigate`), and popups (`setWindowOpenHandler`) are denied globally.
-   - Every `ipcMain` listener validates that `event.senderFrame` originates from the bundled `src/` directory and validates payload types/sizes.
+2. **Zero-Telemetry & Signed Updates (`src-tauri/src/update.rs`)**:
+   - Automatic background update checks are **disabled by default** (`autoCheckUpdates: false`).
+   - Update checks only query `https://api.github.com/repos/ManriqueRecinos/Klipex/releases/latest` and only download assets under `https://github.com/ManriqueRecinos/Klipex/releases/download/` (HTTPS only).
+   - `latest.json` is signed with Ed25519 in CI (private key only in the protected `UPDATE_SIGNING_KEY` secret; the public key is embedded in the app). It pins the size and SHA-256 of the installer, the portable executable and the optional delta patch.
+   - A delta patch is only applied when the running executable matches the signed base hash, and the patched result must match the signed hash of the new executable. Files are re-hashed right before they are used; any mismatch aborts the update.
 
-3. **Zero-Telemetry & Verified Updates (`src/updater.js`)**:
-   - Automatic background update checks are **disabled by default** (`autoCheckUpdates: false`) — zero unsolicited network traffic on startup.
-   - Update checks only query `https://api.github.com/repos/ManriqueRecinos/Klipex/releases/latest` and only accept asset URLs under `https://github.com/ManriqueRecinos/Klipex/releases/download/`.
-   - Downloaded installers are written with exclusive creation (`wx`, `0o600`) inside the user's private profile directory, verified against `SHA256SUMS.txt` before use, and **never** executed silently (`/SILENT` is not used — the user explicitly reviews the verified SHA-256 hash and walks through the visible installer wizard).
-
-4. **CI/CD Supply Chain Protections (`.github/workflows/`)**:
+3. **CI/CD Supply Chain Protections (`.github/workflows/`)**:
    - Build jobs run with read-only repository permissions (`contents: read`) and `persist-credentials: false`.
-   - Dependency installation blocks lifecycle scripts (`pnpm install --frozen-lockfile --ignore-scripts`).
    - Releases and `SHA256SUMS.txt` are published exclusively via GitHub's native first-party `gh` CLI in an isolated job without third-party write actions.
 
 ## Reporting a Vulnerability

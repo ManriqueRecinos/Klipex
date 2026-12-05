@@ -1,8 +1,2 @@
-# Configuración de pnpm (desde pnpm 10 ya no se lee la clave "pnpm" de package.json).
-onlyBuiltDependencies:
-  - electron
-
-# Parches de seguridad en dependencias transitivas de las herramientas de build.
-overrides:
-  tar: ^8.0.2
-  'minimatch@>=7.0.0 <11.0.8': ^11.0.8
+# Configuración de pnpm. La app no tiene dependencias de npm: el frontend es HTML/JS sin
+# empaquetador y la CLI de Tauri se ejecuta con npx.

@@ -1,26 +1,17 @@
-const test = require('node:test');
+﻿const test = require('node:test');
 const assert = require('node:assert/strict');
-const { normalizeOcrOutput } = require('../src/main/services/ocrResult');
 const sel = require('../src/renderer/shared/ocr-selection');
 
-const RAW = JSON.stringify({
+// Salida ya normalizada (la normalización del OCR vive en src-tauri/src/native.rs).
+const RAW = {
   lines: [
-    { t: 'Hola mundo', w: [{ t: 'Hola', x: 10, y: 10, w: 40, h: 12 }, { t: 'mundo', x: 60, y: 10, w: 50, h: 12 }] },
-    { t: 'Segunda', w: { t: 'Segunda', x: 10, y: 40, w: 70, h: 12 } }
+    { text: 'Hola mundo', words: [{ text: 'Hola', x: 10, y: 10, w: 40, h: 12 }, { text: 'mundo', x: 60, y: 10, w: 50, h: 12 }] },
+    { text: 'Segunda', words: [{ text: 'Segunda', x: 10, y: 40, w: 70, h: 12 }] }
   ]
-});
-
-test('normalizeOcrOutput acepta objetos sueltos de PowerShell y descarta vacíos', () => {
-  const out = normalizeOcrOutput(RAW);
-  assert.equal(out.lines.length, 2);
-  assert.equal(out.lines[1].words.length, 1);
-  assert.equal(out.text, 'Hola mundo\nSegunda');
-  assert.deepEqual(normalizeOcrOutput('').lines, []);
-  assert.deepEqual(normalizeOcrOutput({ lines: { t: 'X', w: [] } }).text, 'X');
-});
+};
 
 test('selección: rectángulo, línea y texto en orden de lectura', () => {
-  const { lines } = normalizeOcrOutput(RAW);
+  const { lines } = RAW;
   const words = sel.buildWords(lines, 200, 100, 2); // imagen ampliada x2
   assert.equal(words.length, 3);
   assert.ok(Math.abs(words[0].x - 0.025) < 1e-9);

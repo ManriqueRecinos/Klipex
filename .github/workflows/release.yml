@@ -1,203 +1,116 @@
-name: Release Executables
+name: Release
 
+# Release de Klipex: instaladores, portable de Windows y actualización firmada.
+#  - Etiqueta vX.Y.Z → compila y publica la release.
+#  - Ejecución manual → solo compila (para probar que todo construye).
 on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
 
-# Mínimo privilegio por defecto: los jobs de compilación SOLO tienen lectura
 permissions:
   contents: read
 
 jobs:
-  build-windows:
-    runs-on: windows-latest
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: windows
+            args: --bundles nsis
+          - os: ubuntu-24.04
+            name: linux
+            args: --bundles appimage
+          - os: macos-latest
+            name: macos
+            args: --target universal-apple-darwin --bundles dmg
+    runs-on: ${{ matrix.os }}
     steps:
-      - name: Prepare Windows workspace
-        shell: pwsh
-        working-directory: ${{ runner.temp }}
-        run: New-Item -ItemType Directory -Force -Path $env:GITHUB_WORKSPACE | Out-Null
-
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 12.18.0
-
       - name: Setup Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-          cache: 'pnpm'
 
-      - name: Install dependencies (postinstall scripts blocked)
-        run: pnpm install --frozen-lockfile --ignore-scripts
-
-      - name: Prepare optional Authenticode certificate (if configured)
-        shell: pwsh
-        env:
-          WINDOWS_PFX_BASE64: ${{ secrets.WINDOWS_PFX_BASE64 }}
-          WINDOWS_PFX_PASSWORD: ${{ secrets.WINDOWS_PFX_PASSWORD }}
+      - name: Linux system libraries
+        if: matrix.name == 'linux'
         run: |
-          if ($env:WINDOWS_PFX_BASE64 -and $env:WINDOWS_PFX_PASSWORD) {
-            $pfxPath = Join-Path $env:RUNNER_TEMP "codesign.pfx"
-            [System.IO.File]::WriteAllBytes($pfxPath, [System.Convert]::FromBase64String($env:WINDOWS_PFX_BASE64))
-            "WINDOWS_PFX_PATH=$pfxPath" | Out-File -FilePath $env:GITHUB_ENV -Append
-            Write-Host "Certificado Authenticode cargado en memoria temporal."
-          } else {
-            Write-Host "Sin certificado local configurado; compilando instalador limpio (listo para SignPath Foundation)."
-          }
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf libxdo-dev \
+            libxcb1-dev libxrandr-dev libdbus-1-dev libpipewire-0.3-dev libwayland-dev libegl-dev libgbm-dev libclang-dev
 
-      - name: Build Windows Inno Setup Installer & Portable
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: false
-          WINDOWS_PFX_PASSWORD: ${{ secrets.WINDOWS_PFX_PASSWORD }}
-        run: pnpm dist:win
+      - name: macOS universal targets
+        if: matrix.name == 'macos'
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
 
-      - name: Cleanup temporary certificate if present
-        if: always()
-        shell: pwsh
+      - name: Build
+        working-directory: src-tauri
+        run: npx --yes @tauri-apps/cli@2 build ${{ matrix.args }}
+
+      - name: Collect release files
+        shell: bash
         run: |
-          $pfxPath = Join-Path $env:RUNNER_TEMP "codesign.pfx"
-          if (Test-Path -LiteralPath $pfxPath) { Remove-Item -LiteralPath $pfxPath -Force }
+          mkdir -p out
+          case "${{ matrix.name }}" in
+            windows)
+              cp src-tauri/target/release/bundle/nsis/*-setup.exe out/Klipex-Setup.exe
+              cp src-tauri/target/release/klipex.exe out/Klipex-Portable.exe ;;
+            linux)
+              cp src-tauri/target/release/bundle/appimage/*.AppImage out/Klipex-Linux-x86_64.AppImage ;;
+            macos)
+              cp src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg out/Klipex-macOS-universal.dmg ;;
+          esac
+          ls -la out
 
-      # =========================================================================
-      # Paso oficial para SignPath Foundation (descomentar tras aprobación
-      # según las instrucciones en docs/SIGNPATH.md):
-      #
-      # - name: Submit installer to SignPath Foundation
-      #   if: secrets.SIGNPATH_API_TOKEN != ''
-      #   uses: signpath/github-action-submit-signing-request@v1
-      #   with:
-      #     api-token: '${{ secrets.SIGNPATH_API_TOKEN }}'
-      #     organization-id: '${{ vars.SIGNPATH_ORGANIZATION_ID }}'
-      #     project-slug: 'screenshot'
-      #     signing-policy-slug: 'release-signing'
-      #     github-artifact-id: '${{ steps.upload-unsigned.outputs.artifact-id }}'
-      #     wait-for-completion: true
-      #     output-artifact-directory: 'dist'
-      # =========================================================================
-
-      # Parche delta frente a la release publicada anterior: se reconstruye la instalación
-      # anterior extrayendo su instalador real (mismos bytes que tienen los usuarios).
-      # Opcional: si falla, la release sale igual y el actualizador usa el instalador completo.
-      - name: Build delta patch against previous release (optional)
-        continue-on-error: true
-        shell: pwsh
+      # Actualización delta: parche bsdiff de klipex.exe desde la release publicada anterior.
+      # Si no hay release anterior (o no tiene portable) se publica sin delta.
+      - name: Delta update from previous release
+        if: matrix.name == 'windows' && startsWith(github.ref, 'refs/tags/v')
+        shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG_NAME: ${{ github.ref_name }}
         run: |
-          $prevTag = gh release view --json tagName --jq .tagName
-          if (-not $prevTag -or $prevTag -eq $env:TAG_NAME -or $prevTag -notmatch '^v\d+\.\d+\.\d+$') { Write-Host "Sin release anterior utilizable ($prevTag)."; exit 0 }
-          $work = Join-Path $env:RUNNER_TEMP "delta"
-          New-Item -ItemType Directory -Force -Path "$work/prev", "$work/new" | Out-Null
-          gh release download $prevTag --pattern Klipex-Setup.exe --dir "$work/prev"
-          choco install innoextract -y --no-progress | Out-Null
-          innoextract --silent --output-dir "$work/old" "$work/prev/Klipex-Setup.exe"
-          if ($LASTEXITCODE -ne 0) { throw "innoextract falló" }
-          Copy-Item -Recurse -Force dist/win-unpacked/* "$work/new"
-          Copy-Item LICENSE "$work/new/LICENSE.txt"
-          Copy-Item RELEASE_NOTES.md "$work/new/RELEASE_NOTES.md"
-          node scripts/make-delta.js "$work/old/app" "$work/new" dist/Klipex-Delta.bin $prevTag.Substring(1) $env:TAG_NAME.Substring(1) --installer dist/Klipex-Setup.exe
-          if (Test-Path dist/Klipex-Delta.bin) { Set-Content -NoNewline -Path dist/delta-from.txt -Value $prevTag.Substring(1) }
+          PREV_TAG=$(gh release view --json tagName -q .tagName 2>/dev/null || true)
+          if [ -z "$PREV_TAG" ] || [ "$PREV_TAG" = "$TAG_NAME" ]; then
+            echo "Sin release anterior: no hay delta."
+            exit 0
+          fi
+          if ! gh release download "$PREV_TAG" --pattern Klipex-Portable.exe --dir prev; then
+            echo "La release anterior no tiene portable: sin delta."
+            exit 0
+          fi
+          PREV="${PREV_TAG#v}"
+          NEW="${TAG_NAME#v}"
+          (cd src-tauri && cargo run --release --example make_delta -- ../prev/Klipex-Portable.exe ../out/Klipex-Portable.exe "../out/Klipex-$PREV-to-$NEW.delta")
+          node scripts/delta-base.js prev/Klipex-Portable.exe "$PREV" out/delta-base.json
+          ls -la out
 
-      - name: Upload Windows artifacts
+      - name: Upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: release-windows
+          name: klipex-${{ matrix.name }}
           if-no-files-found: error
-          path: |
-            dist/Klipex-Setup.exe
-            dist/Klipex-Portable.exe
-            dist/Klipex-Delta.bin
-            dist/delta-from.txt
+          path: out/*
 
-  build-macos:
-    runs-on: macos-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 12.18.0
-
-      - name: Setup Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-          cache: 'pnpm'
-
-      - name: Install dependencies (postinstall scripts blocked)
-        run: pnpm install --frozen-lockfile --ignore-scripts
-
-      - name: Build macOS packages (.dmg & .zip)
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: false
-        run: pnpm dist:mac
-
-      - name: Upload macOS artifacts
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: release-macos
-          if-no-files-found: error
-          path: |
-            dist/Klipex-macOS-*.dmg
-            dist/Klipex-macOS-*.zip
-
-  build-linux:
+  publish:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
     runs-on: ubuntu-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 12.18.0
-
-      - name: Setup Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-          cache: 'pnpm'
-
-      - name: Install dependencies (postinstall scripts blocked)
-        run: pnpm install --frozen-lockfile --ignore-scripts
-
-      - name: Build Linux AppImage
-        env:
-          CSC_IDENTITY_AUTO_DISCOVERY: false
-        run: pnpm dist
-
-      - name: Upload Linux artifacts
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: release-linux
-          if-no-files-found: error
-          path: |
-            dist/Klipex-Linux-*.AppImage
-
-  publish-release:
-    needs: [build-windows, build-macos, build-linux]
-    runs-on: ubuntu-latest
-    # Entorno protegido: el secreto UPDATE_SIGNING_KEY solo se usa en este job.
+    # Entorno protegido: el secreto UPDATE_SIGNING_KEY solo se usa aquí.
     environment: release
     permissions:
       contents: write
     steps:
-      - name: Checkout repository (scripts de firma)
+      - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -217,7 +130,7 @@ jobs:
             exit 1
           fi
 
-      - name: Download all platform artifacts
+      - name: Download build files
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: release-assets
@@ -226,30 +139,22 @@ jobs:
       - name: Sign update manifest (latest.json + Ed25519)
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
-          AUTHENTICODE_SIGNED: ${{ vars.AUTHENTICODE_SIGNED }}
-          UPDATE_MINIMUM_VERSION: ${{ vars.UPDATE_MINIMUM_VERSION }}
           TAG_NAME: ${{ github.ref_name }}
         run: |
           if [ -z "$UPDATE_SIGNING_KEY" ]; then
-            echo "::warning::UPDATE_SIGNING_KEY no configurado: la release no tendrá actualización automática (solo manual)."
+            echo "::warning::UPDATE_SIGNING_KEY no configurado: sin actualización automática."
+            rm -f release-assets/delta-base.json release-assets/*.delta
             exit 0
           fi
-          ARGS=()
-          if [ "$AUTHENTICODE_SIGNED" = "true" ]; then ARGS+=(--authenticode); fi
-          if [ -n "$UPDATE_MINIMUM_VERSION" ]; then ARGS+=(--minimum "$UPDATE_MINIMUM_VERSION"); fi
-          if [ -f release-assets/delta-from.txt ] && [ -f release-assets/Klipex-Delta.bin ]; then ARGS+=(--delta-from "$(cat release-assets/delta-from.txt)"); fi
-          node scripts/sign-manifest.js release-assets "${TAG_NAME#v}" "${ARGS[@]}"
+          node scripts/sign-manifest.js release-assets "${TAG_NAME#v}"
 
-      - name: Generate unified SHA256SUMS.txt
+      - name: SHA256SUMS.txt
         run: |
           cd release-assets
-          rm -f delta-from.txt
-          shopt -s nullglob
-          sha256sum Klipex-* latest.json* | sort -k2 > SHA256SUMS.txt
-          echo "=== SHA256SUMS.txt ==="
+          sha256sum * | sort -k2 > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
-      - name: Publish GitHub Release using official GitHub CLI (no third-party write actions)
+      - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GH_REPO: ${{ github.repository }}
@@ -259,43 +164,8 @@ jobs:
             echo "Invalid tag format: $TAG_NAME"
             exit 1
           fi
-
-          TITLE="⚡ Klipex ${TAG_NAME}"
-
-          {
-            echo "## ⚡ Klipex \`${TAG_NAME}\` — Captura rápida y anotaciones"
-            echo ""
-            echo "> [!NOTE]"
-            echo "> Aplicación de escritorio **open-source** para **Windows, macOS y Linux** — 100% local, endurecida con *Electron Fuses* y cero telemetría."
-            echo ""
-            echo "### 📦 Descargas"
-            echo ""
-            echo "| Plataforma | Instalador / Paquete | Tipo |"
-            echo "| :--- | :--- | :--- |"
-            echo "| **Windows x64** | \`Klipex-Setup.exe\` | Instalador Inno Setup (Recomendado) |"
-            echo "| **Windows x64** | \`Klipex-Portable.exe\` | Portable sin instalación |"
-            echo "| **macOS (Apple Silicon)** | \`Klipex-macOS-arm64.dmg\` | M1 / M2 / M3 / M4 |"
-            echo "| **macOS (Intel)** | \`Klipex-macOS-x64.dmg\` | x86_64 |"
-            echo "| **Linux** | \`Klipex-Linux-x86_64.AppImage\` | AppImage universal |"
-            echo "| **Verificación** | \`SHA256SUMS.txt\` | Hashes SHA-256 |"
-            echo ""
-            echo "| **Actualizador** | latest.json + latest.json.sig | Manifiesto firmado (Ed25519) |"
-            echo ""
-            if [ -f RELEASE_NOTES.md ]; then
-              cat RELEASE_NOTES.md
-              echo ""
-            fi
-            echo "> [!TIP]"
-            echo "> Si Windows SmartScreen muestra un aviso por firma pendiente, haz clic en **Más información → Ejecutar de todas formas**."
-          } > release-notes.md
-
-          # Limpiar cualquier Draft huérfano previo con este tag (incluyendo drafts sin tag que apunten a versiones anteriores)
-          DRAFT_IDS=$(gh api "repos/${GH_REPO}/releases" --jq '.[] | select(.draft == true or .tag_name == "'"${TAG_NAME}"'") | .id')
-          for id in $DRAFT_IDS; do
-            gh api -X DELETE "repos/${GH_REPO}/releases/${id}" || true
-          done
-
+          node scripts/release-notes.js "$TAG_NAME" > notes.md
           gh release create "$TAG_NAME" release-assets/* \
-            --title "$TITLE" \
-            --notes-file release-notes.md \
+            --title "Klipex $TAG_NAME" \
+            --notes-file notes.md \
             --latest

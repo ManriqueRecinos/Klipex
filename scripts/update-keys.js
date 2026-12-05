@@ -8,7 +8,7 @@
  *
  * - La clave PRIVADA se escribe en la ruta indicada (nunca dentro del repo) y
  *   debe guardarse como secreto UPDATE_SIGNING_KEY en GitHub Actions.
- * - La clave PÚBLICA se escribe en src/main/services/update/publicKey.js.
+ * - La clave PÚBLICA se escribe en PUBLIC_KEY_PEM de src-tauri/src/update.rs.
  */
 const fs = require('fs');
 const path = require('path');
@@ -36,10 +36,13 @@ fs.mkdirSync(path.dirname(privatePath), { recursive: true });
 fs.writeFileSync(privatePath, privateKey.export({ type: 'pkcs8', format: 'pem' }), { mode: 0o600, flag: 'wx' });
 
 const pem = publicKey.export({ type: 'spki', format: 'pem' }).trim();
-const out = path.join(root, 'src', 'main', 'services', 'update', 'publicKey.js');
-fs.writeFileSync(
-  out,
-  `'use strict';\n\n// Clave pública Ed25519 que verifica latest.json (generada con scripts/update-keys.js).\n// La clave privada vive solo en el secreto UPDATE_SIGNING_KEY de GitHub Actions.\nmodule.exports = ${JSON.stringify(pem + '\n')};\n`
-);
+const out = path.join(root, 'src-tauri', 'src', 'update.rs');
+const rust = fs.readFileSync(out, 'utf8');
+const line = /^const PUBLIC_KEY_PEM: &str = ".*";$/m;
+if (!line.test(rust)) {
+  console.error('No se encontró PUBLIC_KEY_PEM en update.rs.');
+  process.exit(1);
+}
+fs.writeFileSync(out, rust.replace(line, () => `const PUBLIC_KEY_PEM: &str = ${JSON.stringify(pem + '\n')};`));
 console.log(`Clave privada: ${privatePath}`);
 console.log(`Clave pública escrita en ${path.relative(root, out)}`);

@@ -1,108 +1,22 @@
 {
-  "name": "screenshot-rec",
-  "version": "1.0.1",
+  "name": "klipex",
+  "version": "1.0.0",
+  "private": true,
   "description": "Klipex: aplicación de escritorio open source para capturar, anotar, grabar y pegar capturas de pantalla",
   "author": "ManriqueRecinos <manrique.recinos23@gmail.com>",
-  "main": "src/main/index.js",
   "scripts": {
-    "start": "electron .",
+    "dev": "node scripts/tauri-prepare.js && cd src-tauri && npx --yes @tauri-apps/cli@2 dev",
+    "build": "cd src-tauri && npx --yes @tauri-apps/cli@2 build",
     "test": "node --test tests/*.test.js",
-    "icon:win": "node scripts/generate-ico.js",
-    "pack:win": "node scripts/generate-ico.js && electron-builder --win dir portable --publish never",
-    "dist": "electron-builder --publish never",
-    "dist:win": "powershell -ExecutionPolicy Bypass -File scripts/build-win-installer.ps1",
-    "dist:mac": "electron-builder --mac --publish never"
+    "test:rust": "cd src-tauri && cargo test --lib"
   },
   "keywords": [
-    "electron",
+    "tauri",
     "screenshot",
-    "screenrec",
-    "annotations",
-    "macos"
+    "screen-recorder",
+    "annotations"
   ],
   "license": "MIT",
-  "devDependencies": {
-    "electron": "^45.6.1",
-    "electron-builder": "^26.0.12"
-  },
-  "build": {
-    "appId": "com.manriquerecinos.klipex",
-    "productName": "Klipex",
-    "icon": "assets/logo.png",
-    "asar": true,
-    "electronFuses": {
-      "runAsNode": false,
-      "enableCookieEncryption": true,
-      "enableNodeOptionsEnvironmentVariable": false,
-      "enableNodeCliInspectArguments": false,
-      "enableEmbeddedAsarIntegrityValidation": true,
-      "onlyLoadAppFromAsar": true
-    },
-    "files": [
-      "src/**/*",
-      "assets/**/*",
-      "package.json"
-    ],
-    "extraResources": [
-      "LICENSE",
-      "RELEASE_NOTES.md"
-    ],
-    "win": {
-      "icon": "build/icon.ico",
-      "target": [
-        "dir",
-        "portable"
-      ]
-    },
-    "portable": {
-      "artifactName": "Klipex-Portable.${ext}"
-    },
-    "linux": {
-      "icon": "assets/logo.png",
-      "category": "Graphics",
-      "artifactName": "Klipex-Linux-${arch}.${ext}",
-      "target": [
-        "AppImage"
-      ]
-    },
-    "mac": {
-      "icon": "assets/logo.png",
-      "artifactName": "Klipex-macOS-${arch}.${ext}",
-      "category": "public.app-category.photography",
-      "hardenedRuntime": true,
-      "gatekeeperAssess": false,
-      "entitlements": "build/entitlements.mac.plist",
-      "entitlementsInherit": "build/entitlements.mac.plist",
-      "extendInfo": {
-        "NSScreenCaptureUsageDescription": "Klipex necesita permiso para capturar tu pantalla y permitirte hacer anotaciones."
-      },
-      "target": [
-        {
-          "target": "dmg",
-          "arch": [
-            "arm64",
-            "x64"
-          ]
-        },
-        {
-          "target": "zip",
-          "arch": [
-            "arm64",
-            "x64"
-          ]
-        }
-      ]
-    },
-    "electronLanguages": [
-      "es",
-      "es-419",
-      "en-US",
-      "en-GB",
-      "pt-BR",
-      "pt-PT",
-      "de"
-    ]
-  },
   "repository": {
     "type": "git",
     "url": "https://github.com/ManriqueRecinos/Klipex.git"

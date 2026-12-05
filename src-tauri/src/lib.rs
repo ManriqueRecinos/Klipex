@@ -1,13 +1,14 @@
-//! Klipex sobre Tauri 2 (experimental). Sustituye a src/main (Electron).
+//! Klipex sobre Tauri 2: proceso principal (ventanas, bandeja, atajos, IPC, captura).
 //!
 //! IPC: las vistas llaman a `ipc_send` / `ipc_invoke` con el mismo nombre de canal
-//! que en Electron (src/main/ipc/channels.js). Cada canal valida sus argumentos y,
+//! que usan las vistas de src/renderer. Cada canal valida sus argumentos y,
 //! como el IpcRouter original, puede restringirse a ciertas ventanas (`from`).
 
+mod bug;
 mod media;
 mod native;
 mod store;
-mod update;
+pub mod update;
 mod video;
 
 use serde_json::{json, Value};
@@ -18,6 +19,7 @@ use std::time::Duration;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri_plugin_autostart::ManagerExt as _;
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
@@ -481,6 +483,7 @@ fn build_tray_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let lang = s["language"].as_str().unwrap_or("es").to_owned();
     let t = |k: &str| tray_text(&lang, k, None);
     let ts = |k: &str, f: &str| tray_text(&lang, k, s[f].as_str());
+    let packaged = !cfg!(debug_assertions);
     Menu::with_items(app, &[
         &MenuItem::with_id(app, "show", t("tray.show_toolbar"), true, None::<&str>)?,
         &MenuItem::with_id(app, "region", ts("tray.capture_region", "captureShortcut"), true, None::<&str>)?,
@@ -490,8 +493,19 @@ fn build_tray_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         &PredefinedMenuItem::separator(app)?,
         &MenuItem::with_id(app, "queue", t("tray.open_queue"), true, None::<&str>)?,
         &MenuItem::with_id(app, "settings", t("tray.settings"), true, None::<&str>)?,
+        &MenuItem::with_id(app, "report", t("tray.report_bug"), true, None::<&str>)?,
         &PredefinedMenuItem::separator(app)?,
+        &MenuItem::with_id(app, "check-updates", t("tray.check_updates"), true, None::<&str>)?,
         &CheckMenuItem::with_id(app, "auto-updates", t("tray.auto_updates"), true, s["autoCheckUpdates"].as_bool().unwrap_or(false), None::<&str>)?,
+        &PredefinedMenuItem::separator(app)?,
+        &CheckMenuItem::with_id(
+            app,
+            "login",
+            if packaged { t("tray.open_at_login") } else { t("tray.open_at_login_installed_only") },
+            packaged,
+            packaged && app.autolaunch().is_enabled().unwrap_or(false),
+            None::<&str>,
+        )?,
         &PredefinedMenuItem::separator(app)?,
         &MenuItem::with_id(app, "quit", t("tray.quit"), true, None::<&str>)?,
     ])
@@ -519,10 +533,23 @@ fn create_tray(app: &AppHandle) -> tauri::Result<()> {
             "video-region" => run_action(app, Action::VideoRegion),
             "queue" => open_queue(app),
             "settings" => open_settings(app, "general", false),
+            "report" => open_settings(app, "report", false),
+            "check-updates" => {
+                tauri::async_runtime::spawn(media::check(app.clone(), true));
+            }
             "auto-updates" => {
                 let cur = state(app).settings.lock().unwrap().state["autoCheckUpdates"].as_bool().unwrap_or(false);
                 state(app).settings.lock().unwrap().update(&json!({ "autoCheckUpdates": !cur }));
                 settings_changed(app);
+                // Al activarlo se busca en el momento (en segundo plano: solo avisa si hay versión nueva).
+                if !cur {
+                    tauri::async_runtime::spawn(media::check(app.clone(), false));
+                }
+            }
+            "login" => {
+                let al = app.autolaunch();
+                let _ = if al.is_enabled().unwrap_or(false) { al.disable() } else { al.enable() };
+                refresh_tray(app);
             }
             "quit" => app.exit(0),
             _ => {}
@@ -681,7 +708,17 @@ async fn ipc_invoke(app: AppHandle, window: WebviewWindow, channel: String, args
             open_editor(&app, None, Some(item));
             json!(true)
         }
-        "bug:submit" => json!({ "ok": false, "error": "not-migrated" }),
+        "bug:submit" => {
+            let report = bug::parse(arg(&args, 0)).ok_or("Argumento inválido")?;
+            let dir = app.path().document_dir().map_err(|e| e.to_string())?.join("Klipex").join("Reportes");
+            let version = app.package_info().version.to_string();
+            let (folder, url) = bug::write(&report, &dir, &media::utc_stamp(false), &version)?;
+            media::open_url(&url);
+            if !report.images.is_empty() {
+                media::open_url(&folder.display().to_string());
+            }
+            bug::result(&folder)
+        }
         "video:save-final" => media::save_final(&app, &window, arg(&args, 0).as_str().unwrap_or_default())?,
         "video:discard" => media::discard(&app, arg(&args, 0).as_str().unwrap_or_default()),
         other => return Err(format!("Canal desconocido: {other}")),
@@ -738,6 +775,7 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
         .invoke_handler(tauri::generate_handler![ipc_send, ipc_invoke, media::video_export])
         .register_asynchronous_uri_scheme_protocol("klipex-media", |ctx, request, responder| {
             let app = ctx.app_handle().clone();

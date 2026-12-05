@@ -48,22 +48,22 @@ Primera versión estable de **Klipex | Captura, edita y pega**, lista para produ
 
 ### Actualizaciones integradas y verificadas
 - Pulsa **Buscar actualizaciones** (bandeja del sistema o menú `Configuración`) y se abre una **ventana de actualización propia** donde ves todo el proceso: búsqueda, novedades, descarga con barra de progreso y verificación.
-- **Actualización automática en Windows**: cada release incluye un manifiesto `latest.json` **firmado con Ed25519**. Klipex verifica la firma, bloquea versiones anteriores (anti-downgrade), comprueba tamaño y **SHA-256** del instalador antes de ejecutarlo, lo instala sobre tu versión actual conservando tu configuración, y **Klipex se reabre solo** al terminar.
-- Puedes cancelar la descarga, omitir una versión o dejarla para más tarde.
-- En la versión portable, macOS y Linux, la ventana te lleva a la página oficial de descargas.
+- **Actualización automática en Windows** (instalada o portable): cada release incluye un manifiesto `latest.json` **firmado con Ed25519**. Klipex verifica la firma, comprueba tamaño y **SHA-256** de lo descargado y **se reabre solo** al terminar. Si tienes la versión anterior solo descarga un **parche delta** con los cambios.
+- Botones **Omitir esta versión**, **Ver versión en GitHub** e **Instalar versión**; puedes cancelar la descarga.
+- En macOS y Linux, la ventana te lleva a la página oficial de descargas.
 - La búsqueda automática al iniciar es **opcional** y está desactivada por defecto: Klipex no se conecta a internet sin una acción tuya.
 
 ### Instalador para Windows (`Klipex-Setup.exe`)
-- Asistente bilingüe (Español e Inglés) construido con Inno Setup 6.
+- Instalador ligero (pocos MB) con el icono de Klipex.
 - Instalación por usuario, sin requerir permisos de administrador por defecto.
-- Actualización directa sobre versiones previas, instalación silenciosa (`/SILENT`, `/VERYSILENT`) y desinstalación limpia.
+- Actualización directa sobre versiones previas, instalación silenciosa (`/S`) y desinstalación limpia.
 - También disponible como **portable** (`Klipex-Portable.exe`), **`.dmg`** para macOS (Apple Silicon e Intel) y **AppImage** para Linux.
 
 ### Seguridad y código abierto
-- Arquitectura **MVC** con dependencias inyectadas (`src/main`, `src/preload`, `src/renderer`), pensada para contribuir con facilidad.
+- Construido con **Tauri 2**: proceso principal en Rust (`src-tauri`) y vistas HTML/JS (`src/renderer`).
 - Vistas con **CSP estricta** sin scripts inline, IPC validado por remitente y argumentos, y rutas de archivo confinadas a las carpetas de Klipex.
-- Suite de pruebas automatizadas con `pnpm test`.
-- Actualización a **Electron 45**, sandbox en todas las ventanas y herramientas de desarrollo deshabilitadas en la versión instalada.
+- Pruebas automatizadas con `pnpm test` (vistas) y `pnpm test:rust`.
+- Grabación de video nativa (H.264/MP4) con audio del sistema en Windows.
 
 ### Uso diario
 - **Bandeja del sistema**: Klipex sigue activo en segundo plano, con instancia única e inicio opcional con el sistema

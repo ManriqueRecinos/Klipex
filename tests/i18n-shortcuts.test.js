@@ -5,12 +5,9 @@ const path = require('node:path');
 
 const S = require('../src/renderer/shared/shortcuts');
 const T = require('../src/renderer/shared/timecode');
-const { createTranslator, CATALOGS } = require('../src/main/i18n');
-const { validators: v } = require('../src/main/ipc/validators');
-const { BugReportService, SUPPORT_EMAIL } = require('../src/main/services/BugReportService');
+const CATALOGS = Object.fromEntries(['es', 'en', 'pt', 'de'].map((l) => [l, require(`../src/renderer/shared/locales/${l}`)]));
 
 const RENDERER = path.join(__dirname, '..', 'src', 'renderer');
-const PNG = `data:image/png;base64,${Buffer.from('fake-png-bytes-for-test').toString('base64')}`;
 
 function walk(dir, ext, out = []) {
   for (const name of fs.readdirSync(dir)) {
@@ -57,7 +54,7 @@ test('toda clave data-i18n de las vistas existe en el catálogo', () => {
 
 test('las claves usadas con t(...) en el código existen', () => {
   const missing = [];
-  const files = [...walk(RENDERER, '.js'), ...walk(path.join(__dirname, '..', 'src', 'main'), '.js')];
+  const files = walk(RENDERER, '.js');
   for (const file of files) {
     const src = fs.readFileSync(file, 'utf8');
     for (const m of src.matchAll(/\bt\(\s*'([a-zA-Z]+\.[a-z0-9_]+)'/g)) {
@@ -73,39 +70,11 @@ test('ninguna vista carga el antiguo traductor por texto', () => {
   }
 });
 
-test('el traductor interpola, pluraliza y cae al español', () => {
-  let lang = 'en';
-  const t = createTranslator(() => lang);
-  assert.equal(t('queue.count', { count: 1 }), '1 capture');
-  assert.equal(t('queue.count', { count: 3 }), '3 captures');
-  assert.equal(t('tray.record_region', { shortcut: 'Ctrl+Alt+R' }), 'Record region (Ctrl+Alt+R)');
-  lang = 'xx';
-  assert.equal(t('common.save'), 'Guardar');
-  assert.equal(t('clave.inexistente'), 'clave.inexistente');
-});
-
 // ---------------------------------------------------------------- atajos
 test('normalize y format de atajos', () => {
   assert.equal(S.normalize('shift+ctrl+s'), 'CommandOrControl+Shift+S');
   assert.equal(S.format('CommandOrControl+Shift+S', 'win32'), 'Ctrl + Shift + S');
   assert.equal(S.format('CommandOrControl+Shift+S', 'darwin'), '⌘ ⇧ S');
-});
-
-test('validate rechaza atajos globales peligrosos y acepta los buenos', () => {
-  assert.equal(S.validate('CommandOrControl+Shift+S', 'global'), null);
-  assert.equal(S.validate('Alt+S', 'global'), null);
-  assert.equal(S.validate('F8', 'global'), null);
-  assert.equal(S.validate('S', 'global'), 'shortcuts.error_needs_modifier');
-  assert.equal(S.validate('CommandOrControl+C', 'global'), 'shortcuts.error_system_reserved');
-  assert.equal(S.validate('F10', 'global'), 'shortcuts.error_recording_reserved');
-  assert.equal(S.validate('Shift+A', 'global'), 'shortcuts.error_shift_only');
-  assert.equal(S.validate('Alt+LeftClick', 'global'), 'shortcuts.error_mouse_not_global');
-  assert.equal(S.validate('CommandOrControl+', 'global'), 'shortcuts.error_no_key');
-  assert.equal(S.validate('V', 'tool'), null);
-  assert.equal(S.validate('Alt+V', 'tool'), 'shortcuts.error_tool_single_key');
-  assert.equal(S.validate('Z', 'tool'), 'shortcuts.error_reserved');
-  assert.equal(S.validate('LeftClick', 'queue'), 'shortcuts.error_needs_modifier');
-  assert.equal(S.validate('Shift+LeftClick', 'queue'), null);
 });
 
 test('findConflicts detecta repetidos aunque estén escritos distinto', () => {
@@ -152,42 +121,3 @@ test('regla adaptativa e imán', () => {
 });
 
 // ---------------------------------------------------------------- reporte de bugs
-test('validador del reporte de bugs', () => {
-  const ok = { title: 'Falla', description: 'Se cierra', steps: '', contact: 'persona@example.com', images: [PNG], includeSystemInfo: true };
-  assert.equal(v.bugReport(ok), true);
-  assert.equal(v.bugReport({ ...ok, contact: 'sara.sosa@example.com' }), true);
-  assert.equal(v.bugReport({ ...ok, contact: '' }), true);
-  assert.equal(v.bugReport({ ...ok, contact: 'no es correo' }), false);
-  assert.equal(v.bugReport({ ...ok, title: '   ' }), false);
-  assert.equal(v.bugReport({ ...ok, images: new Array(6).fill(PNG) }), false);
-  assert.equal(v.bugReport({ ...ok, images: ['data:text/html;base64,AAAA'] }), false);
-  assert.equal(v.bugReport(null), false);
-});
-
-test('mailto del reporte va al correo de soporte, codificado y acotado', () => {
-  const report = { title: 'Título & raro?', description: 'x'.repeat(5000), steps: '1. abrir', contact: '', images: [PNG, PNG] };
-  const url = BugReportService.mailtoUrl(report, 'Klipex 1.0.1', 'C:/carpeta');
-  assert.ok(url.startsWith(`mailto:${SUPPORT_EMAIL}?subject=`));
-  assert.ok(url.includes(encodeURIComponent('Título & raro?')));
-  assert.ok(!url.includes('&raro'));
-  assert.ok(decodeURIComponent(url.split('&body=')[1]).length < 2200);
-  const md = BugReportService.markdown({ ...report, description: 'Desc' }, 'Klipex 1.0.1');
-  assert.match(md, /captura-2\.png/);
-});
-
-test('BugReportService escribe el informe y las capturas y abre el correo', async () => {
-  const os = require('node:os');
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'klipex-bug-'));
-  const opened = [];
-  const svc = new BugReportService({
-    shell: { openExternal: async (u) => opened.push(u), openPath: async (p) => opened.push(p) },
-    reportsDir: dir,
-    appVersion: '1.0.1'
-  });
-  const res = await svc.submit({ title: 'T', description: 'D', steps: '', contact: '', images: [PNG], includeSystemInfo: true });
-  assert.equal(res.ok, true);
-  assert.ok(fs.existsSync(path.join(res.folder, 'reporte.md')));
-  assert.ok(fs.existsSync(path.join(res.folder, 'captura-1.png')));
-  assert.ok(opened[0].startsWith('mailto:'));
-  assert.equal(opened[1], res.folder);
-});

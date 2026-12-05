@@ -1,5 +1,5 @@
 //! Modelos persistentes: ajustes (settings.json) y cola de capturas (queue-cache).
-//! Equivalen a src/main/models/{SettingsStore,settingsSchema,CaptureQueue,QueueRepository}.js.
+//! Ajustes validados y cola de capturas persistentes.
 
 use base64::{engine::general_purpose::STANDARD as B64, Engine};
 use regex::Regex;

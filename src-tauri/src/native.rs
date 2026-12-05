@@ -146,7 +146,7 @@ fn to_array(v: &Value) -> Vec<Value> {
     }
 }
 
-/// Port de normalizeOcrOutput (src/main/services/ocrResult.js).
+/// Normaliza la salida JSON del OCR de Windows (PowerShell) a líneas y palabras.
 pub fn normalize_ocr(raw: &str) -> Result<Value, String> {
     let trimmed = raw.trim();
     let parsed: Value = serde_json::from_str(if trimmed.is_empty() { "{}" } else { trimmed }).map_err(|e| e.to_string())?;

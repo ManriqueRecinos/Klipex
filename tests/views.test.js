@@ -7,7 +7,7 @@ const rendererDir = path.resolve(__dirname, '..', 'src', 'renderer');
 const views = fs.readdirSync(rendererDir).filter((d) => d !== 'shared' && fs.existsSync(path.join(rendererDir, d, 'index.html')));
 
 test('cada vista tiene CSP estricta y sin scripts inline', () => {
-  assert.ok(views.length >= 14, `vistas: ${views.join(', ')}`);
+  assert.ok(views.length >= 13, `vistas: ${views.join(', ')}`);
   for (const view of views) {
     const html = fs.readFileSync(path.join(rendererDir, view, 'index.html'), 'utf8');
     const csp = /Content-Security-Policy" content="([^"]+)"/.exec(html);

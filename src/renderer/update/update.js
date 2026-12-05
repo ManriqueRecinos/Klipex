@@ -5,7 +5,7 @@ const I18N = {
     updates: 'Actualizaciones', checking: 'Buscando actualizaciones…', close: 'Cerrar',
     uptodate: 'Klipex está actualizado', uptodateDetail: 'Ya tienes la última versión publicada.',
     title: 'Actualización disponible', notes: 'Novedades', noNotes: 'Sin notas de versión.',
-    update: 'Actualizar ahora', later: 'Más tarde', skip: 'Omitir esta versión', github: 'Ver en GitHub',
+    update: 'Instalar versión', later: 'Más tarde', skip: 'Omitir esta versión', github: 'Ver versión en GitHub',
     cancel: 'Cancelar', retry: 'Reintentar',
     preparing: 'Preparando descarga…', downloading: 'Descargando actualización…',
     verifying: 'Verificando integridad (SHA-256)…',
@@ -17,7 +17,7 @@ const I18N = {
     updates: 'Updates', checking: 'Checking for updates…', close: 'Close',
     uptodate: 'Klipex is up to date', uptodateDetail: 'You already have the latest published version.',
     title: 'Update available', notes: "What's new", noNotes: 'No release notes.',
-    update: 'Update now', later: 'Later', skip: 'Skip this version', github: 'View on GitHub',
+    update: 'Install version', later: 'Later', skip: 'Skip this version', github: 'View version on GitHub',
     cancel: 'Cancel', retry: 'Retry',
     preparing: 'Preparing download…', downloading: 'Downloading update…',
     verifying: 'Verifying integrity (SHA-256)…',
@@ -29,7 +29,7 @@ const I18N = {
     updates: 'Atualizações', checking: 'Procurando atualizações…', close: 'Fechar',
     uptodate: 'O Klipex está atualizado', uptodateDetail: 'Você já tem a versão mais recente publicada.',
     title: 'Atualização disponível', notes: 'Novidades', noNotes: 'Sem notas da versão.',
-    update: 'Atualizar agora', later: 'Mais tarde', skip: 'Ignorar esta versão', github: 'Ver no GitHub',
+    update: 'Instalar versão', later: 'Mais tarde', skip: 'Ignorar esta versão', github: 'Ver versão no GitHub',
     cancel: 'Cancelar', retry: 'Tentar novamente',
     preparing: 'Preparando download…', downloading: 'Baixando atualização…',
     verifying: 'Verificando integridade (SHA-256)…',
@@ -41,7 +41,7 @@ const I18N = {
     updates: 'Updates', checking: 'Suche nach Updates…', close: 'Schließen',
     uptodate: 'Klipex ist aktuell', uptodateDetail: 'Du hast bereits die neueste veröffentlichte Version.',
     title: 'Update verfügbar', notes: 'Neuigkeiten', noNotes: 'Keine Versionshinweise.',
-    update: 'Jetzt aktualisieren', later: 'Später', skip: 'Diese Version überspringen', github: 'Auf GitHub ansehen',
+    update: 'Version installieren', later: 'Später', skip: 'Diese Version überspringen', github: 'Version auf GitHub ansehen',
     cancel: 'Abbrechen', retry: 'Erneut versuchen',
     preparing: 'Download wird vorbereitet…', downloading: 'Update wird heruntergeladen…',
     verifying: 'Integrität wird geprüft (SHA-256)…',
@@ -102,7 +102,7 @@ function render(state) {
       $('notes').textContent = canAuto
         ? (state.notes || t.noNotes)
         : `${t.manual}\n\n${state.notes || ''}`.trim();
-      setButtons(canAuto ? ['btnSkip', 'btnLater', 'btnGithub', 'btnInstall'] : ['btnSkip', 'btnLater', 'btnGithub']);
+      setButtons(canAuto ? ['btnSkip', 'btnGithub', 'btnInstall'] : ['btnSkip', 'btnGithub', 'btnLater']);
       break;
     case 'preparing':
       show('progressBox', true);

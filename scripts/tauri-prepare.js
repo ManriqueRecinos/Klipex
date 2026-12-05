@@ -15,21 +15,18 @@ const root = path.resolve(__dirname, '..');
 const srcDir = path.join(root, 'src', 'renderer');
 const outDir = path.join(root, 'tauri-dist');
 const CSP_META_RE = /\s*<meta http-equiv="Content-Security-Policy"[^>]*>/i;
-// La grabación la hace Rust (src-tauri/src/video.rs): la vista oculta "recorder" no se usa.
-const SKIP = new Set(['recorder']);
 
 fs.rmSync(outDir, { recursive: true, force: true });
 
 function copy(from, to) {
   for (const entry of fs.readdirSync(from, { withFileTypes: true })) {
-    if (from === srcDir && SKIP.has(entry.name)) continue;
     const a = path.join(from, entry.name);
     const b = path.join(to, entry.name);
     if (entry.isDirectory()) {
       fs.mkdirSync(b, { recursive: true });
       copy(a, b);
     } else if (entry.name.endsWith('.html')) {
-      // Las vistas referencian ../../../assets (raíz del repo en Electron); en Tauri van a tauri-dist/assets.
+      // Las vistas referencian ../../../assets (desde src/renderer/<vista>); en tauri-dist quedan en ../assets.
       fs.writeFileSync(b, fs.readFileSync(a, 'utf8').replace(CSP_META_RE, '').replaceAll('../../../assets/', '../assets/'));
     } else {
       fs.copyFileSync(a, b);

@@ -14,27 +14,20 @@ Visita el **[Sitio Web de Descarga](https://manriquerecinos.github.io/Klipex/)**
 
 | Plataforma | Instalador / Archivo | Descripción |
 |------------|----------------------|-------------|
-| **Windows 10/11 x64 (Recomendado)** | [**Klipex-Setup.exe**](https://github.com/ManriqueRecinos/Klipex/releases/latest/download/Klipex-Setup.exe) | Instalador **Inno Setup** (Español / Inglés) por usuario sin Admin, con rollback y desinstalador |
-| **Windows 10/11 x64 (Portable)** | [**Klipex-Portable.exe**](https://github.com/ManriqueRecinos/Klipex/releases/latest/download/Klipex-Portable.exe) | Ejecutable único autónomo sin instalación |
-| **macOS (Apple Silicon)** | [**Klipex-macOS-arm64.dmg**](https://github.com/ManriqueRecinos/Klipex/releases/latest/download/Klipex-macOS-arm64.dmg) | Instalador `.dmg` para chips M1 / M2 / M3 / M4 |
-| **macOS (Intel)** | [**Klipex-macOS-x64.dmg**](https://github.com/ManriqueRecinos/Klipex/releases/latest/download/Klipex-macOS-x64.dmg) | Instalador `.dmg` para procesadores Intel |
+| **Windows 10/11 x64 (Recomendado)** | [**Klipex-Setup.exe**](https://github.com/ManriqueRecinos/Klipex/releases/latest/download/Klipex-Setup.exe) | Instalador por usuario (sin permisos de administrador), con desinstalador y actualización automática |
+| **Windows 10/11 x64 (Portable)** | [**Klipex-Portable.exe**](https://github.com/ManriqueRecinos/Klipex/releases/latest/download/Klipex-Portable.exe) | Ejecutable único sin instalación; también se actualiza solo |
+| **macOS (Apple Silicon e Intel)** | [**Klipex-macOS-universal.dmg**](https://github.com/ManriqueRecinos/Klipex/releases/latest/download/Klipex-macOS-universal.dmg) | Imagen `.dmg` universal |
 | **Linux (x86_64)** | [**Klipex-Linux-x86_64.AppImage**](https://github.com/ManriqueRecinos/Klipex/releases/latest/download/Klipex-Linux-x86_64.AppImage) | Paquete universal AppImage |
 | **Sumas SHA-256** | [**SHA256SUMS.txt**](https://github.com/ManriqueRecinos/Klipex/releases/latest/download/SHA256SUMS.txt) | Hashes criptográficos de todos los archivos publicados |
 
 ### Cómo instalar en Windows
 1. Descarga `Klipex-Setup.exe` y ejecútalo.
-2. **Aviso sobre Windows SmartScreen**: Mientras se tramita el certificado gratuito open-source con [SignPath Foundation](docs/SIGNPATH.md), Windows puede mostrar una advertencia de editor desconocido (*"Windows protegió su PC"*). Haz clic en **Más información → Ejecutar de todas formas**.
-3. Sigue el asistente (Bienvenida, Licencia MIT, Carpeta destino en tu perfil de usuario sin requerir Administrador, Accesos directos y Resumen). Al finalizar podrás iniciar **Klipex** de inmediato.
+2. **Aviso sobre Windows SmartScreen**: mientras no haya firma de código, Windows puede mostrar *"Windows protegió su PC"*. Haz clic en **Más información → Ejecutar de todas formas**.
+3. Klipex usa WebView2, incluido en Windows 10/11 (si falta, el instalador lo descarga).
 
-### Instalación silenciosa (línea de comandos / despliegue automatizado)
-El instalador soporta parámetros estándar de Inno Setup sin mostrar ventanas:
-
+### Instalación silenciosa
 ```powershell
-# Instalación 100% silenciosa en la ruta por defecto del usuario:
-.\Klipex-Setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
-
-# Instalación silenciosa eligiendo carpeta personalizada y guardando log:
-.\Klipex-Setup.exe /VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR="D:\Apps\Klipex" /LOG="C:\Temp\screenshot-install.log"
+.Klipex-Setup.exe /S
 ```
 
 ### Verificación de integridad (SHA-256)
@@ -52,7 +45,7 @@ shasum -a 256 Klipex-*
 
 ## Características principales
 
-- **Actualizaciones integradas y seguras**: Busca e instala nuevas versiones desde el icono de la bandeja del sistema (`Buscar actualizaciones...`) o desde el menú `Configuración` del editor, validando automáticamente el hash `SHA-256` por HTTPS antes de actualizar sin perder tu configuración.
+- **Actualizaciones integradas y seguras**: desde la bandeja (`Buscar actualizaciones…`) o la configuración. El manifiesto está firmado con Ed25519 y cada descarga se comprueba por tamaño y `SHA-256`. Si tienes la versión anterior solo se descarga un parche delta con los cambios; si no, el instalador o el ejecutable completo.
 - **Pantalla de carga y ejecución real en segundo plano (System Tray)**:
   - Bloqueo de instancia única, persistencia en bandeja del sistema e inicio opcional con Windows/macOS (`Iniciar con el sistema`).
 - **Captura por recorte (`Alt + S` / `⌥ + S`)**: Selecciona cualquier área y anota directamente sobre el recorte con una barra flotante movible (`⋮⋮`).
@@ -66,21 +59,20 @@ shasum -a 256 Klipex-*
 
 ## Desarrollo y compilación local
 
-Requiere **Node.js 18+**, **pnpm 9+** y (opcionalmente en Windows para empaquetar el instalador) **Inno Setup 6** (`winget install JRSoftware.InnoSetup`):
+Klipex está hecho con [Tauri 2](https://tauri.app): el proceso principal en Rust (`src-tauri/`) y las vistas en HTML/JS sin empaquetador (`src/renderer/`). Requiere **Rust** (estable), **Node.js 22+** y, en Linux, las bibliotecas de WebKitGTK (ver `.github/workflows/release.yml`).
 
 ```bash
 git clone https://github.com/ManriqueRecinos/Klipex.git
 cd Klipex
-pnpm install
-pnpm start
+pnpm dev          # abre la app en modo desarrollo
+pnpm test         # tests de las vistas
+pnpm test:rust    # tests de Rust (actualizador, delta, ajustes, cola, video…)
+pnpm build        # instalador de la plataforma actual en src-tauri/target/release/bundle
 ```
 
-### Generar instaladores
-```bash
-pnpm dist:win   # Genera build/icon.ico, win-unpacked, Klipex-Setup.exe (Inno Setup), Klipex-Portable.exe y SHA256SUMS.txt
-pnpm dist:mac   # Genera .dmg y .zip para arm64 y x64
-pnpm dist       # Plataforma actual
-```
+### Publicar una versión
+1. Sube la versión en `package.json` (Tauri la toma de ahí).
+2. Crea y sube la etiqueta `vX.Y.Z`. La CI compila Windows, macOS y Linux, genera el parche delta desde la release anterior, firma `latest.json` y publica la release.
 
 ## Firma Digital, Contribuir y Seguridad
 
