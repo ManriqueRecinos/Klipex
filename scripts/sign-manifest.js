@@ -7,6 +7,7 @@
  *   UPDATE_SIGNING_KEY="<pem>" node scripts/sign-manifest.js <dir> <version> [--authenticode] [--minimum X.Y.Z] [--delta-from X.Y.Z]
  *
  * Escribe <dir>/latest.json y <dir>/latest.json.sig (Ed25519, base64).
+ * Con --tauri firma en su lugar latest-tauri.json para Klipex-Tauri-Setup.exe (versión Tauri).
  */
 const fs = require('fs');
 const path = require('path');
@@ -30,7 +31,9 @@ if (!pem) {
   process.exit(1);
 }
 
-const installerName = 'Klipex-Setup.exe';
+const tauri = rest.includes('--tauri');
+const installerName = tauri ? 'Klipex-Tauri-Setup.exe' : 'Klipex-Setup.exe';
+const manifestName = tauri ? 'latest-tauri.json' : 'latest.json';
 const installer = fs.readFileSync(path.join(dir, installerName));
 const manifest = {
   schema: 1,
@@ -46,7 +49,7 @@ const manifest = {
   }
 };
 const deltaPath = path.join(dir, 'Klipex-Delta.bin');
-if (deltaFrom && fs.existsSync(deltaPath)) {
+if (!tauri && deltaFrom && fs.existsSync(deltaPath)) {
   const delta = fs.readFileSync(deltaPath);
   manifest.delta = { from: deltaFrom, name: 'Klipex-Delta.bin', size: delta.length, sha256: crypto.createHash('sha256').update(delta).digest('hex') };
 }
@@ -57,6 +60,6 @@ if (!crypto.verify(null, bytes, crypto.createPublicKey(key), Buffer.from(signatu
   console.error('Autoverificación de firma fallida.');
   process.exit(1);
 }
-fs.writeFileSync(path.join(dir, 'latest.json'), bytes);
-fs.writeFileSync(path.join(dir, 'latest.json.sig'), `${signature}\n`);
+fs.writeFileSync(path.join(dir, manifestName), bytes);
+fs.writeFileSync(path.join(dir, `${manifestName}.sig`), `${signature}\n`);
 console.log(JSON.stringify(manifest, null, 2));

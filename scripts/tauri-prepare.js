@@ -15,8 +15,8 @@ const root = path.resolve(__dirname, '..');
 const srcDir = path.join(root, 'src', 'renderer');
 const outDir = path.join(root, 'tauri-dist');
 const CSP_META_RE = /\s*<meta http-equiv="Content-Security-Policy"[^>]*>/i;
-// Vistas de video no migradas: no se empaquetan.
-const SKIP = new Set(['recorder', 'video-editor', 'video-preview', 'video-region', 'countdown', 'rec-indicator', 'update']);
+// La grabación la hace Rust (src-tauri/src/video.rs): la vista oculta "recorder" no se usa.
+const SKIP = new Set(['recorder']);
 
 fs.rmSync(outDir, { recursive: true, force: true });
 
@@ -42,7 +42,7 @@ fs.writeFileSync(path.join(outDir, 'index.html'), '<!DOCTYPE html><meta charset=
 const tray = {};
 for (const lang of ['es', 'en', 'pt', 'de']) {
   const catalog = require(path.join(srcDir, 'shared', 'locales', `${lang}.js`));
-  tray[lang] = Object.fromEntries(Object.entries(catalog).filter(([k]) => k.startsWith('tray.')));
+  tray[lang] = Object.fromEntries(Object.entries(catalog).filter(([k]) => k.startsWith('tray.') || k.startsWith('dialogs.')));
 }
 const genDir = path.join(root, 'src-tauri', 'gen');
 fs.mkdirSync(genDir, { recursive: true });

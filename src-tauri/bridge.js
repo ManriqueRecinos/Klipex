@@ -14,7 +14,7 @@
   if (window.electronAPI) return;
 
   const internals = () => window.__TAURI_INTERNALS__;
-  const call = (cmd, args) => internals().invoke(cmd, args);
+  const call = (cmd, args, options) => internals().invoke(cmd, args, options);
 
   const send = (channel) => (...args) => {
     call('ipc_send', { channel, args }).catch((err) => console.warn('[klipex]', channel, err));
@@ -112,7 +112,7 @@
     pauseGlobalShortcuts: (paused) => send('settings:pause-shortcuts')(Boolean(paused)),
     onSettingsUpdated: listen('settings:updated'),
 
-    // Video: pendiente en la migración (ver docs/TAURI-MIGRATION.md).
+    // Video: grabación nativa en Rust (src-tauri/src/video.rs); las vistas no cambian.
     startVideoScreen: send('video:start-screen'),
     startVideoRegion: send('video:start-region'),
     beginPendingVideo: send('video:begin-now'),
@@ -123,9 +123,13 @@
     saveVideoRecording: invoke('video:save'),
     saveVideoFinal: (videoId, ext) => invoke('video:save-final')(videoId, ext === 'mp4' ? 'mp4' : 'webm'),
     discardVideoCache: invoke('video:discard'),
-    exportVideo: () => Promise.resolve({ ok: false, error: 'video-not-migrated' }),
+    // Cuerpo binario (sin JSON): el video exportado puede pesar cientos de MB.
+    exportVideo: (buffer, ext) => call('video_export', buffer instanceof ArrayBuffer ? buffer : new Uint8Array(buffer).buffer, {
+      headers: { 'x-klipex-ext': ext === 'mp4' ? 'mp4' : 'webm' }
+    }),
     openVideoEditor: send('video:open-editor'),
-    videoUrl: (videoId) => `klipex-media://video/${encodeURIComponent(String(videoId || ''))}`,
+    // WebView2 sirve los protocolos propios como http://<esquema>.localhost.
+    videoUrl: (videoId) => `http://klipex-media.localhost/video/${encodeURIComponent(String(videoId || ''))}`,
     onVideoStatus: listen('video:status'),
     onRecorderStart: listen('recorder:start'),
     onRecorderPause: listen('recorder:pause'),

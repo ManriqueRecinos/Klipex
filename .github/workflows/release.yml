@@ -118,6 +118,42 @@ jobs:
             dist/Klipex-Delta.bin
             dist/delta-from.txt
 
+  # Versión Tauri experimental (rama feat/tauri-migration): instalador NSIS de ~2 MB.
+  build-tauri:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Install Tauri CLI
+        run: cargo install tauri-cli --version "^2" --locked
+
+      - name: Build Tauri installer (NSIS)
+        working-directory: src-tauri
+        run: cargo tauri build
+
+      - name: Rename installer
+        shell: pwsh
+        run: |
+          $nsis = Get-ChildItem -Path src-tauri/target/release/bundle/nsis -Filter *-setup.exe | Select-Object -First 1
+          if (-not $nsis) { throw "No se generó el instalador NSIS" }
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Copy-Item $nsis.FullName dist/Klipex-Tauri-Setup.exe
+
+      - name: Upload Tauri artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-tauri
+          if-no-files-found: error
+          path: dist/Klipex-Tauri-Setup.exe
+
   build-macos:
     runs-on: macos-latest
     steps:
@@ -190,7 +226,7 @@ jobs:
             dist/Klipex-Linux-*.AppImage
 
   publish-release:
-    needs: [build-windows, build-macos, build-linux]
+    needs: [build-windows, build-tauri, build-macos, build-linux]
     runs-on: ubuntu-latest
     # Entorno protegido: el secreto UPDATE_SIGNING_KEY solo se usa en este job.
     environment: release
@@ -239,13 +275,18 @@ jobs:
           if [ -n "$UPDATE_MINIMUM_VERSION" ]; then ARGS+=(--minimum "$UPDATE_MINIMUM_VERSION"); fi
           if [ -f release-assets/delta-from.txt ] && [ -f release-assets/Klipex-Delta.bin ]; then ARGS+=(--delta-from "$(cat release-assets/delta-from.txt)"); fi
           node scripts/sign-manifest.js release-assets "${TAG_NAME#v}" "${ARGS[@]}"
+          if [ -f release-assets/Klipex-Tauri-Setup.exe ]; then
+            TARGS=(--tauri)
+            if [ -n "$UPDATE_MINIMUM_VERSION" ]; then TARGS+=(--minimum "$UPDATE_MINIMUM_VERSION"); fi
+            node scripts/sign-manifest.js release-assets "${TAG_NAME#v}" "${TARGS[@]}"
+          fi
 
       - name: Generate unified SHA256SUMS.txt
         run: |
           cd release-assets
           rm -f delta-from.txt
           shopt -s nullglob
-          sha256sum Klipex-* latest.json* | sort -k2 > SHA256SUMS.txt
+          sha256sum Klipex-* latest*.json* | sort -k2 > SHA256SUMS.txt
           echo "=== SHA256SUMS.txt ==="
           cat SHA256SUMS.txt
 
@@ -274,6 +315,7 @@ jobs:
             echo "| :--- | :--- | :--- |"
             echo "| **Windows x64** | \`Klipex-Setup.exe\` | Instalador Inno Setup (Recomendado) |"
             echo "| **Windows x64** | \`Klipex-Portable.exe\` | Portable sin instalación |"
+            echo "| **Windows x64 (Tauri, experimental)** | \`Klipex-Tauri-Setup.exe\` | Instalador ligero (~2 MB) |"
             echo "| **macOS (Apple Silicon)** | \`Klipex-macOS-arm64.dmg\` | M1 / M2 / M3 / M4 |"
             echo "| **macOS (Intel)** | \`Klipex-macOS-x64.dmg\` | x86_64 |"
             echo "| **Linux** | \`Klipex-Linux-x86_64.AppImage\` | AppImage universal |"

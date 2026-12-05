@@ -4,8 +4,11 @@
 //! que en Electron (src/main/ipc/channels.js). Cada canal valida sus argumentos y,
 //! como el IpcRouter original, puede restringirse a ciertas ventanas (`from`).
 
+mod media;
 mod native;
 mod store;
+mod update;
+mod video;
 
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -29,35 +32,37 @@ struct AppState {
     queue: Mutex<store::Queue>,
     shortcuts_paused: Mutex<bool>,
     pending: Pending,
+    video: Mutex<media::VideoState>,
+    upd: Mutex<media::UpdState>,
 }
 
-fn state(app: &AppHandle) -> tauri::State<'_, AppState> {
+pub(crate) fn state(app: &AppHandle) -> tauri::State<'_, AppState> {
     app.state::<AppState>()
 }
 
 // ---------------------------------------------------------------- ventanas
 
-struct WinSpec {
-    view: &'static str,
-    width: f64,
-    height: f64,
-    frameless: bool,
-    transparent: bool,
-    on_top: bool,
-    resizable: bool,
-    skip_taskbar: bool,
-    visible: bool,
-    title: &'static str,
+pub(crate) struct WinSpec {
+    pub view: &'static str,
+    pub width: f64,
+    pub height: f64,
+    pub frameless: bool,
+    pub transparent: bool,
+    pub on_top: bool,
+    pub resizable: bool,
+    pub skip_taskbar: bool,
+    pub visible: bool,
+    pub title: &'static str,
 }
 
 impl WinSpec {
-    fn new(view: &'static str, width: f64, height: f64) -> Self {
+    pub fn new(view: &'static str, width: f64, height: f64) -> Self {
         WinSpec { view, width, height, frameless: false, transparent: false, on_top: false, resizable: true, skip_taskbar: false, visible: true, title: "Klipex" }
     }
 }
 
 /// Crea (o reemplaza) la ventana `label` con la vista indicada y el adaptador inyectado.
-fn open_window(app: &AppHandle, label: &str, spec: WinSpec, query: &str) -> tauri::Result<WebviewWindow> {
+pub(crate) fn open_window(app: &AppHandle, label: &str, spec: WinSpec, query: &str) -> tauri::Result<WebviewWindow> {
     if let Some(old) = app.get_webview_window(label) {
         let _ = old.destroy();
     }
@@ -80,7 +85,7 @@ fn open_window(app: &AppHandle, label: &str, spec: WinSpec, query: &str) -> taur
     b.build()
 }
 
-fn focus(app: &AppHandle, label: &str) -> bool {
+pub(crate) fn focus(app: &AppHandle, label: &str) -> bool {
     match app.get_webview_window(label) {
         Some(w) => {
             let _ = w.unminimize();
@@ -92,19 +97,19 @@ fn focus(app: &AppHandle, label: &str) -> bool {
     }
 }
 
-fn close(app: &AppHandle, label: &str) {
+pub(crate) fn close(app: &AppHandle, label: &str) {
     if let Some(w) = app.get_webview_window(label) {
         let _ = w.close();
     }
 }
 
 /// Envía un evento a una ventana y lo deja pendiente por si su vista aún no escucha.
-fn send_to(app: &AppHandle, label: &str, channel: &str, args: Value) {
+pub(crate) fn send_to(app: &AppHandle, label: &str, channel: &str, args: Value) {
     state(app).pending.0.lock().unwrap().entry(label.into()).or_default().push((channel.into(), args.clone()));
     let _ = app.emit_to(tauri::EventTarget::webview_window(label), channel, args);
 }
 
-fn broadcast(app: &AppHandle, channel: &str, args: Value) {
+pub(crate) fn broadcast(app: &AppHandle, channel: &str, args: Value) {
     for label in app.webview_windows().keys() {
         let _ = app.emit_to(tauri::EventTarget::webview_window(label), channel, args.clone());
     }
@@ -182,7 +187,7 @@ async fn while_toolbar_hidden<T>(app: &AppHandle, settle_ms: u64, task: impl FnO
     out
 }
 
-async fn tokio_sleep(ms: u64) {
+pub(crate) async fn tokio_sleep(ms: u64) {
     let _ = tauri::async_runtime::spawn_blocking(move || std::thread::sleep(Duration::from_millis(ms))).await;
 }
 
@@ -237,14 +242,19 @@ async fn capture_full_screen(app: AppHandle) {
         }
         return;
     }
-    let screens = while_toolbar_hidden(&app, 150, native::list_screens).await;
+    state(&app).video.lock().unwrap().picker_video = false;
+    open_picker(&app).await;
+}
+
+pub(crate) async fn open_picker(app: &AppHandle) {
+    let screens = while_toolbar_hidden(app, 150, native::list_screens).await;
     let mut spec = WinSpec::new("picker", 560.0, 360.0);
     spec.frameless = true;
     spec.on_top = true;
     spec.resizable = false;
     spec.title = "Seleccionar pantalla";
-    if open_window(&app, "picker", spec, "").is_ok() {
-        send_to(&app, "picker", "picker-init", json!([screens]));
+    if open_window(app, "picker", spec, "").is_ok() {
+        send_to(app, "picker", "picker-init", json!([screens]));
     }
 }
 
@@ -252,6 +262,10 @@ async fn capture_source(app: AppHandle, source_id: String) {
     close(&app, "picker");
     tokio_sleep(220).await;
     let Some(id) = source_id.strip_prefix("screen:").and_then(|s| s.parse::<u32>().ok()) else { return };
+    if std::mem::take(&mut state(&app).video.lock().unwrap().picker_video) {
+        media::start_on_display(&app, id);
+        return;
+    }
     match while_toolbar_hidden(&app, 60, || native::capture_display(id)).await {
         Ok(url) => open_editor(&app, Some(url), None),
         Err(e) => eprintln!("[capture] Captura del monitor elegido fallida: {e}"),
@@ -338,20 +352,14 @@ fn run_action(app: &AppHandle, action: Action) {
         match action {
             Action::Region => capture_region(app).await,
             Action::FullScreen => capture_full_screen(app).await,
-            Action::VideoScreen | Action::VideoRegion => video_not_migrated(&app),
+            Action::VideoScreen => media::start(app, false).await,
+            Action::VideoRegion => media::start(app, true).await,
         }
     });
 }
 
-fn video_not_migrated(app: &AppHandle) {
-    app.dialog()
-        .message("La grabación de video aún no está migrada a Tauri (ver docs/TAURI-MIGRATION.md).")
-        .title("Klipex (Tauri experimental)")
-        .show(|_| {});
-}
-
 /// Registra los atajos globales según los ajustes. Devuelve los que fallaron.
-fn apply_shortcuts(app: &AppHandle) -> Vec<String> {
+pub(crate) fn apply_shortcuts(app: &AppHandle) -> Vec<String> {
     let gs = app.global_shortcut();
     let _ = gs.unregister_all();
     if *state(app).shortcuts_paused.lock().unwrap() {
@@ -374,6 +382,16 @@ fn apply_shortcuts(app: &AppHandle) -> Vec<String> {
         });
         if res.is_err() {
             failed.push(accel);
+        }
+    }
+    // Teclas de control de la grabación preparada (F9 iniciar, F10 pausa, F11 detener, Esc cancelar).
+    if media::video_keys_active(app) {
+        for key in ["F9", "F10", "F11", "Escape"] {
+            let _ = gs.on_shortcut(key, move |app, _sc, ev| {
+                if ev.state() == ShortcutState::Pressed {
+                    media::on_video_key(app, key);
+                }
+            });
         }
     }
     failed
@@ -430,7 +448,7 @@ fn settings_changed(app: &AppHandle) {
 
 // ---------------------------------------------------------------- bandeja
 
-fn tray_text(lang: &str, key: &str, shortcut: Option<&str>) -> String {
+pub(crate) fn tray_text(lang: &str, key: &str, shortcut: Option<&str>) -> String {
     let all: Value = serde_json::from_str(TRAY_I18N).unwrap_or_default();
     let raw = all[lang][key].as_str().or_else(|| all["es"][key].as_str()).unwrap_or(key);
     match shortcut {
@@ -478,7 +496,8 @@ fn create_tray(app: &AppHandle) -> tauri::Result<()> {
             "show" => show_toolbar(app),
             "region" => run_action(app, Action::Region),
             "full" => run_action(app, Action::FullScreen),
-            "video-screen" | "video-region" => video_not_migrated(app),
+            "video-screen" => run_action(app, Action::VideoScreen),
+            "video-region" => run_action(app, Action::VideoRegion),
             "queue" => open_queue(app),
             "settings" => open_settings(app, "general", false),
             "auto-updates" => {
@@ -520,7 +539,7 @@ async fn ipc_send(app: AppHandle, window: WebviewWindow, channel: String, args: 
             }
         }
         "quit-app" => app.exit(0),
-        "check-updates" => eprintln!("[update] Actualizador no migrado (tauri-plugin-updater pendiente)"),
+        "check-updates" => media::check(app.clone(), true).await,
         "close-editor" => { require_from(&from, &["editor"])?; close(&app, "editor") }
         "editor-minimize" => { require_from(&from, &["editor"])?; let _ = window.minimize(); }
         "editor-maximize" => {
@@ -566,8 +585,26 @@ async fn ipc_send(app: AppHandle, window: WebviewWindow, channel: String, args: 
             *state(&app).shortcuts_paused.lock().unwrap() = arg(&args, 0).as_bool().ok_or("Argumento inválido")?;
             apply_shortcuts(&app);
         }
-        c if c.starts_with("video:") => video_not_migrated(&app),
-        c if c.starts_with("update:") => {}
+        "video:start-screen" => run_action(&app, Action::VideoScreen),
+        "video:start-region" => run_action(&app, Action::VideoRegion),
+        "video:begin-now" => media::begin_countdown(&app),
+        "video:pause" => media::toggle_pause(&app),
+        "video:stop" => media::stop(&app).await,
+        "video:region-selected" => {
+            require_from(&from, &["videoRegion"])?;
+            media::region_selected(&app, &window, arg(&args, 0))?;
+        }
+        "video:region-cancel" => { require_from(&from, &["videoRegion"])?; media::dismiss(&app) }
+        "video:open-editor" => {
+            require_from(&from, &["videoPreview"])?;
+            media::open_editor(&app, arg(&args, 0).as_str().unwrap_or_default())?;
+        }
+        "update:ready" => { require_from(&from, &["update"])?; media::update_ready(&app) }
+        "update:action" => {
+            require_from(&from, &["update"])?;
+            let action = arg(&args, 0).as_str().filter(|a| ["install", "retry", "recheck", "cancel", "skip", "later", "close", "github"].contains(a)).ok_or("Argumento inválido")?;
+            media::update_action(&app, action);
+        }
         other => return Err(format!("Canal desconocido: {other}")),
     }
     Ok(())
@@ -625,7 +662,8 @@ async fn ipc_invoke(app: AppHandle, window: WebviewWindow, channel: String, args
             json!(true)
         }
         "bug:submit" => json!({ "ok": false, "error": "not-migrated" }),
-        c if c.starts_with("video:") => json!({ "ok": false, "error": "video-not-migrated" }),
+        "video:save-final" => media::save_final(&app, &window, arg(&args, 0).as_str().unwrap_or_default())?,
+        "video:discard" => media::discard(&app, arg(&args, 0).as_str().unwrap_or_default()),
         other => return Err(format!("Canal desconocido: {other}")),
     })
 }
@@ -656,7 +694,7 @@ fn default_file_name() -> String {
     format!("Klipex-{y:04}-{m:02}-{d:02}-{:02}{:02}{:02}.png", t / 3600, (t / 60) % 60, t % 60)
 }
 
-fn civil_from_days(z: i64) -> (i64, u32, u32) {
+pub(crate) fn civil_from_days(z: i64) -> (i64, u32, u32) {
     let z = z + 719468;
     let era = z.div_euclid(146097);
     let doe = z - era * 146097;
@@ -680,7 +718,11 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
-        .invoke_handler(tauri::generate_handler![ipc_send, ipc_invoke])
+        .invoke_handler(tauri::generate_handler![ipc_send, ipc_invoke, media::video_export])
+        .register_asynchronous_uri_scheme_protocol("klipex-media", |ctx, request, responder| {
+            let app = ctx.app_handle().clone();
+            std::thread::spawn(move || responder.respond(media::media_response(&app, &request)));
+        })
         .setup(|app| {
             let data = app.path().app_data_dir()?;
             app.manage(AppState {
@@ -688,6 +730,17 @@ pub fn run() {
                 queue: Mutex::new(store::Queue::load(data.join("queue-cache"))),
                 shortcuts_paused: Mutex::new(false),
                 pending: Pending::default(),
+                video: Mutex::new(media::VideoState::default()),
+                upd: Mutex::new(media::UpdState::default()),
+            });
+            // Restos de una actualización anterior y comprobación automática a los 30 s.
+            update::cleanup(&update::updates_dir(&data));
+            let h2 = app.handle().clone();
+            tauri::async_runtime::spawn(async move {
+                tokio_sleep(30_000).await;
+                if media::should_auto_check(&h2) {
+                    media::check(h2, false).await;
+                }
             });
             let handle = app.handle().clone();
             create_tray(&handle)?;

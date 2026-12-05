@@ -47,14 +47,17 @@ Todo compila. Los tests de Rust (`cargo test`) pasan y `cargo tauri build` gener
 9. **Configuración e idiomas**: `settings.json` con escritura atómica y saneado completo (port de `sanitizeSettings`). Los cambios llegan a todas las vistas con `settings:updated`.
 10. **Cola persistente**: `queue-cache/queue.json` más un `<id>.png` por captura, con un máximo de 30. Los ids se validan y las rutas quedan confinadas al directorio. Se borran las imágenes huérfanas.
 
+## Video y actualizaciones (añadido después)
+
+- **Grabación nativa** (`src-tauri/src/video.rs`): Windows.Graphics.Capture + Media Foundation con el crate `windows-capture`. Pantalla completa (con selector si hay varios monitores) o zona, H.264/MP4, límite de resolución, fps y bitrate de los ajustes. F9 inicia (cuenta regresiva de 3 s), F10 pausa sin dejar huecos, F11 detiene, Esc cancela. Windows solo entrega fotogramas cuando algo cambia en pantalla, así que un hilo repite el último fotograma para mantener el ritmo. La barra de grabación, la cuenta regresiva y el marco de zona se excluyen del video.
+- **Sin audio todavía**: la grabación sale sin sonido aunque el ajuste diga "sistema" (faltaría capturar el audio con WASAPI en modo loopback).
+- **Protocolo `klipex-media`**: en WebView2 se sirve como `http://klipex-media.localhost/video/<id>`, confinado a `video-cache`, con Range (para saltar en el video) y CORS (para que el editor pueda dibujarlo en canvas y exportarlo).
+- **Vista previa y editor de video**: las mismas vistas de Electron. La exportación del editor viaja como cuerpo binario al comando `video_export`, sin JSON.
+- **Actualizador** (`src-tauri/src/update.rs`): el mismo esquema que Electron, con la misma clave Ed25519 y el mismo secreto. Usa sus propios assets (`latest-tauri.json`, `.sig` y `Klipex-Tauri-Setup.exe`) para no mezclarse con el instalador de Electron. Al instalar, un script espera a que Klipex se cierre, ejecuta el NSIS con `/S` y vuelve a abrir la app. Solo se instala solo en compilación release; en `cargo tauri dev` ofrece la descarga manual.
+- **CI**: el job `build-tauri` de `release.yml` genera `Klipex-Tauri-Setup.exe` y lo firma con `sign-manifest.js --tauri`. La versión se toma de `package.json`.
+
 ## Qué falta (documentado y sin hacer)
 
-- **Grabación de video**: lo más costoso. Electron usa `desktopCapturer` y `chromeMediaSourceId`. En WebView2 solo existe `getDisplayMedia`, que muestra el selector del sistema y no permite elegir una zona ni hacer la grabación oculta. Hay dos caminos:
-  - a) `getDisplayMedia` con recorte en un canvas (rápido de hacer, peor experiencia);
-  - b) captura nativa con Windows.Graphics.Capture y un codificador Media Foundation en Rust (p. ej. el crate `windows-capture`).
-  
-  Además falta el protocolo `klipex-media://` (se haría con `register_uri_scheme_protocol` confinado a `video-cache`). Por ahora, los botones de video muestran un aviso y esas vistas no se empaquetan.
-- **Actualizaciones**: falta `tauri-plugin-updater`. Su firma es minisign/Ed25519, así que habría que generar un par de claves nuevo, cuya clave privada **nunca** va al repo, y adaptar `latest.json`. El Ed25519 propio actual no es compatible tal cual.
 - **Reporte de bugs** (`bug:submit`): devuelve `not-migrated`.
 - **Validación completa de atajos**: Rust detecta accesos rápidos duplicados entre los globales y fallos de registro, pero no aplica las reglas de `shared/shortcuts.js` (reservados, tipos de herramienta).
 - **Iniciar con el sistema**: falta `tauri-plugin-autostart`.
