@@ -82,6 +82,31 @@ jobs:
       #     output-artifact-directory: 'dist'
       # =========================================================================
 
+      # Parche delta frente a la release publicada anterior: se reconstruye la instalación
+      # anterior extrayendo su instalador real (mismos bytes que tienen los usuarios).
+      # Opcional: si falla, la release sale igual y el actualizador usa el instalador completo.
+      - name: Build delta patch against previous release (optional)
+        continue-on-error: true
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          $prevTag = gh release view --json tagName --jq .tagName
+          if (-not $prevTag -or $prevTag -eq $env:TAG_NAME -or $prevTag -notmatch '^v\d+\.\d+\.\d+$') { Write-Host "Sin release anterior utilizable ($prevTag)."; exit 0 }
+          $work = Join-Path $env:RUNNER_TEMP "delta"
+          New-Item -ItemType Directory -Force -Path "$work/prev", "$work/new" | Out-Null
+          gh release download $prevTag --pattern Klipex-Setup.exe --dir "$work/prev"
+          choco install innoextract -y --no-progress | Out-Null
+          innoextract --silent --output-dir "$work/old" "$work/prev/Klipex-Setup.exe"
+          if ($LASTEXITCODE -ne 0) { throw "innoextract falló" }
+          Copy-Item -Recurse -Force dist/win-unpacked/* "$work/new"
+          Copy-Item LICENSE "$work/new/LICENSE.txt"
+          Copy-Item RELEASE_NOTES.md "$work/new/RELEASE_NOTES.md"
+          node scripts/make-delta.js "$work/old/app" "$work/new" dist/Klipex-Delta.bin $prevTag.Substring(1) $env:TAG_NAME.Substring(1) --installer dist/Klipex-Setup.exe
+          if (Test-Path dist/Klipex-Delta.bin) { Set-Content -NoNewline -Path dist/delta-from.txt -Value $prevTag.Substring(1) }
+
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -90,6 +115,8 @@ jobs:
           path: |
             dist/Klipex-Setup.exe
             dist/Klipex-Portable.exe
+            dist/Klipex-Delta.bin
+            dist/delta-from.txt
 
   build-macos:
     runs-on: macos-latest
@@ -210,11 +237,13 @@ jobs:
           ARGS=()
           if [ "$AUTHENTICODE_SIGNED" = "true" ]; then ARGS+=(--authenticode); fi
           if [ -n "$UPDATE_MINIMUM_VERSION" ]; then ARGS+=(--minimum "$UPDATE_MINIMUM_VERSION"); fi
+          if [ -f release-assets/delta-from.txt ] && [ -f release-assets/Klipex-Delta.bin ]; then ARGS+=(--delta-from "$(cat release-assets/delta-from.txt)"); fi
           node scripts/sign-manifest.js release-assets "${TAG_NAME#v}" "${ARGS[@]}"
 
       - name: Generate unified SHA256SUMS.txt
         run: |
           cd release-assets
+          rm -f delta-from.txt
           shopt -s nullglob
           sha256sum Klipex-* latest.json* | sort -k2 > SHA256SUMS.txt
           echo "=== SHA256SUMS.txt ==="

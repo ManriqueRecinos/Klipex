@@ -6,6 +6,7 @@ const { EventEmitter } = require('events');
 const { UPDATE } = require('../../config/constants');
 const { isNewer, compareSemver } = require('./semver');
 const { sha256File } = require('./HttpsClient');
+const { applyDelta, swapScript } = require('./DeltaPatch');
 
 /**
  * Caso de uso "buscar e instalar actualización".
@@ -92,6 +93,7 @@ class UpdateService extends EventEmitter {
       notes: body.length > UPDATE.maxNotesChars ? `${body.slice(0, UPDATE.maxNotesChars)}…` : body,
       htmlUrl: this.policy.releasePageOr(release.html_url),
       installerAsset,
+      deltaAsset: asset(UPDATE.deltaAssetName),
       manifest: null,
       mandatory: false,
       canAutoInstall: false
@@ -137,9 +139,9 @@ class UpdateService extends EventEmitter {
   removeInstallers() {
     try {
       for (const entry of this.fs.readdirSync(this.updatesDir)) {
-        if (/^Klipex-Setup-[\w.-]+\.exe$/.test(entry)) {
+        if (/^Klipex-Setup-[\w.-]+\.exe$|^Klipex-Delta-[\w.-]+\.bin$|^delta-(staging|backup)$|^delta-swap\.ps1$/.test(entry)) {
           try {
-            this.fs.unlinkSync(path.join(this.updatesDir, entry));
+            this.fs.rmSync(path.join(this.updatesDir, entry), { recursive: true, force: true });
           } catch (_err) {
             // Puede seguir en uso; se limpiará la próxima vez.
           }
@@ -148,6 +150,44 @@ class UpdateService extends EventEmitter {
     } catch (_err) {
       // ignore
     }
+  }
+
+  /** ¿Se puede actualizar por parche delta desde la versión instalada? */
+  deltaUsable(r) {
+    const d = r.manifest && r.manifest.delta;
+    return Boolean(d && r.deltaAsset && d.from === this.currentVersion && this.installer.canDelta && this.installer.canDelta());
+  }
+
+  /**
+   * Descarga el parche delta (firmado vía manifiesto), reconstruye los archivos nuevos en una
+   * carpeta aparte verificando cada SHA-256 y lanza el script que los coloca al cerrarse Klipex.
+   * Cualquier error aquí hace que install() vuelva al instalador completo.
+   */
+  async installDelta(r) {
+    const d = r.manifest.delta;
+    const patchPath = path.join(this.updatesDir, `Klipex-Delta-${r.version}-${crypto.randomBytes(6).toString('hex')}.bin`);
+    const staging = path.join(this.updatesDir, 'delta-staging');
+    this.abort = new AbortController();
+    this.setState({ phase: 'downloading', received: 0, total: d.size, delta: true });
+    const result = await this.http.download(r.deltaAsset.browser_download_url, patchPath, {
+      expectedSize: d.size,
+      signal: this.abort.signal,
+      onProgress: (received, total) => this.setState({ phase: 'downloading', received, total, delta: true })
+    });
+    this.abort = null;
+    this.setState({ phase: 'verifying' });
+    if (result.size !== d.size || result.sha256 !== d.sha256) throw new Error('El parche delta no coincide con el manifiesto firmado.');
+    const bytes = this.fs.readFileSync(patchPath);
+    if (crypto.createHash('sha256').update(bytes).digest('hex') !== d.sha256) throw new Error('El parche delta cambió en disco.');
+    this.fs.rmSync(staging, { recursive: true, force: true });
+    const installDir = this.installer.installDir();
+    const applied = await applyDelta(bytes, installDir, staging, { expectFrom: this.currentVersion, expectTo: r.version, fsImpl: this.fs });
+    this.fs.unlinkSync(patchPath);
+    const scriptPath = path.join(this.updatesDir, 'delta-swap.ps1');
+    const script = swapScript({ pid: process.pid, stagingDir: staging, installDir, files: applied.files, removed: applied.removed, version: r.version });
+    this.fs.writeFileSync(scriptPath, `\ufeff${script}`, 'utf8');
+    this.setState({ phase: 'installing' });
+    await this.installer.launchScript(scriptPath);
   }
 
   /** Descarga, verifica y lanza el instalador. Devuelve true si se lanzó. */
@@ -160,6 +200,17 @@ class UpdateService extends EventEmitter {
     try {
       this.setState({ phase: 'preparing' });
       this.prepareDir();
+      if (this.deltaUsable(r)) {
+        try {
+          await this.installDelta(r);
+          return true;
+        } catch (err) {
+          if (err && err.name === 'AbortError') throw err;
+          console.warn('[update] Parche delta descartado, se usa el instalador completo:', err.message);
+          this.abort = null;
+          this.removeInstallers();
+        }
+      }
       this.abort = new AbortController();
       this.setState({ phase: 'downloading', received: 0, total: installer.size });
       const result = await this.http.download(r.installerAsset.browser_download_url, target, {

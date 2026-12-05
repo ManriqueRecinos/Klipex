@@ -49,6 +49,7 @@ const UPDATE = Object.freeze({
   installerAssetName: 'Klipex-Setup.exe',
   manifestAssetName: 'latest.json',
   signatureAssetName: 'latest.json.sig',
+  deltaAssetName: 'Klipex-Delta.bin',
   autoCheckIntervalMs: 12 * 60 * 60 * 1000,
   maxMetadataBytes: 1024 * 1024,
   maxInstallerBytes: 250 * 1024 * 1024,
