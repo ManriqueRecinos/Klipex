@@ -1,5 +1,34 @@
 # Notas de la Versión — Klipex
 
+## Versión `1.0.1` (2026-12-04)
+
+Actualización de mejoras y seguridad sobre la `1.0.0`. Se instala sobre tu versión actual conservando tu configuración.
+
+### Editor de video renovado (estilo NLE)
+- Nueva interfaz inspirada en editores profesionales: **panel de proyecto**, **visor** con transporte, **inspector** y **línea de tiempo** redimensionable.
+- **Tiempos exactos**: código de tiempo `HH:MM:SS.mmm` o por fotogramas `HH:MM:SS:FF`, editable a mano (`1:23.450`, `00:01:23:12` o `120f`).
+- Avance **fotograma a fotograma** (`←` / `→`, `Shift` para 1 s), `Inicio` / `Fin` y reproducción en bucle.
+- **Regla adaptativa** con zoom desde todo el video hasta nivel de fotograma (`Ctrl + rueda`), e **imán** al cabezal, bordes y área de trabajo (`Shift` lo desactiva, `Alt` mueve libre).
+- **Área de trabajo In/Out** (`I` / `O`): se exporta solo ese tramo.
+- Entrada, salida y duración exactas de cada elemento desde el inspector; **dividir** (`S`), **duplicar** (`Ctrl + D`) y mostrar/ocultar capas.
+- Pistas de **audio con forma de onda** y volumen, **imágenes** con proporción fija y **pixelado real** para ocultar información.
+- La exportación ahora **incluye el audio** del video y de las pistas añadidas.
+
+### Configuración rediseñada
+- **Atajos de capturas, video y herramientas**: haz clic, pulsa la combinación y listo. Klipex avisa de atajos repetidos, reservados del sistema o ocupados por otra aplicación, y puedes restaurar cada uno o todos.
+- **Selector de fuentes** con búsqueda, vista previa en vivo y más de 30 fuentes agrupadas.
+- **Cambio de idioma instantáneo** (Español, English, Português, Deutsch) en todas las ventanas, la bandeja y los diálogos.
+
+### Reportar un problema
+- Nueva sección para enviar un error **sin tocar código**: describe qué pasó, añade pasos y hasta **5 capturas** (desde tu equipo o la cola). Klipex prepara el correo al desarrollador y abre la carpeta con las capturas para adjuntarlas.
+
+### Barra flotante
+- Botones renovados para **capturar zona**, **pantalla completa**, **grabar pantalla** y **grabar zona**, con el atajo configurado en cada descripción.
+
+### Seguridad y estabilidad
+- Actualización a **Electron 45**, sandbox en todas las ventanas y herramientas de desarrollo deshabilitadas en la versión instalada.
+- Correcciones: el guardado de ajustes ya no falla si otra aplicación ocupa un atajo, y la validación de correos de contacto es correcta.
+
 ## Versión `1.0.0` (2026-12-04)
 
 Primera versión estable de **Klipex | Captura, edita y pega**, lista para producción en **Windows 10/11 (64 bits)**, **macOS** y **Linux**.
