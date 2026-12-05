@@ -1,0 +1,11 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Permisos mínimos: IPC propio (ipc_send / ipc_invoke), eventos y arrastre de ventana.",
+  "windows": ["toolbar", "splash", "editor", "crop", "picker", "settings", "queue"],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:window:allow-start-dragging"
+  ]
+}
