@@ -165,19 +165,58 @@ jobs:
   publish-release:
     needs: [build-windows, build-macos, build-linux]
     runs-on: ubuntu-latest
+    # Entorno protegido: el secreto UPDATE_SIGNING_KEY solo se usa en este job.
+    environment: release
     permissions:
       contents: write
     steps:
+      - name: Checkout repository (scripts de firma)
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Verify tag matches package.json version
+        env:
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          PKG_VERSION=$(node -p "require('./package.json').version")
+          if [ "v$PKG_VERSION" != "$TAG_NAME" ]; then
+            echo "::error::El tag $TAG_NAME no coincide con package.json ($PKG_VERSION)"
+            exit 1
+          fi
+
       - name: Download all platform artifacts
         uses: actions/download-artifact@v4
         with:
           path: release-assets
           merge-multiple: true
 
+      - name: Sign update manifest (latest.json + Ed25519)
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          AUTHENTICODE_SIGNED: ${{ vars.AUTHENTICODE_SIGNED }}
+          UPDATE_MINIMUM_VERSION: ${{ vars.UPDATE_MINIMUM_VERSION }}
+          TAG_NAME: ${{ github.ref_name }}
+        run: |
+          if [ -z "$UPDATE_SIGNING_KEY" ]; then
+            echo "::warning::UPDATE_SIGNING_KEY no configurado: la release no tendrá actualización automática (solo manual)."
+            exit 0
+          fi
+          ARGS=()
+          if [ "$AUTHENTICODE_SIGNED" = "true" ]; then ARGS+=(--authenticode); fi
+          if [ -n "$UPDATE_MINIMUM_VERSION" ]; then ARGS+=(--minimum "$UPDATE_MINIMUM_VERSION"); fi
+          node scripts/sign-manifest.js release-assets "${TAG_NAME#v}" "${ARGS[@]}"
+
       - name: Generate unified SHA256SUMS.txt
         run: |
           cd release-assets
-          sha256sum Klipex-* | sort -k2 > SHA256SUMS.txt
+          shopt -s nullglob
+          sha256sum Klipex-* latest.json* | sort -k2 > SHA256SUMS.txt
           echo "=== SHA256SUMS.txt ==="
           cat SHA256SUMS.txt
 
@@ -211,6 +250,12 @@ jobs:
             echo "| **Linux** | \`Klipex-Linux-x86_64.AppImage\` | AppImage universal |"
             echo "| **Verificación** | \`SHA256SUMS.txt\` | Hashes SHA-256 |"
             echo ""
+            echo "| **Actualizador** | latest.json + latest.json.sig | Manifiesto firmado (Ed25519) |"
+            echo ""
+            if [ -f RELEASE_NOTES.md ]; then
+              cat RELEASE_NOTES.md
+              echo ""
+            fi
             echo "> [!TIP]"
             echo "> Si Windows SmartScreen muestra un aviso por firma pendiente, haz clic en **Más información → Ejecutar de todas formas**."
           } > release-notes.md

@@ -9,7 +9,7 @@ Primera versión estable de **Klipex | Captura, edita y pega**, lista para produ
 - **`Ctrl + Shift + S` (`⌘ + Shift + S` en macOS)**: captura de pantalla completa, con selector visual si tienes varios monitores.
 - **Lupa** (`1x`, `1.5x`, `2x`, `3x`) y `Ctrl + scroll` para anotar detalles con precisión sin alterar la exportación `1:1`.
 - **Cola de capturas persistente**: envía varias capturas a la cola (`Alt + Click izquierdo`), edítalas una por una desde el carrusel y recupéralas incluso después de cerrar la aplicación.
-- **Extracción de texto (OCR)** nativa en Windows 10/11, desde la barra de recorte o el editor, con copia automática al portapapeles.
+- **Selector de texto (OCR)** nativo en Windows 10/11, desde la barra de recorte o el editor: resalta cada palabra detectada sobre la imagen y tú eliges qué copiar (arrastra un área, clic en palabras, doble clic para la línea completa, `Ctrl + C` para copiar).
 
 ### Editor vectorial
 - Herramientas: **Seleccionar (`V`)**, **Flecha**, **Línea (`L`)**, **Recuadro**, **Lápiz**, **Resaltador (`H`)**, **Texto**, **Numeración (`1, 2, 3…`)** y **Desenfoque/Máscara**.
@@ -29,7 +29,7 @@ Primera versión estable de **Klipex | Captura, edita y pega**, lista para produ
 
 ### Actualizaciones integradas y verificadas
 - Pulsa **Buscar actualizaciones** (bandeja del sistema o menú `Configuración`) y se abre una **ventana de actualización propia** donde ves todo el proceso: búsqueda, novedades, descarga con barra de progreso y verificación.
-- **Actualización automática en Windows**: descarga el instalador, verifica su **SHA-256** contra `SHA256SUMS.txt`, lo instala sobre tu versión actual conservando tu configuración, y **Klipex se reabre solo** al terminar.
+- **Actualización automática en Windows**: cada release incluye un manifiesto `latest.json` **firmado con Ed25519**. Klipex verifica la firma, bloquea versiones anteriores (anti-downgrade), comprueba tamaño y **SHA-256** del instalador antes de ejecutarlo, lo instala sobre tu versión actual conservando tu configuración, y **Klipex se reabre solo** al terminar.
 - Puedes cancelar la descarga, omitir una versión o dejarla para más tarde.
 - En la versión portable, macOS y Linux, la ventana te lleva a la página oficial de descargas.
 - La búsqueda automática al iniciar es **opcional** y está desactivada por defecto: Klipex no se conecta a internet sin una acción tuya.
@@ -39,6 +39,11 @@ Primera versión estable de **Klipex | Captura, edita y pega**, lista para produ
 - Instalación por usuario, sin requerir permisos de administrador por defecto.
 - Actualización directa sobre versiones previas, instalación silenciosa (`/SILENT`, `/VERYSILENT`) y desinstalación limpia.
 - También disponible como **portable** (`Klipex-Portable.exe`), **`.dmg`** para macOS (Apple Silicon e Intel) y **AppImage** para Linux.
+
+### Seguridad y código abierto
+- Arquitectura **MVC** con dependencias inyectadas (`src/main`, `src/preload`, `src/renderer`), pensada para contribuir con facilidad.
+- Vistas con **CSP estricta** sin scripts inline, IPC validado por remitente y argumentos, y rutas de archivo confinadas a las carpetas de Klipex.
+- Suite de pruebas automatizadas con `pnpm test`.
 
 ### Uso diario
 - **Bandeja del sistema**: Klipex sigue activo en segundo plano, con instancia única e inicio opcional con el sistema
