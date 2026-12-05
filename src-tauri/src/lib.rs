@@ -66,7 +66,8 @@ pub(crate) fn open_window(app: &AppHandle, label: &str, spec: WinSpec, query: &s
     if let Some(old) = app.get_webview_window(label) {
         let _ = old.destroy();
     }
-    let script = BRIDGE.replace("__KLIPEX_VERSION__", &app.package_info().version.to_string());
+    let platform = match std::env::consts::OS { "windows" => "win32", "macos" => "darwin", other => other };
+    let script = BRIDGE.replace("__KLIPEX_VERSION__", &app.package_info().version.to_string()).replace("__KLIPEX_PLATFORM__", platform);
     let url = format!("{}/index.html{}", spec.view, query);
     let mut b = WebviewWindowBuilder::new(app, label, WebviewUrl::App(PathBuf::from(url)))
         .title(spec.title)

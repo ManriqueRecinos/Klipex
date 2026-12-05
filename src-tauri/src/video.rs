@@ -11,21 +11,32 @@
 //! Los renderers solo conocen un id opaco (`klipex-<fecha>-<hex>.mp4`), nunca una ruta.
 
 use std::path::{Path, PathBuf};
+#[allow(unused_imports)]
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
+#[allow(unused_imports)]
 use std::sync::Arc;
+#[allow(unused_imports)]
 use std::time::{Duration, Instant};
 
+#[cfg(windows)]
 use windows_capture::capture::{CaptureControl, Context, GraphicsCaptureApiHandler};
+#[cfg(windows)]
 use windows_capture::encoder::{AudioSettingsBuilder, ContainerSettingsBuilder, VideoEncoder, VideoSettingsBuilder, VideoSettingsSubType};
+#[cfg(windows)]
 use windows_capture::frame::Frame;
+#[cfg(windows)]
 use windows_capture::graphics_capture_api::InternalCaptureControl;
+#[cfg(windows)]
 use windows_capture::monitor::Monitor;
+#[cfg(windows)]
 use windows_capture::settings::{
     ColorFormat, CursorCaptureSettings, DirtyRegionSettings, DrawBorderSettings, MinimumUpdateIntervalSettings, SecondaryWindowSettings, Settings,
 };
 
+#[allow(dead_code)]
 type BoxError = Box<dyn std::error::Error + Send + Sync>;
 
+#[cfg(windows)]
 /// Captura del audio del sistema (WASAPI en modo loopback del dispositivo de salida).
 mod audio {
     use std::collections::VecDeque;
@@ -92,9 +103,12 @@ pub struct Options {
     pub audio: bool,
 }
 
+#[allow(dead_code)]
 const AUDIO_RATE: u32 = 48_000;
+#[allow(dead_code)]
 const AUDIO_BLOCK: usize = 4; // 16 bits × 2 canales
 
+#[allow(dead_code)]
 /// Datos compartidos entre el hilo de captura y quien controla la grabación.
 pub struct Shared {
     opts: Options,
@@ -166,6 +180,7 @@ pub fn scale_flip_bgra(src: &[u8], sw: u32, sh: u32, dw: u32, dh: u32, out: &mut
     }
 }
 
+#[cfg(windows)]
 struct Handler {
     shared: Arc<Shared>,
     encoder: Option<VideoEncoder>,
@@ -179,6 +194,7 @@ struct Handler {
     out: Vec<u8>,
 }
 
+#[cfg(windows)]
 impl Handler {
     /// Windows solo entrega fotogramas cuando algo cambia en pantalla. Para que el MP4 tenga
     /// ritmo constante (y dure lo mismo que la grabación) se repite el último fotograma.
@@ -231,6 +247,7 @@ impl Handler {
     }
 }
 
+#[cfg(windows)]
 impl GraphicsCaptureApiHandler for Handler {
     type Flags = Arc<Shared>;
     type Error = BoxError;
@@ -290,6 +307,7 @@ impl GraphicsCaptureApiHandler for Handler {
     }
 }
 
+#[cfg(windows)]
 pub struct Recording {
     control: Option<CaptureControl<Handler, BoxError>>,
     callback: Arc<parking_lot::Mutex<Handler>>,
@@ -308,6 +326,7 @@ pub struct Finished {
     pub duration: Duration,
 }
 
+#[cfg(windows)]
 fn find_monitor(id: u32) -> Result<Monitor, String> {
     let all = Monitor::enumerate().map_err(|e| e.to_string())?;
     all.into_iter()
@@ -316,6 +335,7 @@ fn find_monitor(id: u32) -> Result<Monitor, String> {
         .ok_or_else(|| "Monitor no encontrado".into())
 }
 
+#[cfg(windows)]
 impl Recording {
     pub fn start(opts: Options) -> Result<Self, String> {
         let monitor = find_monitor(opts.monitor_id)?;
@@ -421,6 +441,23 @@ impl Recording {
     }
 }
 
+/// En Linux y macOS todavía no hay captura de video nativa.
+#[cfg(not(windows))]
+pub struct Recording;
+
+#[cfg(not(windows))]
+impl Recording {
+    pub fn start(_opts: Options) -> Result<Self, String> {
+        Err("La grabación de video de momento solo está disponible en Windows.".into())
+    }
+    pub fn toggle_pause(&mut self) -> bool {
+        false
+    }
+    pub fn stop(self) -> Result<Finished, String> {
+        Err("Sin grabación".into())
+    }
+}
+
 // ---------------------------------------------------------------- archivos de video
 
 pub fn is_video_id(id: &str) -> bool {
@@ -500,6 +537,7 @@ mod tests {
     }
 }
 
+#[cfg(windows)]
 /// Prueba real (no corre en CI): `cargo test grabacion_real -- --ignored --nocapture`.
 #[cfg(test)]
 mod real {

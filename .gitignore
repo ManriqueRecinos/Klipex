@@ -7,3 +7,5 @@ Thumbs.db
 tauri-dist/
 src-tauri/target/
 src-tauri/gen/
+dev.ps1
+build.ps1

@@ -111,12 +111,29 @@ pub struct Release {
 }
 
 /// Consulta la última release. `Ok(None)` si no hay versión más nueva.
+/// Versión de una etiqueta de release Tauri: "tauri-v1.2.3" → "1.2.3".
+pub fn tag_version(tag: &str) -> Option<&str> {
+    tag.strip_prefix("tauri-v").filter(|v| parse_semver(v).is_some())
+}
+
+/// Release Tauri publicada (no borrador ni prerelease) con la versión más alta.
+pub fn pick_tauri_release(list: &Value) -> Option<Value> {
+    list.as_array()?
+        .iter()
+        .filter(|r| r["draft"] != json!(true) && r["prerelease"] != json!(true))
+        .filter_map(|r| tag_version(r["tag_name"].as_str()?).and_then(parse_semver).map(|v| (v, r)))
+        .max_by_key(|(v, _)| *v)
+        .map(|(_, r)| r.clone())
+}
+
 pub fn fetch_latest(current: &str) -> Result<Option<Release>, String> {
-    let api = format!("https://api.github.com/repos/{OWNER}/{REPO}/releases/latest");
-    let raw = get_bytes(&api, MAX_METADATA, "application/vnd.github+json", current)?;
-    let rel: Value = serde_json::from_slice(&raw).map_err(|e| e.to_string())?;
+    // La release "latest" del repositorio es la de Electron: aquí se busca la Tauri más reciente.
+    let api = format!("https://api.github.com/repos/{OWNER}/{REPO}/releases?per_page=30");
+    let raw = get_bytes(&api, MAX_METADATA * 4, "application/vnd.github+json", current)?;
+    let list: Value = serde_json::from_slice(&raw).map_err(|e| e.to_string())?;
+    let Some(rel) = pick_tauri_release(&list) else { return Ok(None) };
     let tag = rel["tag_name"].as_str().unwrap_or_default();
-    let Some(remote) = tag.strip_prefix('v').filter(|v| parse_semver(v).is_some()) else { return Ok(None) };
+    let Some(remote) = tag_version(tag) else { return Ok(None) };
     if !is_newer(remote, current) { return Ok(None) }
     let asset = |name: &str| {
         rel["assets"].as_array().and_then(|list| {
@@ -203,6 +220,18 @@ pub fn relaunch_script(pid: u32, installer: &Path, exe: &Path) -> String {
     .join("\r\n")
 }
 
+#[cfg(not(windows))]
+pub fn launch_script(_script: &Path) -> Result<(), String> {
+    Err("La instalación automática solo está disponible en Windows.".into())
+}
+
+/// Instalación NSIS de Windows (no la versión portable): el desinstalador está junto al exe.
+pub fn is_installed() -> bool {
+    cfg!(windows)
+        && std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join("uninstall.exe").exists())).unwrap_or(false)
+}
+
+#[cfg(windows)]
 pub fn launch_script(script: &Path) -> Result<(), String> {
     use std::os::windows::process::CommandExt;
     const DETACHED: u32 = 0x0000_0008 | 0x0800_0000; // DETACHED_PROCESS | CREATE_NO_WINDOW
@@ -270,6 +299,19 @@ mod tests {
         assert!(verify_manifest(&bad, &sig2, Some(&pem)).unwrap_err().contains("instalador"));
         // Firmado con la clave de producción no lo acepta una clave distinta.
         assert!(verify_manifest(&m, &sig, None).is_err());
+    }
+
+    #[test]
+    fn elige_la_release_tauri_mas_nueva() {
+        let list = json!([
+            { "tag_name": "v1.0.5", "draft": false, "prerelease": false },
+            { "tag_name": "tauri-v1.0.1", "draft": false, "prerelease": false },
+            { "tag_name": "tauri-v1.2.0", "draft": true, "prerelease": false },
+            { "tag_name": "tauri-v1.1.0", "draft": false, "prerelease": false }
+        ]);
+        assert_eq!(pick_tauri_release(&list).unwrap()["tag_name"], "tauri-v1.1.0");
+        assert_eq!(tag_version("v1.0.0"), None);
+        assert!(pick_tauri_release(&json!([])).is_none());
     }
 
     #[test]

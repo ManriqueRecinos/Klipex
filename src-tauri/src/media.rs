@@ -341,7 +341,14 @@ fn ask_target(app: &AppHandle, window: &WebviewWindow, base: &str, ext: &str) ->
 }
 
 fn reveal(path: &std::path::Path) {
+    #[cfg(windows)]
     let _ = std::process::Command::new("explorer").arg(format!("/select,{}", path.display())).spawn();
+    #[cfg(target_os = "macos")]
+    let _ = std::process::Command::new("open").arg("-R").arg(path).spawn();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    if let Some(dir) = path.parent() {
+        let _ = std::process::Command::new("xdg-open").arg(dir).spawn();
+    }
 }
 
 /// video:save-final — copia la grabación donde elija el usuario y la quita de la caché.
@@ -416,7 +423,17 @@ fn available_state(r: &update::Release, current: &str, auto: bool) -> Value {
 
 /// Solo la app instalada (compilación release) puede instalarse sola.
 fn can_auto_install() -> bool {
-    !cfg!(debug_assertions)
+    !cfg!(debug_assertions) && update::is_installed()
+}
+
+/// Abre una URL en el navegador predeterminado.
+fn open_url(url: &str) {
+    #[cfg(windows)]
+    let _ = std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", url]).spawn();
+    #[cfg(target_os = "macos")]
+    let _ = std::process::Command::new("open").arg(url).spawn();
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let _ = std::process::Command::new("xdg-open").arg(url).spawn();
 }
 
 pub fn open_update_window(app: &AppHandle) {
@@ -564,7 +581,7 @@ pub fn update_action(app: &AppHandle, action: &str) {
             let url = state(app).upd.lock().unwrap().release.as_ref().map(|r| r.html_url.clone())
                 .unwrap_or_else(|| format!("https://github.com/{}/{}/releases/latest", update::OWNER, update::REPO));
             if url.starts_with("https://github.com/") {
-                let _ = std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", &url]).spawn();
+                open_url(&url);
             }
         }
         _ => {}

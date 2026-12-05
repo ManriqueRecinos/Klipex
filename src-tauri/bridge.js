@@ -68,7 +68,7 @@
   }, true);
 
   window.electronAPI = Object.freeze({
-    platform: 'win32',
+    platform: '__KLIPEX_PLATFORM__',
     version: '__KLIPEX_VERSION__',
 
     triggerCapture: send('trigger-capture'),
@@ -132,7 +132,7 @@
     }),
     openVideoEditor: send('video:open-editor'),
     // WebView2 sirve los protocolos propios como http://<esquema>.localhost.
-    videoUrl: (videoId) => `http://klipex-media.localhost/video/${encodeURIComponent(String(videoId || ''))}`,
+    videoUrl: (videoId) => ('__KLIPEX_PLATFORM__' === 'win32' ? 'http://klipex-media.localhost' : 'klipex-media://localhost') + `/video/${encodeURIComponent(String(videoId || ''))}`,
     onVideoStatus: listen('video:status'),
     onRecorderStart: listen('recorder:start'),
     onRecorderPause: listen('recorder:pause'),

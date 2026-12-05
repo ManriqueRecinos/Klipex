@@ -173,6 +173,12 @@ pub fn normalize_ocr(raw: &str) -> Result<Value, String> {
     Ok(json!({ "lines": lines, "text": text }))
 }
 
+#[cfg(not(windows))]
+pub fn ocr(_data_url: &str) -> Result<Value, String> {
+    Err("El reconocimiento de texto (OCR) solo está disponible en Windows.".into())
+}
+
+#[cfg(windows)]
 pub fn ocr(data_url: &str) -> Result<Value, String> {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
