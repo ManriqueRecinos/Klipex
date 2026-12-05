@@ -633,18 +633,23 @@ textInput.addEventListener('keydown', (e) => {
   }
 });
 
-async function handleCopy() {
+/** PNG final: anotaciones sin selección + marco y leyenda del panel Diseño, si están activos. */
+function exportDataUrl() {
   render(false);
-  const dataUrl = canvas.toDataURL('image/png');
+  const out = window.KlipexDesign ? window.KlipexDesign.exportCanvas(canvas) : canvas;
+  const dataUrl = out.toDataURL('image/png');
   render(true);
+  return dataUrl;
+}
+
+async function handleCopy() {
+  const dataUrl = exportDataUrl();
   const res = await window.electronAPI.copyImage(dataUrl);
   showToast(res.ok ? window.KlipexI18n.t('editor.toast_copied') : window.KlipexI18n.t('editor.toast_copy_error'));
 }
 
 async function handleSave() {
-  render(false);
-  const dataUrl = canvas.toDataURL('image/png');
-  render(true);
+  const dataUrl = exportDataUrl();
   const res = await window.electronAPI.saveImage(dataUrl);
   if (res.ok) showToast(window.KlipexI18n.t('editor.toast_saved'));
   else if (!res.canceled) showToast(window.KlipexI18n.t('editor.toast_save_error'));

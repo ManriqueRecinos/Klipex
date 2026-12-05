@@ -46,7 +46,15 @@ class ManifestVerifier {
     if (!inst || inst.name !== this.installerName) fail('instalador');
     if (!Number.isSafeInteger(inst.size) || inst.size <= 0) fail('tamaño');
     if (!SHA256_RE.test(String(inst.sha256 || ''))) fail('sha256');
+    let delta = null;
+    if (m.delta !== undefined && m.delta !== null) {
+      const d = m.delta;
+      if (!d || typeof d !== 'object' || !parseSemver(d.from) || d.name !== 'Klipex-Delta.bin') fail('delta');
+      if (!Number.isSafeInteger(d.size) || d.size <= 0 || !SHA256_RE.test(String(d.sha256 || ''))) fail('delta');
+      delta = { from: d.from, name: d.name, size: d.size, sha256: d.sha256 };
+    }
     return {
+      delta,
       version: m.version,
       minimumVersion: m.minimumVersion || null,
       releaseDate: typeof m.releaseDate === 'string' ? m.releaseDate : null,

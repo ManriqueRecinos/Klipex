@@ -148,18 +148,55 @@
     <div class="actions-group">
       <button id="btn-undo" class="action-btn" title="Deshacer (Ctrl+Z)" data-i18n-title="editor.deshacer_ctrl_z" data-i18n="editor.deshacer">Deshacer</button>
       <button id="btn-clear" class="action-btn" title="Limpiar anotaciones" data-i18n-title="editor.limpiar_anotaciones" data-i18n="editor.limpiar">Limpiar</button>
+      <button id="btn-design" class="action-btn" aria-pressed="false" title="Marco y leyenda" data-i18n-title="editor.design_title" data-i18n="editor.design">Diseño</button>
       <button id="btn-ocr" class="action-btn" title="Seleccionar y copiar texto (OCR)" data-i18n-title="editor.seleccionar_y_copiar_texto_ocr" data-i18n="editor.ocr">OCR</button>
       <button id="btn-copy" class="action-btn primary" title="Copiar al portapapeles (Ctrl+C)" data-i18n-title="editor.copiar_al_portapapeles_ctrl_c" data-i18n="editor.copiar">Copiar</button>
       <button id="btn-save" class="action-btn success" title="Guardar como PNG (Ctrl+S)" data-i18n-title="editor.guardar_como_png_ctrl_s" data-i18n="editor.guardar_png">Guardar PNG</button>
     </div>
   </header>
 
+  <div class="editor-body">
   <main class="canvas-stage" id="canvas-stage">
-    <div class="canvas-wrapper" id="canvas-wrapper">
-      <canvas id="editor-canvas"></canvas>
-      <input id="text-input" type="text" class="floating-text-input hidden" placeholder="Escribe y presiona Enter..."  data-i18n-placeholder="editor.escribe_y_presiona_enter"/>
+    <div class="frame-preview" id="frame-preview">
+      <div class="canvas-wrapper" id="canvas-wrapper">
+        <canvas id="editor-canvas"></canvas>
+        <input id="text-input" type="text" class="floating-text-input hidden" placeholder="Escribe y presiona Enter..."  data-i18n-placeholder="editor.escribe_y_presiona_enter"/>
+      </div>
+      <ol class="legend-preview hidden" id="legend-preview"></ol>
     </div>
   </main>
+
+  <!-- Panel de diseño: marco decorativo y leyenda de pasos (se aplican al copiar y guardar). -->
+  <aside class="design-panel hidden" id="design-panel" aria-label="Diseño" data-i18n-aria-label="editor.design">
+    <section>
+      <label class="dp-switch"><input type="checkbox" id="dp-frame" /> <span data-i18n="editor.frame">Marco decorativo</span></label>
+      <div class="dp-group" id="dp-frame-opts">
+        <div class="dp-label" data-i18n="editor.background">Fondo</div>
+        <div class="dp-swatches" id="dp-backgrounds"></div>
+        <label class="dp-row"><span data-i18n="editor.margin">Margen</span><input type="range" id="dp-padding" min="0" max="30" step="1" /><output id="dp-padding-out"></output></label>
+        <label class="dp-row"><span data-i18n="editor.corners">Esquinas</span><input type="range" id="dp-radius" min="0" max="64" step="2" /><output id="dp-radius-out"></output></label>
+        <label class="dp-switch"><input type="checkbox" id="dp-shadow" /> <span data-i18n="editor.shadow">Sombra</span></label>
+      </div>
+    </section>
+    <section>
+      <label class="dp-switch"><input type="checkbox" id="dp-legend" /> <span data-i18n="editor.legend">Leyenda de pasos</span></label>
+      <div class="dp-group" id="dp-legend-opts">
+        <div class="dp-seg" role="group">
+          <button type="button" data-pos="right" data-i18n="editor.legend_right">Derecha</button>
+          <button type="button" data-pos="bottom" data-i18n="editor.legend_bottom">Abajo</button>
+        </div>
+        <div class="dp-seg" role="group">
+          <button type="button" data-theme="light" data-i18n="editor.legend_light">Claro</button>
+          <button type="button" data-theme="dark" data-i18n="editor.legend_dark">Oscuro</button>
+        </div>
+      </div>
+      <div class="dp-label" data-i18n="editor.steps">Pasos</div>
+      <ol class="dp-steps" id="dp-steps"></ol>
+      <p class="dp-hint" id="dp-steps-empty" data-i18n="editor.steps_empty">Usa la herramienta de numeración para añadir pasos y descríbelos aquí.</p>
+    </section>
+    <p class="dp-hint" data-i18n="editor.design_hint">El marco y la leyenda se incluyen al copiar y al guardar.</p>
+  </aside>
+  </div>
 
   <section id="queue-bar" class="queue-bar hidden" aria-label="Cola de capturas en memoria" data-i18n-aria-label="editor.cola_de_capturas_en_memoria">
     <div class="queue-label"><span data-i18n="editor.cola">Cola</span> (<span id="queue-count">0</span>)</div>
@@ -177,7 +214,9 @@
   <script src="../shared/locales/de.js"></script>
   <script src="../shared/i18n.js"></script>
 
+  <script src="../shared/image-compose.js"></script>
   <script src="editor.js"></script>
+  <script src="./editor-design.js"></script>
   <script src="../shared/ocr-selection.js"></script>
   <script src="../shared/ocr-overlay.js"></script>
   <script src="./editor-shell.js"></script>

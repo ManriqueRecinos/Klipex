@@ -565,3 +565,92 @@ body.platform-darwin .window-controls {
   overflow-y: hidden;
   flex-wrap: nowrap;
 }
+
+/* ---------- Diseño: marco decorativo y leyenda de pasos ---------- */
+.editor-body { flex: 1; display: flex; min-height: 0; }
+.editor-body .canvas-stage { min-width: 0; }
+.frame-preview {
+  flex-shrink: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--fp-gap, 0);
+  padding: var(--fp-pad, 0);
+  border-radius: 4px;
+  background: var(--fp-bg, transparent);
+  transition: padding .15s, background .15s;
+}
+.frame-preview.bottom { flex-direction: column; }
+.frame-preview.framed .canvas-wrapper {
+  border: 0;
+  border-radius: var(--fp-radius, 0);
+  overflow: hidden;
+  box-shadow: var(--fp-shadow, none);
+}
+.legend-preview {
+  list-style: none;
+  margin: 0;
+  padding: 14px;
+  min-width: 180px;
+  max-width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-radius: var(--fp-radius, 6px);
+  background: #fff;
+  color: #1f2937;
+  box-shadow: var(--fp-shadow, 0 6px 18px rgba(0, 0, 0, .35));
+  font-size: 13px;
+}
+.frame-preview.bottom .legend-preview { max-width: none; align-self: stretch; }
+.legend-preview.dark { background: #111827; color: #e5e7eb; }
+.legend-preview li { display: flex; gap: 10px; align-items: flex-start; }
+.legend-preview .num, .dp-steps .num {
+  flex-shrink: 0; width: 22px; height: 22px; border-radius: 50%;
+  display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 12px;
+}
+.legend-preview .txt { white-space: pre-wrap; word-break: break-word; padding-top: 2px; }
+.legend-preview .txt:empty::before { content: '…'; opacity: .5; }
+
+.design-panel {
+  width: 260px;
+  flex-shrink: 0;
+  overflow-y: auto;
+  border-left: 1px solid var(--color-shades-300);
+  background: var(--color-shades-200);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-size: 12px;
+}
+.design-panel section { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--color-shades-300); }
+.dp-switch { display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; }
+.dp-group { display: flex; flex-direction: column; gap: 8px; padding-left: 4px; }
+.dp-group.disabled { opacity: .45; pointer-events: none; }
+.dp-label { color: var(--color-shades-700); font-size: 11px; text-transform: uppercase; letter-spacing: .4px; }
+.dp-swatches { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.dp-swatches button {
+  aspect-ratio: 1; border-radius: 6px; border: 2px solid transparent; cursor: pointer; padding: 0;
+}
+.dp-swatches button.none { background: repeating-conic-gradient(#94a3b8 0 25%, #e2e8f0 0 50%) 0 0 / 10px 10px; }
+.dp-swatches button.on { border-color: #fff; box-shadow: 0 0 0 2px var(--color-shades-500); }
+.dp-row { display: grid; grid-template-columns: 64px 1fr 30px; align-items: center; gap: 6px; }
+.dp-row output { text-align: right; color: var(--color-shades-700); font-variant-numeric: tabular-nums; }
+.dp-seg { display: flex; }
+.dp-seg button {
+  flex: 1; padding: 5px 0; border: 1px solid var(--color-shades-300); background: var(--color-shades-100);
+  color: var(--color-shades-900); cursor: pointer; font: inherit;
+}
+.dp-seg button:first-child { border-radius: 5px 0 0 5px; }
+.dp-seg button:last-child { border-radius: 0 5px 5px 0; margin-left: -1px; }
+.dp-seg button.on { background: var(--color-shades-400); border-color: var(--color-shades-500); color: #fff; }
+.dp-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.dp-steps li { display: flex; gap: 8px; align-items: flex-start; }
+.dp-steps textarea {
+  flex: 1; min-height: 34px; resize: vertical; padding: 5px 7px; border-radius: 5px;
+  border: 1px solid var(--color-shades-300); background: var(--color-shades-100); color: var(--color-shades-900);
+  font: inherit;
+}
+.dp-steps textarea:focus { outline: none; border-color: var(--color-shades-500); }
+.dp-hint { color: var(--color-shades-700); font-size: 11px; line-height: 1.4; }
+#btn-design[aria-pressed="true"] { background: var(--color-shades-400); color: #fff; }
