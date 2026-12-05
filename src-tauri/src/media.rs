@@ -262,6 +262,7 @@ pub fn begin_countdown(app: &AppHandle) {
             bitrate: video::bitrate_for(vs["bitrate"].as_str().unwrap_or("medium")),
             max_size: video::max_size_for(vs["resolution"].as_str().unwrap_or("1080p")),
             path: dir.join(video::new_id(&utc_stamp(false))),
+            audio: vs["audio"].as_str() == Some("system"),
         };
         let started = tauri::async_runtime::spawn_blocking(move || video::Recording::start(opts)).await.map_err(|e| e.to_string()).and_then(|r| r);
         match started {

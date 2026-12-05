@@ -2,7 +2,7 @@
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
   "description": "Permisos mínimos: IPC propio (ipc_send / ipc_invoke), eventos y arrastre de ventana.",
-  "windows": ["toolbar", "splash", "editor", "crop", "picker", "settings", "queue"],
+  "windows": ["toolbar", "splash", "editor", "crop", "picker", "settings", "queue", "recIndicator", "countdown", "videoRegion", "videoPreview", "videoEditor-*", "update"],
   "permissions": [
     "core:event:allow-listen",
     "core:event:allow-unlisten",

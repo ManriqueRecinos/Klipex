@@ -46,6 +46,9 @@
     };
   };
 
+  // window.close() de las vistas (Ajustes, vista previa, recorte…): que cierre la ventana nativa.
+  window.close = () => send('window:close')();
+
   const isImageDataUrl = (value) =>
     typeof value === 'string' && (value.startsWith('data:image/png;base64,') || value.startsWith('data:image/jpeg;base64,'));
 

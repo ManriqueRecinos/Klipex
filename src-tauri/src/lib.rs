@@ -79,6 +79,9 @@ pub(crate) fn open_window(app: &AppHandle, label: &str, spec: WinSpec, query: &s
         .visible(spec.visible)
         .shadow(!spec.transparent)
         .initialization_script(&script);
+    if !spec.resizable {
+        b = b.min_inner_size(spec.width, spec.height).max_inner_size(spec.width, spec.height);
+    }
     if cfg!(debug_assertions) {
         b = b.devtools(true);
     }
@@ -141,19 +144,34 @@ fn create_toolbar(app: &AppHandle, show: bool) {
     spec.skip_taskbar = true;
     spec.visible = show;
     let Ok(win) = open_window(app, "toolbar", spec, "") else { return };
-    if let Ok(Some(m)) = win.primary_monitor() {
-        let wa = m.work_area();
-        let scale = m.scale_factor();
-        let (w, h) = ((46.0 * scale) as i32, (400.0 * scale) as i32);
-        let x = wa.position.x + wa.size.width as i32 - w - (16.0 * scale) as i32;
-        let y = wa.position.y + (wa.size.height as i32 - h) / 2;
-        let _ = win.set_position(PhysicalPosition::new(x, y));
-    }
+    place_toolbar(&win);
+}
+
+/// Coloca la barra en el borde derecho del área de trabajo del monitor principal.
+/// Primero se mueve al monitor (Windows reajusta el tamaño al cambiar de escala) y después
+/// se fijan tamaño y posición en píxeles físicos de ese monitor; la altura se limita a la pantalla.
+pub(crate) fn place_toolbar(win: &WebviewWindow) {
+    let Ok(Some(m)) = win.primary_monitor() else { return };
+    let wa = m.work_area();
+    let s = m.scale_factor();
+    let _ = win.set_position(PhysicalPosition::new(wa.position.x + (wa.size.width as i32) / 2, wa.position.y + (wa.size.height as i32) / 2));
+    let margin = (16.0 * s).round() as i32;
+    let w = (46.0 * s).round() as i32;
+    let h = ((400.0 * s).round() as i32).min(wa.size.height as i32 - 2 * margin).max((200.0 * s) as i32);
+    let _ = win.set_size(PhysicalSize::new(w as u32, h as u32));
+    let x = wa.position.x + wa.size.width as i32 - w - margin;
+    let y = wa.position.y + (wa.size.height as i32 - h) / 2;
+    let _ = win.set_position(PhysicalPosition::new(x, y));
 }
 
 fn show_toolbar(app: &AppHandle) {
-    if !focus(app, "toolbar") {
-        create_toolbar(app, true);
+    match app.get_webview_window("toolbar") {
+        Some(w) => {
+            place_toolbar(&w);
+            let _ = w.show();
+            let _ = w.set_focus();
+        }
+        None => create_toolbar(app, true),
     }
 }
 
@@ -539,6 +557,7 @@ async fn ipc_send(app: AppHandle, window: WebviewWindow, channel: String, args: 
             }
         }
         "quit-app" => app.exit(0),
+        "window:close" => { let _ = window.close(); }
         "check-updates" => media::check(app.clone(), true).await,
         "close-editor" => { require_from(&from, &["editor"])?; close(&app, "editor") }
         "editor-minimize" => { require_from(&from, &["editor"])?; let _ = window.minimize(); }

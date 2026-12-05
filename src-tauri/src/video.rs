@@ -26,6 +26,50 @@ use windows_capture::settings::{
 
 type BoxError = Box<dyn std::error::Error + Send + Sync>;
 
+/// Captura del audio del sistema (WASAPI en modo loopback del dispositivo de salida).
+mod audio {
+    use std::collections::VecDeque;
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+    use std::time::Duration;
+    use wasapi::{initialize_mta, AudioClient, DeviceEnumerator, Direction, SampleType, StreamMode, WaveFormat};
+
+    pub struct Loopback(AudioClient);
+    // El cliente se crea en un apartamento MTA y solo lo usa el hilo de audio.
+    unsafe impl Send for Loopback {}
+
+    pub fn open_loopback() -> Result<Loopback, String> {
+        let _ = initialize_mta();
+        let device = DeviceEnumerator::new().and_then(|e| e.get_default_device(Direction::Render)).map_err(|e| e.to_string())?;
+        let mut client = device.get_iaudioclient().map_err(|e| e.to_string())?;
+        let format = WaveFormat::new(16, 16, SampleType::Int, super::AUDIO_RATE as usize, 2, None);
+        let (default_period, _) = client.get_device_period().map_err(|e| e.to_string())?;
+        client
+            .initialize_client(&format, Direction::Capture, StreamMode::PollingShared { autoconvert: true, buffer_duration_hns: default_period * 4 }, None)
+            .map_err(|e| e.to_string())?;
+        Ok(Loopback(client))
+    }
+
+    pub fn run(lb: Loopback, stop: Arc<AtomicBool>, mut sink: impl FnMut(&mut VecDeque<u8>) -> Result<(), super::BoxError>) {
+        let _ = initialize_mta();
+        let client = lb.0;
+        let Ok(capture) = client.get_audiocaptureclient() else { return };
+        if client.start_stream().is_err() { return }
+        let mut pcm: VecDeque<u8> = VecDeque::with_capacity(super::AUDIO_RATE as usize * super::AUDIO_BLOCK);
+        while !stop.load(Ordering::Relaxed) {
+            std::thread::sleep(Duration::from_millis(10));
+            while let Ok(Some(n)) = capture.get_next_packet_size() {
+                if n == 0 || capture.read_from_device_to_deque(&mut pcm).is_err() { break }
+            }
+            if let Err(e) = sink(&mut pcm) {
+                eprintln!("[video] Audio descartado: {e}");
+                break;
+            }
+        }
+        let _ = client.stop_stream();
+    }
+}
+
 /// Rectángulo en píxeles físicos relativo al monitor.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Rect {
@@ -44,7 +88,12 @@ pub struct Options {
     pub bitrate: u32,
     pub max_size: Option<(u32, u32)>,
     pub path: PathBuf,
+    /// Audio del sistema (lo que suena por el dispositivo de salida predeterminado).
+    pub audio: bool,
 }
+
+const AUDIO_RATE: u32 = 48_000;
+const AUDIO_BLOCK: usize = 4; // 16 bits × 2 canales
 
 /// Datos compartidos entre el hilo de captura y quien controla la grabación.
 pub struct Shared {
@@ -123,6 +172,9 @@ struct Handler {
     last_ts: Option<i64>,
     /// (marca del primer fotograma, instante en que llegó): reloj para repetir fotogramas.
     clock: Option<(i64, Instant)>,
+    /// Marca de salida del primer fotograma (origen de la línea de tiempo del audio).
+    first_out: Option<i64>,
+    audio_frames_sent: u64,
     scratch: Vec<u8>,
     out: Vec<u8>,
 }
@@ -130,6 +182,41 @@ struct Handler {
 impl Handler {
     /// Windows solo entrega fotogramas cuando algo cambia en pantalla. Para que el MP4 tenga
     /// ritmo constante (y dure lo mismo que la grabación) se repite el último fotograma.
+    /// Muestras de audio que deberían haberse enviado hasta ahora (tiempo sin pausas desde el primer fotograma).
+    fn expected_audio_frames(&self) -> Option<u64> {
+        let ((t0, at), first) = (self.clock?, self.first_out?);
+        let now = t0 + at.elapsed().as_nanos() as i64 / 100 - self.shared.paused_total.load(Ordering::Relaxed);
+        Some(((now - first).max(0) as u64) * AUDIO_RATE as u64 / 10_000_000)
+    }
+
+    /// Envía audio capturado; rellena con silencio cuando no suena nada (WASAPI no entrega
+    /// paquetes en silencio) para que el audio no se adelante ni se atrase respecto al video.
+    fn push_audio(&mut self, pcm: &mut std::collections::VecDeque<u8>) -> Result<(), BoxError> {
+        if self.shared.paused.load(Ordering::Relaxed) || self.clock.is_none() {
+            pcm.clear();
+            return Ok(());
+        }
+        let Some(expected) = self.expected_audio_frames() else { return Ok(()) };
+        let queued = (pcm.len() / AUDIO_BLOCK) as u64;
+        let behind = expected.saturating_sub(self.audio_frames_sent + queued);
+        if behind > AUDIO_RATE as u64 / 10 {
+            pcm.extend(std::iter::repeat_n(0u8, behind as usize * AUDIO_BLOCK));
+        }
+        // Nunca por delante del reloj: lo que sobre se queda para la siguiente vuelta (o se descarta).
+        let allowed = expected.saturating_sub(self.audio_frames_sent) as usize;
+        let n = ((pcm.len() / AUDIO_BLOCK).min(allowed)) * AUDIO_BLOCK;
+        if n == 0 { return Ok(()) }
+        let chunk: Vec<u8> = pcm.drain(..n).collect();
+        if pcm.len() > AUDIO_RATE as usize * AUDIO_BLOCK {
+            pcm.clear(); // más de 1 s acumulado: el dispositivo va por delante, se descarta
+        }
+        if let Some(enc) = self.encoder.as_mut() {
+            enc.send_audio_buffer(&chunk, 0)?;
+            self.audio_frames_sent += (n / AUDIO_BLOCK) as u64;
+        }
+        Ok(())
+    }
+
     fn tick(&mut self) -> Result<(), BoxError> {
         if self.shared.paused.load(Ordering::Relaxed) { return Ok(()) }
         let (Some((t0, at)), Some(last), Some(enc)) = (self.clock, self.last_ts, self.encoder.as_mut()) else { return Ok(()) };
@@ -153,11 +240,11 @@ impl GraphicsCaptureApiHandler for Handler {
         let (w, h) = shared.out_size;
         let encoder = VideoEncoder::new(
             VideoSettingsBuilder::new(w, h).sub_type(VideoSettingsSubType::H264).bitrate(shared.opts.bitrate).frame_rate(shared.opts.fps),
-            AudioSettingsBuilder::default().disabled(true),
+            AudioSettingsBuilder::default().sample_rate(AUDIO_RATE).channel_count(2).bit_per_sample(16).disabled(!shared.opts.audio),
             ContainerSettingsBuilder::default(),
             &shared.opts.path,
         )?;
-        Ok(Self { shared, encoder: Some(encoder), last_ts: None, clock: None, scratch: Vec::new(), out: Vec::new() })
+        Ok(Self { shared, encoder: Some(encoder), last_ts: None, clock: None, first_out: None, audio_frames_sent: 0, scratch: Vec::new(), out: Vec::new() })
     }
 
     fn on_frame_arrived(&mut self, frame: &mut Frame, _control: InternalCaptureControl) -> Result<(), Self::Error> {
@@ -192,6 +279,7 @@ impl GraphicsCaptureApiHandler for Handler {
         self.last_ts = Some(ts);
         if self.clock.is_none() {
             self.clock = Some((ts + self.shared.paused_total.load(Ordering::Relaxed), Instant::now()));
+            self.first_out = Some(ts);
         }
         self.shared.frames.fetch_add(1, Ordering::Relaxed);
         Ok(())
@@ -210,6 +298,8 @@ pub struct Recording {
     pause_started: Option<Instant>,
     pacer_stop: Arc<AtomicBool>,
     pacer: Option<std::thread::JoinHandle<()>>,
+    audio_stop: Arc<AtomicBool>,
+    audio_thread: Option<std::thread::JoinHandle<()>>,
 }
 
 pub struct Finished {
@@ -229,6 +319,15 @@ fn find_monitor(id: u32) -> Result<Monitor, String> {
 impl Recording {
     pub fn start(opts: Options) -> Result<Self, String> {
         let monitor = find_monitor(opts.monitor_id)?;
+        let audio_stop = Arc::new(AtomicBool::new(false));
+        let mut audio_client = None;
+        if opts.audio {
+            match audio::open_loopback() {
+                Ok(c) => audio_client = Some(c),
+                Err(e) => eprintln!("[video] Sin audio del sistema: {e}"),
+            }
+        }
+        let opts = Options { audio: audio_client.is_some(), ..opts };
         let src = opts.region.map_or(opts.monitor_size, |r| (r.w, r.h));
         let out_size = output_size(src, opts.max_size);
         let fps = opts.fps.clamp(5, 60);
@@ -240,7 +339,7 @@ impl Recording {
             frames: AtomicU64::new(0),
         });
         let interval = Duration::from_micros(1_000_000 / fps as u64);
-        let make = |border| {
+        let make = |border, shared: Arc<Shared>| {
             Settings::new(
                 monitor,
                 CursorCaptureSettings::WithCursor,
@@ -249,12 +348,12 @@ impl Recording {
                 MinimumUpdateIntervalSettings::Custom(interval),
                 DirtyRegionSettings::Default,
                 ColorFormat::Bgra8,
-                shared.clone(),
+                shared,
             )
         };
         // Sin el borde amarillo de Windows 11; en Windows 10 esa opción no existe y se usa la predeterminada.
-        let control = Handler::start_free_threaded(make(DrawBorderSettings::WithoutBorder))
-            .or_else(|_| Handler::start_free_threaded(make(DrawBorderSettings::Default)))
+        let control = Handler::start_free_threaded(make(DrawBorderSettings::WithoutBorder, shared.clone()))
+            .or_else(|_| Handler::start_free_threaded(make(DrawBorderSettings::Default, shared.clone())))
             .map_err(|e| format!("No se pudo iniciar la captura: {e}"))?;
         let callback = control.callback();
         let pacer_stop = Arc::new(AtomicBool::new(false));
@@ -269,7 +368,11 @@ impl Recording {
                 }
             })
         };
-        Ok(Self { control: Some(control), callback, shared, started: Instant::now(), pause_started: None, pacer_stop, pacer: Some(pacer) })
+        let audio_thread = audio_client.map(|client| {
+            let (cb, stop) = (callback.clone(), audio_stop.clone());
+            std::thread::spawn(move || audio::run(client, stop, move |pcm| cb.lock().push_audio(pcm)))
+        });
+        Ok(Self { control: Some(control), callback, shared, started: Instant::now(), pause_started: None, pacer_stop, pacer: Some(pacer), audio_stop, audio_thread })
     }
 
     /// Alterna pausa. Devuelve el nuevo estado.
@@ -296,6 +399,10 @@ impl Recording {
             paused += since.elapsed();
         }
         self.pacer_stop.store(true, Ordering::Relaxed);
+        self.audio_stop.store(true, Ordering::Relaxed);
+        if let Some(a) = self.audio_thread.take() {
+            let _ = a.join();
+        }
         if let Some(p) = self.pacer.take() {
             let _ = p.join();
         }
@@ -408,7 +515,7 @@ mod real {
             let _ = std::fs::remove_file(&path);
             let mut rec = Recording::start(Options {
                 monitor_id: m.as_raw_hmonitor() as usize as u32, monitor_size: (w, h), region,
-                fps: 30, bitrate: 4_000_000, max_size: Some((1920, 1080)), path: path.clone(),
+                fps: 30, bitrate: 4_000_000, max_size: Some((1920, 1080)), path: path.clone(), audio: true,
             }).unwrap();
             std::thread::sleep(Duration::from_millis(1200));
             rec.toggle_pause();
