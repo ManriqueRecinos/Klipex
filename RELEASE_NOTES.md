@@ -1,5 +1,10 @@
 # Notas de la Versión — Klipex
 
+## Versión `1.0.2` (2026-12-06)
+
+- **Cursor de recorte visible**: al capturar con **Alt + S**, en el editor y al elegir la zona de video, la cruz es blanca con contorno oscuro y centro azul, y se distingue sobre cualquier fondo.
+- **Editar desde la cola**: el botón **Editar** abre en el editor la imagen que elegiste, tanto si el editor estaba cerrado como si ya estaba abierto.
+
 ## Versión `1.0.1` (2026-12-05)
 
 Versión estable de **Klipex | Captura, edita y pega** para **Windows 10/11 (64 bits)**, **macOS** y **Linux**: captura, anota y graba tu pantalla con una app de pocos MB.
