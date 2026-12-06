@@ -176,22 +176,15 @@
   "report.description": "¿Qué pasó?",
   "report.description_placeholder": "Describe lo que esperabas y lo que ocurrió.",
   "report.failed": "No se pudo preparar el reporte.",
-  "report.how_it_works": "Se abrirá el correo ya redactado y tus capturas quedarán copiadas: pégalas con Ctrl+V en el mensaje.",
+  "report.how_it_works": "Se abrirá el correo ya redactado; antes de enviarlo puedes editarlo y adjuntar capturas.",
   "report.image_error": "No se pudo leer esa imagen.",
   "report.include_system": "Incluir versión de Klipex y del sistema operativo",
   "report.invalid_email": "El correo de contacto no es válido.",
-  "report.lead": "¿Algo no funciona? Cuéntanoslo sin tocar código: preparamos un correo para el desarrollador con tu descripción y las capturas que elijas.",
+  "report.lead": "¿Algo no funciona? Cuéntanoslo sin tocar código: se abre un correo para el desarrollador con tu descripción, y ahí puedes adjuntar capturas si quieres.",
   "report.missing_fields": "Completa el resumen y la descripción.",
   "report.preparing": "Preparando el reporte…",
   "report.queue_empty": "La cola de capturas está vacía.",
-  "report.ready": {
-    "one": "✓ Correo listo. Adjunta la captura de la carpeta que se abrió.",
-    "other": "✓ Correo listo. Adjunta las {count} capturas de la carpeta que se abrió."
-  },
-  "report.ready_clipboard": {
-    "one": "✓ Correo listo. La captura está copiada: pulsa Ctrl+V dentro del mensaje para adjuntarla.",
-    "other": "✓ Correo listo. Las {count} capturas están copiadas: pulsa Ctrl+V dentro del mensaje para adjuntarlas."
-  },
+  "report.ready": "✓ Correo listo. Revísalo, adjunta capturas si quieres y envíalo.",
   "report.send": "Otra app de correo",
   "report.send_gmail": "Enviar con Gmail",
   "report.send_outlook": "Enviar con Outlook",

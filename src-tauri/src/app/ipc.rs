@@ -155,19 +155,8 @@ pub(crate) async fn ipc_invoke(app: AppHandle, window: WebviewWindow, channel: S
         }
         "bug:submit" => {
             let report = bug::parse(arg(&args, 0)).ok_or("Argumento inválido")?;
-            let dir = app.path().document_dir().map_err(|e| e.to_string())?.join("Klipex").join("Reportes");
-            let version = app.package_info().version.to_string();
-            let (folder, url) = bug::write(&report, bug::Client::parse(arg(&args, 1)), &dir, &utc_stamp(false), &version)?;
-            // Capturas al portapapeles como archivos: en el correo basta Ctrl+V para adjuntarlas.
-            // La carpeta se abre igual, por si el correo no admite pegar archivos.
-            let copied = !report.images.is_empty() && native::copy_files_to_clipboard(&bug::image_paths(&report, &folder));
-            native::open_url(&url);
-            if !report.images.is_empty() {
-                native::open_url(&folder.display().to_string());
-            }
-            let mut res = bug::result(&folder);
-            res["clipboard"] = json!(copied);
-            res
+            native::open_url(&bug::compose_url(bug::Client::parse(arg(&args, 1)), &report, &app.package_info().version.to_string()));
+            bug::result()
         }
         "video:save-final" => recording::save_final(&app, &window, arg(&args, 0).as_str().unwrap_or_default())?,
         "video:discard" => recording::discard(&app, arg(&args, 0).as_str().unwrap_or_default()),

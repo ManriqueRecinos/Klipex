@@ -176,22 +176,15 @@
   "report.description": "What happened?",
   "report.description_placeholder": "Describe what you expected and what happened.",
   "report.failed": "The report could not be prepared.",
-  "report.how_it_works": "The email opens already written and your screenshots are copied: paste them with Ctrl+V in the message.",
+  "report.how_it_works": "The email opens already written; before sending you can edit it and attach screenshots.",
   "report.image_error": "That image could not be read.",
   "report.include_system": "Include Klipex and operating system version",
   "report.invalid_email": "The contact email is not valid.",
-  "report.lead": "Something not working? Tell us without touching any code: we prepare an email to the developer with your description and the screenshots you choose.",
+  "report.lead": "Something not working? Tell us without touching code: an email to the developer opens with your description, and you can attach screenshots there if you like.",
   "report.missing_fields": "Fill in the summary and description.",
   "report.preparing": "Preparing the report…",
   "report.queue_empty": "The capture queue is empty.",
-  "report.ready": {
-    "one": "✓ Email ready. Attach the screenshot from the folder that opened.",
-    "other": "✓ Email ready. Attach the {count} screenshots from the folder that opened."
-  },
-  "report.ready_clipboard": {
-    "one": "✓ Email ready. The screenshot is copied: press Ctrl+V in the message to attach it.",
-    "other": "✓ Email ready. The {count} screenshots are copied: press Ctrl+V in the message to attach them."
-  },
+  "report.ready": "✓ Email ready. Review it, attach screenshots if you like and send it.",
   "report.send": "Other mail app",
   "report.send_gmail": "Send with Gmail",
   "report.send_outlook": "Send with Outlook",

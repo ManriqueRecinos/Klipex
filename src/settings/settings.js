@@ -9,7 +9,6 @@ const $ = (id) => document.getElementById(id);
 
 const TOOL_IDS = ['select', 'arrow', 'line', 'rect', 'pen', 'highlight', 'text', 'step', 'blur', 'vsnap', 'vsplit', 'vcut', 'vdetach'];
 const MAX_COLORS = 12;
-const MAX_ATTACHMENTS = 5;
 
 const FONTS = [
   { group: 'bundled', name: 'Plus Jakarta Sans', value: "'Plus Jakarta Sans', Arial, sans-serif" },
@@ -51,8 +50,7 @@ const state = {
   defaults: null,
   form: null, // copia editable de los ajustes
   errors: {}, // campo → clave i18n
-  recording: null, // { row, key, kind }
-  attachments: [] // data URLs PNG
+  recording: null // { row, key, kind }
 };
 
 /* ------------------------------ utilidades ------------------------------ */
@@ -64,23 +62,6 @@ function setStatus(el, key, params, isError = false) {
 
 function deepClone(v) {
   return JSON.parse(JSON.stringify(v));
-}
-
-/** Convierte cualquier imagen (data URL) a PNG con un lado máximo razonable. */
-function toPng(dataUrl, maxSide = 2560) {
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => {
-      const scale = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
-      const c = document.createElement('canvas');
-      c.width = Math.max(1, Math.round(img.naturalWidth * scale));
-      c.height = Math.max(1, Math.round(img.naturalHeight * scale));
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      resolve(c.toDataURL('image/png'));
-    };
-    img.onerror = () => reject(new Error('image'));
-    img.src = dataUrl;
-  });
 }
 
 /* -------------------------------- atajos -------------------------------- */
@@ -441,75 +422,7 @@ async function save() {
 
 /* ------------------------------- reporte -------------------------------- */
 
-function renderAttachments() {
-  const grid = $('rp-attachments');
-  grid.textContent = '';
-  state.attachments.forEach((src, idx) => {
-    const box = document.createElement('div');
-    box.className = 'attach';
-    const img = document.createElement('img');
-    img.src = src;
-    img.alt = `#${idx + 1}`;
-    const del = document.createElement('button');
-    del.type = 'button';
-    del.textContent = '✕';
-    del.title = t('common.delete');
-    del.addEventListener('click', () => {
-      state.attachments.splice(idx, 1);
-      renderAttachments();
-    });
-    box.append(img, del);
-    grid.appendChild(box);
-  });
-  const full = state.attachments.length >= MAX_ATTACHMENTS;
-  $('rp-add-file').disabled = full;
-  $('rp-add-queue').disabled = full;
-}
-
-async function addAttachment(dataUrl) {
-  if (state.attachments.length >= MAX_ATTACHMENTS) return;
-  try {
-    state.attachments.push(await toPng(dataUrl));
-    renderAttachments();
-  } catch (_err) {
-    setStatus($('rp-status'), 'report.image_error', null, true);
-  }
-}
-
 function setupReport() {
-  $('rp-add-file').addEventListener('click', () => $('rp-file').click());
-  $('rp-file').addEventListener('change', (e) => {
-    [...e.target.files].slice(0, MAX_ATTACHMENTS).forEach((file) => {
-      if (!/^image\/(png|jpeg)$/.test(file.type) || file.size > 20 * 1024 * 1024) return;
-      const reader = new FileReader();
-      reader.onload = () => addAttachment(reader.result);
-      reader.readAsDataURL(file);
-    });
-    e.target.value = '';
-  });
-  $('rp-add-queue').addEventListener('click', async () => {
-    const pick = $('rp-queue-pick');
-    if (!pick.hidden) {
-      pick.hidden = true;
-      return;
-    }
-    const items = await api.listQueue();
-    pick.textContent = '';
-    if (!items.length) {
-      const empty = document.createElement('span');
-      empty.className = 'hint';
-      empty.textContent = t('report.queue_empty');
-      pick.appendChild(empty);
-    }
-    items.slice().reverse().forEach((item) => {
-      const img = document.createElement('img');
-      img.src = item.dataUrl;
-      img.alt = '';
-      img.addEventListener('click', () => addAttachment(item.dataUrl));
-      pick.appendChild(img);
-    });
-    pick.hidden = false;
-  });
   document.querySelectorAll('.rp-send').forEach((btn) => btn.addEventListener('click', async () => {
     const payload = {
       title: $('rp-title').value.trim(),
@@ -518,7 +431,7 @@ function setupReport() {
       contact: $('rp-contact').value.trim(),
       includeSystemInfo: $('rp-sysinfo').checked,
       language: I18n.language,
-      images: state.attachments.slice()
+      images: []
     };
     if (!payload.title || !payload.description) {
       setStatus($('rp-status'), 'report.missing_fields', null, true);
@@ -532,7 +445,7 @@ function setupReport() {
     setStatus($('rp-status'), 'report.preparing');
     const res = await api.submitBugReport(payload, btn.dataset.client);
     document.querySelectorAll('.rp-send').forEach((b) => { b.disabled = false; });
-    if (res && res.ok) setStatus($('rp-status'), res.clipboard ? 'report.ready_clipboard' : 'report.ready', { count: payload.images.length });
+    if (res && res.ok) setStatus($('rp-status'), 'report.ready');
     else setStatus($('rp-status'), 'report.failed', null, true);
   }));
 }
@@ -554,7 +467,6 @@ async function init() {
   setupFontPicker();
   setupReport();
   fillForm();
-  renderAttachments();
   $('app-version').textContent = `Klipex v${api.version}`;
 
   document.querySelectorAll('.nav-btn').forEach((b) => b.addEventListener('click', () => selectTab(b.dataset.tab)));

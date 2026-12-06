@@ -176,22 +176,15 @@
   "report.description": "O que aconteceu?",
   "report.description_placeholder": "Descreva o que esperava e o que aconteceu.",
   "report.failed": "Não foi possível preparar o relatório.",
-  "report.how_it_works": "O e-mail abre já escrito e suas capturas ficam copiadas: cole-as com Ctrl+V na mensagem.",
+  "report.how_it_works": "O e-mail abre já escrito; antes de enviar você pode editá-lo e anexar capturas.",
   "report.image_error": "Não foi possível ler essa imagem.",
   "report.include_system": "Incluir versão do Klipex e do sistema operacional",
   "report.invalid_email": "O e-mail de contato não é válido.",
-  "report.lead": "Algo não funciona? Conte para nós sem mexer em código: preparamos um e-mail para o desenvolvedor com sua descrição e as capturas que escolher.",
+  "report.lead": "Algo não funciona? Conte-nos sem mexer em código: abre-se um e-mail para o desenvolvedor com sua descrição, e ali você pode anexar capturas se quiser.",
   "report.missing_fields": "Preencha o resumo e a descrição.",
   "report.preparing": "Preparando o relatório…",
   "report.queue_empty": "A fila de capturas está vazia.",
-  "report.ready": {
-    "one": "✓ E-mail pronto. Anexe a captura da pasta que foi aberta.",
-    "other": "✓ E-mail pronto. Anexe as {count} capturas da pasta que foi aberta."
-  },
-  "report.ready_clipboard": {
-    "one": "✓ E-mail pronto. A captura foi copiada: pressione Ctrl+V na mensagem para anexá-la.",
-    "other": "✓ E-mail pronto. As {count} capturas foram copiadas: pressione Ctrl+V na mensagem para anexá-las."
-  },
+  "report.ready": "✓ E-mail pronto. Revise, anexe capturas se quiser e envie.",
   "report.send": "Outro app de e-mail",
   "report.send_gmail": "Enviar pelo Gmail",
   "report.send_outlook": "Enviar pelo Outlook",

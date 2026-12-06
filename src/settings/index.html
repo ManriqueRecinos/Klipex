@@ -141,7 +141,7 @@
       <!-- REPORTAR -->
       <section id="tab-report" class="tab-panel">
         <h1 data-i18n="settings.tab_report">Reportar un problema</h1>
-        <p class="lead" data-i18n="report.lead">¿Algo no funciona? Cuéntanoslo sin tocar código: preparamos un correo para el desarrollador con tu descripción y las capturas que elijas.</p>
+        <p class="lead" data-i18n="report.lead">¿Algo no funciona? Cuéntanoslo sin tocar código: se abre un correo para el desarrollador con tu descripción, y ahí puedes adjuntar capturas si quieres.</p>
         <div class="card">
           <div class="field"><label for="rp-title" data-i18n="report.title">Resumen</label>
             <input id="rp-title" type="text" maxlength="120" placeholder="Ej.: El recorte no se abre con Alt+S" data-i18n-placeholder="report.title_placeholder" /></div>
@@ -151,23 +151,13 @@
             <textarea id="rp-steps" rows="3" maxlength="5000" placeholder="1. Abro…&#10;2. Pulso…" data-i18n-placeholder="report.steps_placeholder"></textarea></div>
           <div class="field"><label for="rp-contact" data-i18n="report.contact">Tu correo para responderte (opcional)</label>
             <input id="rp-contact" type="email" maxlength="200" placeholder="tu@correo.com" /></div>
-          <div class="field">
-            <label data-i18n="report.attachments">Capturas adjuntas (máx. 5)</label>
-            <div class="attach-grid" id="rp-attachments"></div>
-            <div class="row-actions">
-              <button type="button" class="ghost" id="rp-add-file" data-i18n="report.add_image">+ Imagen del equipo</button>
-              <button type="button" class="ghost" id="rp-add-queue" data-i18n="report.add_from_queue">+ Desde la cola de capturas</button>
-              <input type="file" id="rp-file" accept="image/png,image/jpeg" multiple hidden />
-            </div>
-            <div class="queue-pick" id="rp-queue-pick" hidden></div>
-          </div>
           <label class="switch-row"><input type="checkbox" id="rp-sysinfo" checked /><span data-i18n="report.include_system">Incluir versión de Klipex y del sistema operativo</span></label>
         </div>
         <div class="report-actions">
           <button type="button" class="primary rp-send" data-client="gmail" data-i18n="report.send_gmail">Enviar con Gmail</button>
           <button type="button" class="rp-send" data-client="outlook" data-i18n="report.send_outlook">Enviar con Outlook</button>
           <button type="button" class="rp-send" data-client="default" data-i18n="report.send">Otra app de correo</button>
-          <span class="hint" data-i18n="report.how_it_works">Se abrirá tu programa de correo y la carpeta con las capturas para que las adjuntes.</span>
+          <span class="hint" data-i18n="report.how_it_works">Se abrirá el correo ya redactado; antes de enviarlo puedes editarlo y adjuntar capturas.</span>
         </div>
         <div class="status" id="rp-status" role="status"></div>
       </section>
