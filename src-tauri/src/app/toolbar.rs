@@ -72,13 +72,22 @@ fn place_toolbar(win: &WebviewWindow) {
 /// Corrige la posición para que la barra quede pegada al borde derecho de su monitor y dentro
 /// del área de trabajo. No hace nada si ya está en su sitio (evita bucles con `Moved`).
 fn snap_to_edge(win: &WebviewWindow, y: i32) {
+    // Minimizada u oculta, Windows la coloca en (-32000, -32000) y no deja moverla: intentarlo
+    // dispara otro `Moved` sin fin y congela toda la app (p. ej. al capturar con el editor de
+    // video abierto). En ese estado no se corrige nada.
+    if y <= -30000 || win.is_minimized().unwrap_or(false) || !win.is_visible().unwrap_or(true) {
+        return;
+    }
     let (Ok(size), Ok(Some(m))) = (win.outer_size(), win.current_monitor()) else { return };
     let wa = m.work_area();
     let x = wa.position.x + wa.size.width as i32 - size.width as i32;
     let y = y.clamp(wa.position.y, (wa.position.y + wa.size.height as i32 - size.height as i32).max(wa.position.y));
+    // El `Moved` que provoca nuestra propia corrección no vuelve a corregir.
+    static SNAPPING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
     if let Ok(pos) = win.outer_position() {
-        if pos.x != x || pos.y != y {
+        if (pos.x != x || pos.y != y) && !SNAPPING.swap(true, Ordering::AcqRel) {
             let _ = win.set_position(PhysicalPosition::new(x, y));
+            SNAPPING.store(false, Ordering::Release);
         }
     }
 }
