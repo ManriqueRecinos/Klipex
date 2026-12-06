@@ -10,7 +10,7 @@ use std::sync::OnceLock;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub const LANGUAGES: [&str; 4] = ["es", "en", "pt", "de"];
-const TOOL_IDS: [&str; 9] = ["select", "arrow", "line", "rect", "pen", "highlight", "text", "step", "blur"];
+const TOOL_IDS: [&str; 13] = ["select", "arrow", "line", "rect", "pen", "highlight", "text", "step", "blur", "vsnap", "vsplit", "vcut", "vdetach"];
 const MAX_SETTINGS_BYTES: u64 = 256 * 1024;
 pub const MAX_QUEUE_ITEMS: usize = 30;
 pub const GLOBAL_FIELDS: [&str; 4] = ["captureShortcut", "fullScreenShortcut", "videoScreenShortcut", "videoRegionShortcut"];
@@ -50,7 +50,7 @@ pub fn defaults() -> Value {
         "language": "es",
         "fontFamily": "Arial, Helvetica, sans-serif",
         "videoSettings": { "resolution": "1080p", "fps": 30, "bitrate": "medium", "audio": "none" },
-        "toolShortcuts": { "select": "V", "arrow": "1", "line": "L", "rect": "2", "pen": "3", "highlight": "H", "text": "4", "step": "5", "blur": "6" },
+        "toolShortcuts": { "select": "V", "arrow": "1", "line": "L", "rect": "2", "pen": "3", "highlight": "H", "text": "4", "step": "5", "blur": "6", "vsnap": "M", "vsplit": "S", "vcut": "X", "vdetach": "A" },
         "customColors": [
             { "name": "Info", "hex": "#3b82f6" }, { "name": "Secundario", "hex": "#93c5fd" },
             { "name": "Crítico", "hex": "#ef4444" }, { "name": "Alerta", "hex": "#eab308" },

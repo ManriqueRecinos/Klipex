@@ -39,9 +39,14 @@
     color: '#ef4444',
     layers: [],
     selectedId: null,
-    splits: [],            // cortes de la pista de video (segundos)
-    cuts: [],              // tramos quitados del video: { start, end }
-    videoSel: null,        // inicio del tramo de video seleccionado
+    srcDuration: 0,        // duración del archivo de video
+    // Clips de la pista de video: tramo del archivo [src0, src1) colocado en `start` de la
+    // línea de tiempo. Se cortan, se mueven libremente y se pueden quitar (cut).
+    vclips: [],
+    videoSel: null,        // id del clip de video seleccionado
+    playing: false,
+    clockBase: 0,          // tiempo de la línea al empezar a reproducir
+    clockStart: 0,         // performance.now() al empezar a reproducir
     hidden: new Set(),
     assets: new Map()      // id → { id, kind, name, url, img?, duration?, peaks? }
   };
@@ -53,28 +58,34 @@
   const selected = () => state.layers.find((l) => l.id === state.selectedId) || null;
   const quantize = (sec, free) => (free ? T.ms(sec) : T.snapToFrame(sec, state.fps));
   const fmt = (sec) => T.format(sec, state.mode, state.fps);
-  /** Tramo quitado que contiene `sec`, o null. */
-  const cutAt = (sec) => state.cuts.find((c) => sec >= c.start - 1e-4 && sec < c.end - 1e-4) || null;
-  /** Tramos de la pista de video entre cortes, marcando los quitados. */
-  function videoSegments() {
-    const pts = [0, ...state.splits.filter((p) => p > 0 && p < state.duration).sort((a, b) => a - b), state.duration];
-    return pts.slice(1).map((end, i) => {
-      const start = pts[i];
-      return { start, end, cut: state.cuts.some((c) => Math.abs(c.start - start) < 1e-4 && Math.abs(c.end - end) < 1e-4) };
-    });
+  const vEnd = (c) => T.ms(c.start + (c.src1 - c.src0));
+  /** Clip de video que se ve en `sec` (el último de la lista gana si se solapan), o null. */
+  const vclipAt = (sec) => [...state.vclips].reverse().find((c) => !c.cut && sec >= c.start - 1e-4 && sec < vEnd(c) - 1e-4) || null;
+  const mediaAt = (c, sec) => c.src0 + (sec - c.start);
+  /**
+   * Duración del proyecto: hasta donde llega el último clip o capa. El área de trabajo
+   * que llegaba al final la sigue al crecer o encoger.
+   */
+  function updateDuration() {
+    const old = state.duration;
+    const ends = [...state.vclips.filter((c) => !c.cut).map(vEnd), ...state.layers.map((l) => l.end)];
+    state.duration = T.ms(Math.max(minLen(), ...ends));
+    if (Math.abs(state.workOut - old) < 1e-3 || state.workOut > state.duration) state.workOut = state.duration;
+    if (state.workIn >= state.workOut - minLen()) state.workIn = 0;
   }
+  /** Espacio para arrastrar más allá del final: crece con el proyecto (la mitad, mínimo 10 s). */
+  const limit = () => T.ms(state.duration + Math.max(10, state.duration * 0.5));
 
   // ---------------------------------------------------------------- historial
   const undoStack = [];
   let redoStack = [];
-  const snapshot = () => JSON.stringify({ layers: state.layers, workIn: state.workIn, workOut: state.workOut, splits: state.splits, cuts: state.cuts, videoAudio: state.videoAudio });
+  const snapshot = () => JSON.stringify({ layers: state.layers, workIn: state.workIn, workOut: state.workOut, vclips: state.vclips, videoAudio: state.videoAudio });
   function restore(json) {
     const data = JSON.parse(json);
     state.layers = data.layers;
     state.workIn = data.workIn;
     state.workOut = data.workOut;
-    state.splits = data.splits || [];
-    state.cuts = data.cuts || [];
+    state.vclips = data.vclips || state.vclips;
     if (typeof data.videoAudio === 'boolean') { state.videoAudio = data.videoAudio; updateMuteButton(); }
     state.videoSel = null;
     if (!selected()) state.selectedId = null;
@@ -125,7 +136,9 @@
   function init() {
     if (state.ready) return;
     state.ready = true;
-    state.duration = T.ms(Number.isFinite(video.duration) ? video.duration : 10);
+    state.srcDuration = T.ms(Number.isFinite(video.duration) ? video.duration : 10);
+    state.duration = state.srcDuration;
+    state.vclips = [{ id: uid(), src0: 0, src1: state.srcDuration, start: 0 }];
     state.workIn = 0;
     state.workOut = state.duration;
     overlay.width = video.videoWidth || 1280;
@@ -137,25 +150,43 @@
   }
 
   // ---------------------------------------------------------------- tiempo y transporte
-  let mediaTime = 0;
-  const hasRVFC = 'requestVideoFrameCallback' in HTMLVideoElement.prototype;
-  if (hasRVFC) {
-    const onFrame = (_now, meta) => {
-      mediaTime = meta.mediaTime;
-      video.requestVideoFrameCallback(onFrame);
-    };
-    video.requestVideoFrameCallback(onFrame);
+  // La línea de tiempo tiene su propio reloj: el video solo se muestra donde hay un clip,
+  // y en los huecos se ve negro. El elemento <video> se lleva al tiempo del clip.
+  const isPlaying = () => state.playing;
+  const now = () => (state.playing ? T.ms(state.clockBase + (performance.now() - state.clockStart) / 1000) : state.playhead);
+
+  /** Lleva el <video> al fotograma de la línea en `sec`; sin clip, lo oculta y lo pausa. */
+  function showVideoAt(sec, playing) {
+    const c = vclipAt(sec);
+    video.style.visibility = c ? 'visible' : 'hidden';
+    if (!c) {
+      if (!video.paused) video.pause();
+      return;
+    }
+    const want = mediaAt(c, sec);
+    if (!playing) {
+      if (!video.paused) video.pause();
+      // Medio milisegundo dentro del fotograma para que el decodificador muestre el correcto.
+      if (Math.abs(video.currentTime - (want + 0.0005)) > 0.0002) video.currentTime = Math.min(state.srcDuration, want + 0.0005);
+      return;
+    }
+    if (video.paused || video.ended) {
+      video.currentTime = want;
+      video.play().catch(() => {});
+    } else if (Math.abs(video.currentTime - want) > 0.2) {
+      video.currentTime = want;
+    }
   }
-  const isPlaying = () => !video.paused && !video.ended;
-  const now = () => (isPlaying() ? T.ms(hasRVFC ? Math.max(mediaTime, 0) : video.currentTime) : state.playhead);
 
   function seek(sec, { free = false } = {}) {
     const target = T.clamp(quantize(sec, free), 0, state.duration);
     state.playhead = target;
-    mediaTime = target;
-    // Medio milisegundo dentro del fotograma para que el decodificador muestre el correcto.
-    video.currentTime = Math.min(state.duration, target + 0.0005);
-    syncAudio(target, false);
+    if (state.playing) {
+      state.clockBase = target;
+      state.clockStart = performance.now();
+    }
+    showVideoAt(target, state.playing);
+    syncAudio(target, state.playing);
     renderPlayhead();
   }
   function stepFrames(n) {
@@ -164,22 +195,22 @@
     seek(T.frameToTime(frame, state.fps));
   }
   function play() {
-    if (!state.ready) return;
+    if (!state.ready || state.playing) return;
     const start = now();
     if (start >= state.workOut - 1e-3 || start < state.workIn - 1e-3) seek(state.workIn);
-    const gap = cutAt(now());
-    if (gap) {
-      if (gap.end >= state.workOut - 1e-3) return;
-      seek(gap.end);
-    }
     video.muted = !state.videoAudio;
-    video.play().catch(() => {});
+    state.clockBase = state.playhead;
+    state.clockStart = performance.now();
+    state.playing = true;
+    showVideoAt(state.playhead, true);
     updatePlayButton();
   }
   function pause() {
-    if (!isPlaying()) return;
+    if (!state.playing) return;
+    state.playhead = now();
+    state.playing = false;
     video.pause();
-    state.playhead = T.ms(video.currentTime);
+    showVideoAt(state.playhead, false);
     syncAudio(state.playhead, false);
     updatePlayButton();
   }
@@ -187,19 +218,6 @@
   function updatePlayButton() {
     $('btn-play').textContent = isPlaying() ? '❚❚' : '▶';
   }
-  // Si la reproducción se detuvo sola (fin del video, ventana en segundo plano), el cabezal
-  // toma la posición real; si fue un salto nuestro, se respeta el tiempo exacto ya fijado.
-  const syncFromVideo = () => {
-    if (Math.abs(video.currentTime - (state.playhead + 0.0005)) > 0.002) {
-      state.playhead = T.ms(T.clamp(video.currentTime, 0, state.duration));
-      if (state.ready) renderPlayhead();
-    }
-    updatePlayButton();
-  };
-  video.addEventListener('pause', syncFromVideo);
-  video.addEventListener('ended', syncFromVideo);
-  video.addEventListener('play', updatePlayButton);
-
   $('btn-play').addEventListener('click', togglePlay);
   $('btn-start').addEventListener('click', () => { pause(); seek(state.workIn > 0 && now() > state.workIn ? state.workIn : 0); });
   $('btn-end').addEventListener('click', () => { pause(); seek(state.workOut < state.duration && now() < state.workOut ? state.workOut : state.duration); });
@@ -258,20 +276,16 @@
   function frameLoop() {
     if (isPlaying()) {
       const cur = now();
-      const gap = cutAt(cur);
-      if (gap && gap.end < state.workOut - 1e-3) {
-        // Tramo quitado: se salta al final del corte.
-        seek(gap.end);
-      } else if ((gap || cur >= state.workOut - 0.5 / state.fps) && state.workOut - state.workIn > minLen()) {
-        if (state.loop) {
+      if (cur >= state.workOut - 0.5 / state.fps) {
+        if (state.loop && state.workOut - state.workIn > minLen()) {
           seek(state.workIn);
-          video.play().catch(() => {});
         } else {
-          video.pause();
+          pause();
           seek(state.workOut);
         }
       } else {
         state.playhead = cur;
+        showVideoAt(cur, true);
         syncAudio(cur, true);
         renderPlayhead(true);
       }
@@ -491,7 +505,7 @@
       const k = scaleK();
       const b = bounds(sel);
       octx.save();
-      octx.strokeStyle = '#3b9eff';
+      octx.strokeStyle = '#3499cb';
       octx.lineWidth = Math.max(1, 1.5 * k);
       octx.setLineDash([6 * k, 4 * k]);
       octx.strokeRect(b.x - 4 * k, b.y - 4 * k, b.w + 8 * k, b.h + 8 * k);
@@ -506,7 +520,9 @@
   }
 
   // ---------------------------------------------------------------- herramientas sobre el visor
-  let toolShortcuts = { select: 'V', arrow: '1', line: 'L', rect: '2', text: '4', step: '5', blur: '6', highlight: 'H' };
+  let toolShortcuts = { select: 'V', arrow: '1', line: 'L', rect: '2', text: '4', step: '5', blur: '6', highlight: 'H', vsnap: 'M', vsplit: 'S', vcut: 'X', vdetach: 'A' };
+  // Acciones de la línea de tiempo con atajo configurable (Configuración → Video).
+  const TIMELINE_ACTIONS = { vsnap: 'btn-snap', vsplit: 'btn-split', vcut: 'btn-cut-segment', vdetach: 'btn-detach-audio' };
   const TOOL_ALIAS = { highlight: 'frame' };
   function setTool(tool) {
     state.tool = tool;
@@ -523,6 +539,11 @@
       const base = t(btn.dataset.i18nTitle);
       btn.title = sc ? `${base} (${sc})` : base;
     });
+    Object.entries(TIMELINE_ACTIONS).forEach(([action, id]) => {
+      const btn = $(id);
+      const base = t(btn.dataset.i18nTitle);
+      btn.title = toolShortcuts[action] ? `${base} (${toolShortcuts[action]})` : base;
+    });
   }
   $('layer-color').addEventListener('input', (e) => {
     state.color = e.target.value;
@@ -533,8 +554,8 @@
     return { x: ((e.clientX - r.left) / r.width) * overlay.width, y: ((e.clientY - r.top) / r.height) * overlay.height };
   }
   function defaultRange() {
-    const start = T.clamp(quantize(now()), 0, Math.max(0, state.duration - minLen()));
-    const end = T.clamp(quantize(start + 3), start + minLen(), state.duration);
+    const start = T.clamp(quantize(now()), 0, Math.max(0, limit() - minLen()));
+    const end = T.clamp(quantize(start + 3), start + minLen(), limit());
     return { start, end };
   }
   function addLayer(layer, { select = true } = {}) {
@@ -758,7 +779,7 @@
 
   function insertAsset(asset, at) {
     if (!state.ready) return;
-    const start = T.clamp(quantize(at), 0, Math.max(0, state.duration - minLen()));
+    const start = T.clamp(quantize(at), 0, Math.max(0, limit() - minLen()));
     if (asset.kind === 'image') {
       const iw = asset.img.naturalWidth || 400;
       const ih = asset.img.naturalHeight || 300;
@@ -768,14 +789,14 @@
       const y = (overlay.height - h) / 2;
       addLayer({
         id: uid(), type: 'image', assetId: asset.id, name: asset.name, start,
-        end: T.clamp(quantize(start + 4), start + minLen(), state.duration),
+        end: T.clamp(quantize(start + 4), start + minLen(), limit()),
         color: '#7c5cff', aspect: iw / ih, coords: { x1: x, y1: y, x2: x + w, y2: y + h }
       });
     } else {
       const len = asset.duration || 5;
       addLayer({
         id: uid(), type: 'audio', assetId: asset.id, name: asset.name, start, offset: 0, volume: 1,
-        end: T.clamp(T.ms(start + len), start + minLen(), state.duration), color: '#2f8f62'
+        end: T.clamp(T.ms(start + len), start + minLen(), limit()), color: '#2f8f62'
       });
     }
   }
@@ -865,14 +886,14 @@
     if (!state.ready) return;
     const left = scroll.scrollLeft;
     const t0 = Math.max(0, (left - PAD) / state.pps);
-    const t1 = Math.min(state.duration, (left + w - PAD) / state.pps);
+    const t1 = Math.min(limit(), (left + w - PAD) / state.pps);
     const { major, minor } = T.rulerSteps(state.pps, state.fps);
     // Área de trabajo.
     const wx1 = xOf(state.workIn) - left;
     const wx2 = xOf(state.workOut) - left;
-    rctx.fillStyle = 'rgba(59,158,255,0.16)';
+    rctx.fillStyle = 'rgba(52,153,203,0.16)';
     rctx.fillRect(wx1, 0, wx2 - wx1, 30);
-    rctx.fillStyle = '#3b9eff';
+    rctx.fillStyle = '#3499cb';
     rctx.fillRect(wx1, 0, wx2 - wx1, 3);
     [[wx1, 1], [wx2, -1]].forEach(([x, dir]) => {
       rctx.beginPath();
@@ -887,8 +908,8 @@
     const endX = xOf(state.duration) - left;
     if (endX < w) rctx.fillRect(endX, 0, w - endX, 30);
     // Marcas.
-    rctx.strokeStyle = '#4a5b70';
-    rctx.fillStyle = '#9fb0c4';
+    rctx.strokeStyle = '#4a505a';
+    rctx.fillStyle = '#9aa0a9';
     rctx.font = '10px Consolas, "Cascadia Mono", monospace';
     rctx.textBaseline = 'top';
     rctx.beginPath();
@@ -940,7 +961,7 @@
 
   function renderTimeline() {
     if (!state.ready) return;
-    const width = Math.max(scroll.clientWidth, xOf(state.duration) + PAD + 40);
+    const width = Math.max(scroll.clientWidth, xOf(limit()) + PAD + 40);
     content.style.width = `${width}px`;
     const { major } = T.rulerSteps(state.pps, state.fps);
     lanes.style.setProperty('--grid', `${Math.max(8, major * state.pps)}px`);
@@ -961,27 +982,23 @@
       if (!l) {
         kind.textContent = KIND_ICON.video;
         label.textContent = t('videoEditor.video_track');
-        // Un clip por tramo entre cortes; los tramos quitados se ven rayados y no se reproducen.
-        videoSegments().forEach((seg) => {
+        // Un clip por tramo: se arrastra para moverlo a cualquier tiempo y sus bordes recortan.
+        // Los quitados se ven rayados y no se reproducen.
+        state.vclips.forEach((c) => {
           const clip = document.createElement('div');
-          const isSel = state.videoSel !== null && Math.abs(state.videoSel - seg.start) < 1e-4;
-          clip.className = `clip video${seg.cut ? ' cut' : ''}${isSel ? ' selected' : ''}`;
-          clip.style.left = `${xOf(seg.start)}px`;
-          clip.style.width = `${Math.max(3, (seg.end - seg.start) * state.pps)}px`;
-          clip.title = `${fmt(seg.start)} → ${fmt(seg.end)}${seg.cut ? `\n${t('videoEditor.segment_removed')}` : ''}`;
+          const isSel = state.videoSel === c.id;
+          clip.className = `clip video${c.cut ? ' cut' : ''}${isSel ? ' selected' : ''}`;
+          positionVClip(clip, c);
+          clip.title = `${fmt(c.start)} → ${fmt(vEnd(c))}${c.cut ? `\n${t('videoEditor.segment_removed')}` : ''}`;
           const name = document.createElement('span');
           name.className = 'clip-label';
-          name.textContent = seg.cut ? t('videoEditor.segment_removed') : `${t('videoEditor.video_track')} · ${T.formatClock(seg.end - seg.start)}`;
-          clip.appendChild(name);
-          clip.addEventListener('mousedown', (e) => {
-            if (e.button !== 0) return;
-            e.stopPropagation();
-            pause();
-            state.selectedId = null;
-            state.videoSel = seg.start;
-            seek(timeOfClientX(e.clientX), { free: e.altKey });
-            renderAll();
-          });
+          name.textContent = c.cut ? t('videoEditor.segment_removed') : `${t('videoEditor.video_track')} · ${T.formatClock(c.src1 - c.src0)}`;
+          const tl = document.createElement('div');
+          tl.className = 'trim l';
+          const tr = document.createElement('div');
+          tr.className = 'trim r';
+          clip.append(tl, name, tr);
+          clip.addEventListener('mousedown', (e) => startVideoDrag(e, c, e.target === tl ? 'l' : e.target === tr ? 'r' : 'move'));
           lane.appendChild(clip);
         });
         [[0, state.workIn], [state.workOut, state.duration]].forEach(([a, b]) => {
@@ -1053,6 +1070,70 @@
     clip.style.left = `${xOf(l.start)}px`;
     clip.style.width = `${Math.max(3, (l.end - l.start) * state.pps)}px`;
   }
+  function positionVClip(clip, c) {
+    clip.style.left = `${xOf(c.start)}px`;
+    clip.style.width = `${Math.max(3, (c.src1 - c.src0) * state.pps)}px`;
+  }
+  /** Arrastre de un clip de video: mover a cualquier tiempo, o recortar sus bordes. */
+  function startVideoDrag(e, c, mode) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    pause();
+    state.selectedId = null;
+    state.videoSel = c.id;
+    const clipEl = e.currentTarget;
+    document.querySelectorAll('.clip.selected').forEach((x) => x.classList.remove('selected'));
+    clipEl.classList.add('selected', 'dragging');
+    const before = snapshot();
+    const origin = { start: c.start, src0: c.src0, src1: c.src1, x: e.clientX };
+    let moved = false;
+    const onMove = (mv) => {
+      if (!moved && Math.abs(mv.clientX - origin.x) <= 2) return;
+      moved = true;
+      const dt = (mv.clientX - origin.x) / state.pps;
+      const len = origin.src1 - origin.src0;
+      let snappedAt = null;
+      if (mode === 'move') {
+        const a = snapTime(origin.start + dt, mv, c.id);
+        const b = snapTime(origin.start + len + dt, mv, c.id);
+        const useEnd = b.snapped && (!a.snapped || Math.abs(b.time - (origin.start + len + dt)) < Math.abs(a.time - (origin.start + dt)));
+        c.start = T.ms(T.clamp(useEnd ? b.time - len : a.time, 0, limit() - len));
+        if (a.snapped || b.snapped) snappedAt = useEnd ? vEnd(c) : c.start;
+      } else if (mode === 'l') {
+        // El borde izquierdo no puede ir antes del inicio del archivo ni antes del tiempo 0.
+        const s = snapTime(origin.start + dt, mv, c.id);
+        const lowest = Math.max(0, origin.start - origin.src0);
+        const start = T.clamp(s.time, lowest, origin.start + len - minLen());
+        c.start = T.ms(start);
+        c.src0 = T.ms(origin.src0 + (start - origin.start));
+        if (s.snapped) snappedAt = c.start;
+      } else {
+        const s = snapTime(origin.start + len + dt, mv, c.id);
+        const end = T.clamp(s.time, origin.start + minLen(), origin.start + (state.srcDuration - origin.src0));
+        c.src1 = T.ms(origin.src0 + (end - origin.start));
+        if (s.snapped) snappedAt = vEnd(c);
+      }
+      showSnap(snappedAt, snappedAt !== null);
+      positionVClip(clipEl, c);
+    };
+    const onUp = () => {
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+      showSnap(0, false);
+      if (moved) {
+        undoStack.push(before);
+        redoStack = [];
+        updateHistoryButtons();
+      } else {
+        seek(timeOfClientX(e.clientX), { free: e.altKey });
+      }
+      renderAll();
+      showVideoAt(now(), false);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  }
   function shade(hex) {
     const n = parseInt(String(hex).replace('#', ''), 16);
     if (Number.isNaN(n)) return hex;
@@ -1080,7 +1161,7 @@
 
   // Imán: cabezal, área de trabajo, inicio/fin y bordes de otras capas.
   function snapTargets(excludeId) {
-    const list = [{ time: 0 }, { time: state.duration }, { time: now() }, { time: state.workIn }, { time: state.workOut }, ...state.splits.map((time) => ({ time }))];
+    const list = [{ time: 0 }, { time: state.duration }, { time: now() }, { time: state.workIn }, { time: state.workOut }, ...state.vclips.flatMap((c) => (c.id === excludeId ? [] : [{ time: c.start }, { time: vEnd(c) }]))];
     state.layers.forEach((l) => {
       if (l.id !== excludeId) list.push({ time: l.start }, { time: l.end });
     });
@@ -1129,7 +1210,7 @@
         const b = snapTime(origin.end + dt, mv, l.id);
         const useEnd = b.snapped && (!a.snapped || Math.abs(b.time - (origin.end + dt)) < Math.abs(a.time - (origin.start + dt)));
         let start = useEnd ? b.time - len : a.time;
-        start = T.clamp(start, 0, state.duration - len);
+        start = T.clamp(start, 0, limit() - len);
         l.start = T.ms(start);
         l.end = T.ms(start + len);
         if (a.snapped || b.snapped) snappedAt = useEnd ? l.end : l.start;
@@ -1142,7 +1223,7 @@
         if (s.snapped) snappedAt = l.start;
       } else {
         const s = snapTime(origin.end + dt, mv, l.id);
-        let highest = state.duration;
+        let highest = limit();
         if (asset && asset.duration) highest = Math.min(highest, l.start + asset.duration - (l.offset || 0));
         l.end = T.ms(T.clamp(s.time, l.start + minLen(), highest));
         if (s.snapped) snappedAt = l.end;
@@ -1224,7 +1305,7 @@
     if (!l) return;
     pushHistory();
     fn(l);
-    const r = T.clampRange(l.start, l.end, state.duration, minLen());
+    const r = T.clampRange(l.start, l.end, limit(), minLen());
     l.start = r.start;
     l.end = r.end;
     renderAll();
@@ -1315,32 +1396,38 @@
     $('ly-volume').value = String(l.volume ?? 1);
   }
 
-  /** Quita el tramo de video seleccionado, o lo restaura si ya estaba quitado. */
+  /** Quita el clip de video seleccionado (queda un hueco negro), o lo restaura. */
   function toggleVideoSegment() {
-    const seg = videoSegments().find((s) => state.videoSel !== null && Math.abs(s.start - state.videoSel) < 1e-4);
-    if (!seg) {
+    const c = state.vclips.find((x) => x.id === state.videoSel);
+    if (!c) {
       setStatus(t('videoEditor.segment_hint'));
       return;
     }
-    if (!seg.cut && videoSegments().filter((s) => !s.cut).length <= 1) return; // siempre queda video
     pushHistory();
-    if (seg.cut) state.cuts = state.cuts.filter((c) => !(Math.abs(c.start - seg.start) < 1e-4 && Math.abs(c.end - seg.end) < 1e-4));
-    else state.cuts.push({ start: seg.start, end: seg.end });
+    c.cut = !c.cut;
     renderAll();
+    showVideoAt(now(), false);
   }
-  /** Corta la pista de video en el cabezal. */
+  /** Corta en el cabezal el clip de video que está debajo. */
   function splitVideo() {
     const at = quantize(now());
-    if (at <= minLen() / 2 || at >= state.duration - minLen() / 2 || cutAt(at) || state.splits.some((p) => Math.abs(p - at) < 1e-4)) {
+    const c = vclipAt(at);
+    if (!c || at <= c.start + minLen() / 2 || at >= vEnd(c) - minLen() / 2) {
       setStatus(t('videoEditor.split_hint'));
       return;
     }
     pushHistory();
-    state.splits.push(at);
-    state.videoSel = at;
+    const cutSrc = T.ms(mediaAt(c, at));
+    const second = { id: uid(), src0: cutSrc, src1: c.src1, start: at };
+    c.src1 = cutSrc;
+    state.vclips.splice(state.vclips.indexOf(c) + 1, 0, second);
+    state.videoSel = second.id;
     renderAll();
   }
-  /** Pasa el audio del video a una pista aparte que se puede cortar, mover y silenciar. */
+  /**
+   * Pasa el audio del video a pistas aparte (una por clip, en su mismo sitio) que se pueden
+   * cortar, mover y silenciar con independencia del video.
+   */
   function detachAudio() {
     if (!state.ready) return;
     if (!state.videoAudio) {
@@ -1348,13 +1435,15 @@
       return;
     }
     pushHistory();
-    const asset = { id: uid(), kind: 'audio', name: t('videoEditor.video_audio_name'), url: video.src, duration: state.duration, peaks: null };
+    const asset = { id: uid(), kind: 'audio', name: t('videoEditor.video_audio_name'), url: video.src, duration: state.srcDuration, peaks: null };
     state.assets.set(asset.id, asset);
-    const layer = { id: uid(), type: 'audio', assetId: asset.id, name: asset.name, start: 0, offset: 0, volume: 1, end: state.duration, color: '#2f8f62' };
-    state.layers.push(layer);
+    const made = state.vclips.filter((c) => !c.cut).map((c) => ({
+      id: uid(), type: 'audio', assetId: asset.id, name: asset.name, start: c.start, offset: c.src0, volume: 1, end: vEnd(c), color: '#2f8f62'
+    }));
+    state.layers.push(...made);
     state.videoAudio = false;
     updateMuteButton();
-    state.selectedId = layer.id;
+    state.selectedId = made.length ? made[0].id : null;
     state.videoSel = null;
     renderAll();
     setStatus(t('videoEditor.audio_detached'));
@@ -1376,7 +1465,7 @@
     const len = l.end - l.start;
     const copy = JSON.parse(JSON.stringify(l));
     copy.id = uid();
-    copy.start = T.ms(Math.min(l.end, state.duration - len));
+    copy.start = T.ms(Math.min(l.end, limit() - len));
     copy.end = T.ms(copy.start + len);
     if (copy.type === 'step') {
       const used = new Set(state.layers.filter((x) => x.type === 'step').map((x) => x.stepNum));
@@ -1443,7 +1532,8 @@
       } else setWorkPoint(key === 'i' ? 'in' : 'out');
       return;
     }
-    if (key === 's') { e.preventDefault(); splitSelected(); }
+    const action = Object.keys(TIMELINE_ACTIONS).find((a) => String(toolShortcuts[a] || '').toLowerCase() === key);
+    if (action) { e.preventDefault(); $(TIMELINE_ACTIONS[action]).click(); }
   });
 
   // ---------------------------------------------------------------- redimensionar la línea de tiempo
@@ -1570,61 +1660,69 @@
       if (recorder.state !== 'inactive') recorder.stop();
     }
 
-    // Si el área de trabajo empieza dentro de un tramo quitado, se arranca tras el corte.
-    let startAt = from;
-    for (let g = cutAt(startAt); g; g = cutAt(startAt)) startAt = g.end;
-    if (startAt >= to - 1e-3) throw new Error('empty');
-    src.currentTime = startAt + 0.0005;
-    await new Promise((r) => { src.onseeked = r; });
-    let jumping = false;
-    // Tramo quitado: se pausa la grabación, se salta al final del corte y se sigue.
-    const jumpOver = (gap) => {
-      jumping = true;
-      recorder.pause();
+    // Reloj propio de la línea de tiempo: avanza en tiempo real salvo mientras el video
+    // busca otro punto (entonces la grabación se pausa). Los huecos sin clip salen en negro.
+    let time = from;
+    let last = performance.now();
+    let seeking = false;
+    let currentClip = null;
+    const drawAt = (at, withVideo) => {
+      ectx.fillStyle = '#000';
+      ectx.fillRect(0, 0, canvas.width, canvas.height);
+      if (withVideo) ectx.drawImage(src, 0, 0, canvas.width, canvas.height);
+      state.layers.forEach((l) => { if (layerVisibleAt(l, at)) drawLayer(ectx, l); });
+      const pct = Math.round(T.clamp((at - from) / Math.max(0.001, to - from), 0, 1) * 100);
+      $('export-bar-fill').style.width = `${pct}%`;
+      $('export-pct').textContent = `${pct}%`;
+    };
+    const seekSrc = (at) => {
+      seeking = true;
+      if (recorder.state === 'recording') recorder.pause();
       src.pause();
       syncAudio(0, false, exportPool);
       src.addEventListener('seeked', () => {
         if (done) return;
-        drawAt(gap.end);
-        recorder.resume();
-        src.play().catch(() => {}).finally(() => { jumping = false; });
+        src.play().catch(() => {}).finally(() => {
+          seeking = false;
+          last = performance.now();
+          if (!done && recorder.state === 'paused') recorder.resume();
+        });
       }, { once: true });
-      src.currentTime = gap.end + 0.0005;
+      src.currentTime = Math.min(state.srcDuration, at + 0.0005);
     };
-    const drawAt = (time) => {
-      ectx.drawImage(src, 0, 0, canvas.width, canvas.height);
-      state.layers.forEach((l) => { if (layerVisibleAt(l, time)) drawLayer(ectx, l); });
-      const pct = Math.round(T.clamp((time - from) / Math.max(0.001, to - from), 0, 1) * 100);
-      $('export-bar-fill').style.width = `${pct}%`;
-      $('export-pct').textContent = `${pct}%`;
-    };
-    drawAt(startAt);
+    drawAt(from, false);
     recorder.start(250);
-    await src.play();
 
-    const tick = (time) => {
-      if (done || jumping) return;
-      const gap = cutAt(time);
-      if (gap && gap.end < to - 1e-3) {
-        jumpOver(gap);
-        return;
-      }
-      if (gap || time >= to - 0.5 / state.fps || src.ended) {
-        drawAt(Math.min(time, to));
+    const tick = () => {
+      if (done) return;
+      const p = performance.now();
+      if (!seeking) time += (p - last) / 1000;
+      last = p;
+      if (time >= to - 0.5 / state.fps) {
+        drawAt(Math.min(time, to), Boolean(currentClip));
         stop();
         return;
       }
-      syncAudio(time, true, exportPool);
-      drawAt(time);
+      if (!seeking) {
+        const c = vclipAt(time);
+        if (c) {
+          const want = mediaAt(c, time);
+          if (c !== currentClip || src.paused || Math.abs(src.currentTime - want) > 0.3) {
+            currentClip = c;
+            seekSrc(want);
+          }
+        } else {
+          currentClip = null;
+          if (!src.paused) src.pause();
+        }
+        if (!seeking) {
+          syncAudio(time, true, exportPool);
+          drawAt(time, Boolean(currentClip));
+        }
+      }
+      requestAnimationFrame(tick);
     };
-    if ('requestVideoFrameCallback' in src) {
-      const onFrame = (_n, meta) => { tick(meta.mediaTime); if (!done) src.requestVideoFrameCallback(onFrame); };
-      src.requestVideoFrameCallback(onFrame);
-    } else {
-      const loop = () => { tick(src.currentTime); if (!done) requestAnimationFrame(loop); };
-      requestAnimationFrame(loop);
-    }
-    src.addEventListener('ended', () => { if (!jumping) stop(); });
+    requestAnimationFrame(tick);
 
     await stopped;
     if (actx) actx.close();
@@ -1645,6 +1743,7 @@
 
   // ---------------------------------------------------------------- render general e idioma
   function renderAll() {
+    if (state.ready) updateDuration();
     renderTimeline();
     renderInspector();
     renderMediaBin();
@@ -1674,4 +1773,6 @@
   setTool('select');
   updateHistoryButtons();
   updateToolTitles();
+  // i18n traduce los títulos al cargar el DOM y borraría el atajo: se vuelve a poner después.
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', updateToolTitles);
 })();

@@ -7,7 +7,7 @@ const SC = window.KlipexShortcuts;
 const t = (key, params) => I18n.t(key, params);
 const $ = (id) => document.getElementById(id);
 
-const TOOL_IDS = ['select', 'arrow', 'line', 'rect', 'pen', 'highlight', 'text', 'step', 'blur'];
+const TOOL_IDS = ['select', 'arrow', 'line', 'rect', 'pen', 'highlight', 'text', 'step', 'blur', 'vsnap', 'vsplit', 'vcut', 'vdetach'];
 const MAX_COLORS = 12;
 const MAX_ATTACHMENTS = 5;
 

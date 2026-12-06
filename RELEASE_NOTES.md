@@ -7,8 +7,13 @@
 
 ### Editor de video
 - Mismos colores grises que el resto de la aplicación.
-- **Cortar el video**: con el cabezal en el punto deseado pulsa **S** (o ✂) para dividir la pista de video; selecciona un tramo y pulsa **Supr** (o ⌫) para quitarlo. Los tramos quitados se ven rayados, se saltan al reproducir y no se exportan. Volver a pulsar **Supr** lo restaura.
-- **Separar el audio**: el botón **Separar audio** pasa el sonido del video a su propia pista, que puedes dividir con **S**, borrar por partes, mover o bajar de volumen.
+- **Cortar el video**: pulsa **S** (o ✂) para dividir el video en el cabezal. Cada tramo se **arrastra libremente a cualquier tiempo** y sus bordes se recortan; la línea de tiempo crece según lo vayas moviendo. Los huecos sin video se ven en negro.
+- **Quitar o restaurar un tramo**: selecciona un tramo y pulsa **X** o **Supr** (o ⌫). Se ve rayado y no se reproduce ni se exporta; vuelve a pulsar para restaurarlo.
+- **Separar el audio** (**A** o el icono): el sonido del video pasa a pistas propias que puedes dividir, mover, borrar por partes o bajar de volumen.
+- **Atajos configurables** para el imán (**M**), dividir (**S**), quitar tramo (**X**) y separar audio (**A**), en Configuración → Video.
+
+### Página web
+- Nueva página de descarga con los colores de la app, el instalador y la versión portable de Windows a un clic y la explicación del aviso de SmartScreen.
 
 ## Versión `1.0.0` (2026-12-06)
 

@@ -2,385 +2,288 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Klipex | Captura, edita y pega</title>
-  <meta name="description" content="Descarga el instalador oficial de Klipex para Windows, macOS y Linux. Capturas de pantalla instantáneas en segundo plano con anotaciones vectoriales." />
-  <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Klipex — Capturas, anotaciones y video para Windows</title>
+  <meta name="description" content="Klipex: app de escritorio gratis y open source para capturar, anotar y grabar la pantalla en Windows. Sin anuncios y sin cuentas." />
+  <meta property="og:title" content="Klipex — Captura, edita y pega" />
+  <meta property="og:description" content="Capturas, anotaciones y grabación de pantalla para Windows. 100% gratis, open source, sin anuncios." />
+  <meta property="og:image" content="https://manriquerecinos.github.io/Klipex/logo.png" />
+  <meta property="og:url" content="https://manriquerecinos.github.io/Klipex/" />
+  <meta name="theme-color" content="#1a1d23" />
+  <link rel="icon" type="image/png" href="./favicon.png" />
   <style>
     :root {
-      --shades-900: #d9eaf2;
-      --shades-800: #b2d5e6;
-      --shades-700: #89c0dc;
-      --shades-600: #5facd3;
-      --shades-500: #3499cb;
-      --shades-400: #277ba5;
-      --shades-300: #1c5d7d;
-      --shades-200: #113e55;
-      --shades-100: #081f2b;
-      --bg-deep: #05151d;
+      --bg: #121418;
+      --surface: #1a1d23;
+      --surface-2: #22262d;
+      --line: #2a2f37;
+      --line-2: #3a404a;
+      --text: #e5e7eb;
+      --muted: #9aa0a9;
+      --accent: #3499cb;
+      --accent-2: #277ba5;
+      --accent-soft: rgba(52, 153, 203, 0.14);
+      --radius: 14px;
+      --font: 'Segoe UI Variable', 'Segoe UI', system-ui, -apple-system, Roboto, sans-serif;
     }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body { background: var(--bg); color: var(--text); font: 16px/1.6 var(--font); -webkit-font-smoothing: antialiased; }
+    a { color: inherit; text-decoration: none; }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+    kbd { font: 600 .82em/1 Consolas, 'Cascadia Mono', monospace; padding: 3px 7px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--line-2); border-bottom-width: 2px; color: var(--text); }
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-    }
+    /* Navegación */
+    nav { position: sticky; top: 0; z-index: 10; background: rgba(18, 20, 24, .82); backdrop-filter: blur(12px); border-bottom: 1px solid var(--line); }
+    nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; letter-spacing: .2px; }
+    .brand img { width: 30px; height: 30px; border-radius: 8px; }
+    .nav-links { display: flex; align-items: center; gap: 22px; font-size: 14px; color: var(--muted); }
+    .nav-links a:hover { color: var(--text); }
+    .gh { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 9px; border: 1px solid var(--line-2); color: var(--text); }
+    .gh:hover { border-color: var(--accent); }
+    .gh svg { width: 16px; height: 16px; fill: currentColor; }
 
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-      background:
-        radial-gradient(circle at 50% 0%, rgba(52, 153, 203, 0.2), transparent 52%),
-        var(--bg-deep);
-      color: var(--shades-900);
-      line-height: 1.6;
-      min-height: 100vh;
-    }
+    /* Portada */
+    .hero { padding: 88px 0 64px; text-align: center; background: radial-gradient(900px 380px at 50% -40px, rgba(52, 153, 203, .18), transparent 70%); }
+    .hero-logo { width: 96px; height: 96px; border-radius: 22px; box-shadow: 0 18px 50px -12px rgba(0, 0, 0, .6); margin-bottom: 26px; }
+    .pill { display: inline-flex; align-items: center; gap: 8px; padding: 5px 13px; border-radius: 999px; background: var(--accent-soft); border: 1px solid rgba(52, 153, 203, .35); color: #8cc8e6; font-size: 13px; font-weight: 600; }
+    .pill .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+    h1 { margin: 22px auto 16px; max-width: 760px; font-size: clamp(34px, 5.4vw, 56px); line-height: 1.08; letter-spacing: -1.2px; font-weight: 800; }
+    h1 span { color: var(--accent); }
+    .lead { max-width: 640px; margin: 0 auto; color: var(--muted); font-size: 18px; }
+    .cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-top: 34px; }
+    .btn { display: inline-flex; align-items: center; gap: 10px; height: 50px; padding: 0 22px; border-radius: 11px; font-weight: 600; font-size: 15px; transition: transform .15s, background .15s, border-color .15s; }
+    .btn svg { width: 18px; height: 18px; fill: currentColor; }
+    .btn:hover { transform: translateY(-1px); }
+    .btn-primary { background: linear-gradient(var(--accent), var(--accent-2)); color: #fff; box-shadow: 0 10px 28px -10px rgba(52, 153, 203, .7); }
+    .btn-ghost { border: 1px solid var(--line-2); background: var(--surface); }
+    .btn-ghost:hover { border-color: var(--accent); }
+    .meta { margin-top: 16px; color: var(--muted); font-size: 13px; }
 
-    .container {
-      max-width: 980px;
-      margin: 0 auto;
-      padding: 0 24px;
-    }
+    /* Secciones */
+    section { padding: 64px 0; }
+    .section-head { text-align: center; margin-bottom: 36px; }
+    .section-head h2 { font-size: 30px; letter-spacing: -.5px; }
+    .section-head p { color: var(--muted); margin-top: 8px; }
+    .grid { display: grid; gap: 16px; }
+    .grid-3 { grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+    .grid-2 { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+    .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; }
+    .feature .icon { width: 42px; height: 42px; border-radius: 11px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); margin-bottom: 16px; }
+    .feature .icon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .feature h3 { font-size: 17px; margin-bottom: 6px; }
+    .feature p { color: var(--muted); font-size: 14.5px; }
 
-    nav {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 22px 0;
-      border-bottom: 1px solid var(--shades-200);
-    }
+    /* Descargas */
+    .dl { display: flex; flex-direction: column; gap: 14px; }
+    .dl.recommended { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+    .dl-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .dl h3 { font-size: 18px; }
+    .tag { font-size: 11.5px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; padding: 3px 9px; border-radius: 999px; background: var(--accent-soft); color: #8cc8e6; }
+    .tag.warn { background: rgba(234, 179, 8, .12); color: #e3c26b; }
+    .dl p { color: var(--muted); font-size: 14.5px; flex: 1; }
+    .dl .btn { justify-content: center; width: 100%; height: 46px; }
+    .file { font: 12.5px Consolas, 'Cascadia Mono', monospace; color: var(--muted); text-align: center; }
+    .others { margin-top: 18px; display: flex; flex-wrap: wrap; gap: 10px 22px; justify-content: center; color: var(--muted); font-size: 14px; }
+    .others a { color: var(--text); border-bottom: 1px dashed var(--line-2); }
+    .others a:hover { border-color: var(--accent); color: var(--accent); }
 
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-      text-decoration: none;
-      color: #ffffff;
-      font-weight: 700;
-      font-size: 18px;
-    }
+    /* Aviso SmartScreen */
+    .notice { display: flex; gap: 16px; align-items: flex-start; }
+    .notice .icon { flex: none; width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; background: rgba(234, 179, 8, .12); color: #e3c26b; font-weight: 800; }
+    .notice h3 { font-size: 16px; margin-bottom: 4px; }
+    .notice p { color: var(--muted); font-size: 14.5px; }
 
-    .brand img {
-      width: 34px;
-      height: 34px;
-    }
+    /* Atajos */
+    .keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+    .key-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px; background: var(--surface); border: 1px solid var(--line); border-radius: 11px; font-size: 14.5px; }
+    .key-row span { color: var(--muted); }
 
-    .nav-link {
-      color: var(--shades-800);
-      text-decoration: none;
-      font-size: 14px;
-      border: 1px solid var(--shades-300);
-      background: var(--shades-100);
-      padding: 7px 14px;
-      transition: all 0.15s ease;
-    }
+    /* Comunidad */
+    .community { text-align: center; padding: 44px 28px; background: linear-gradient(180deg, var(--surface), var(--surface-2)); }
+    .community h2 { font-size: 26px; margin-bottom: 8px; }
+    .community p { color: var(--muted); max-width: 620px; margin: 0 auto 24px; }
 
-    .nav-link:hover {
-      border-color: var(--shades-500);
-      color: #ffffff;
-    }
+    footer { border-top: 1px solid var(--line); padding: 28px 0 40px; color: var(--muted); font-size: 14px; }
+    footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; }
+    footer a:hover { color: var(--text); }
 
-    .hero {
-      text-align: center;
-      padding: 72px 0 56px;
-    }
-
-    .hero-logo {
-      width: 92px;
-      height: 92px;
-      margin-bottom: 18px;
-      filter: drop-shadow(0 12px 26px rgba(0, 0, 0, 0.5));
-    }
-
-    .badge {
-      display: inline-block;
-      padding: 4px 12px;
-      background: var(--shades-100);
-      border: 1px solid var(--shades-300);
-      color: var(--shades-700);
-      font-size: 12px;
-      font-weight: 600;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      margin-bottom: 16px;
-    }
-
-    h1 {
-      font-size: clamp(32px, 5vw, 48px);
-      line-height: 1.15;
-      color: #ffffff;
-      margin-bottom: 16px;
-      letter-spacing: -0.02em;
-    }
-
-    .subtitle {
-      max-width: 640px;
-      margin: 0 auto 32px;
-      color: var(--shades-800);
-      font-size: 17px;
-    }
-
-    .cta-group {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 12px;
-      margin-bottom: 14px;
-    }
-
-    .btn-primary {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      padding: 14px 28px;
-      background: var(--shades-500);
-      border: 1px solid var(--shades-600);
-      color: var(--shades-100);
-      font-size: 16px;
-      font-weight: 700;
-      text-decoration: none;
-      transition: all 0.15s ease;
-    }
-
-    .btn-primary:hover {
-      background: var(--shades-600);
-      transform: translateY(-1px);
-    }
-
-    .btn-secondary {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 14px 22px;
-      background: var(--shades-100);
-      border: 1px solid var(--shades-300);
-      color: var(--shades-900);
-      font-size: 15px;
-      font-weight: 600;
-      text-decoration: none;
-      transition: all 0.15s ease;
-    }
-
-    .btn-secondary:hover {
-      border-color: var(--shades-500);
-      background: var(--shades-200);
-    }
-
-    .cta-note {
-      font-size: 13px;
-      color: var(--shades-700);
-    }
-
-    .downloads-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 16px;
-      margin: 44px 0 64px;
-    }
-
-    .dl-card {
-      background: var(--shades-100);
-      border: 1px solid var(--shades-200);
-      padding: 20px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 14px;
-    }
-
-    .dl-card.recommended {
-      border-color: var(--shades-500);
-      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
-    }
-
-    .dl-card h3 {
-      color: #ffffff;
-      font-size: 16px;
-      margin-bottom: 4px;
-    }
-
-    .dl-card p {
-      font-size: 13px;
-      color: var(--shades-700);
-    }
-
-    .dl-card a {
-      display: inline-block;
-      text-align: center;
-      padding: 9px 14px;
-      background: var(--shades-200);
-      border: 1px solid var(--shades-300);
-      color: #ffffff;
-      text-decoration: none;
-      font-size: 13px;
-      font-weight: 600;
-    }
-
-    .dl-card a:hover {
-      background: var(--shades-400);
-      border-color: var(--shades-600);
-    }
-
-    .features {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-      gap: 18px;
-      margin-bottom: 72px;
-    }
-
-    .feature-box {
-      background: rgba(8, 31, 43, 0.72);
-      border: 1px solid var(--shades-200);
-      padding: 22px;
-    }
-
-    .feature-box h4 {
-      color: #ffffff;
-      margin-bottom: 8px;
-      font-size: 16px;
-    }
-
-    .feature-box p {
-      font-size: 14px;
-      color: var(--shades-800);
-    }
-
-    kbd {
-      display: inline-block;
-      padding: 2px 6px;
-      font-size: 12px;
-      background: var(--shades-200);
-      border: 1px solid var(--shades-400);
-      color: #ffffff;
-    }
-
-    footer {
-      border-top: 1px solid var(--shades-200);
-      padding: 26px 0 40px;
-      text-align: center;
-      font-size: 13px;
-      color: var(--shades-700);
-    }
-
-    footer a {
-      color: var(--shades-600);
-      text-decoration: none;
+    @media (max-width: 640px) {
+      .nav-links a:not(.gh) { display: none; }
+      .hero { padding-top: 56px; }
+      .btn { width: 100%; justify-content: center; }
     }
   </style>
 </head>
 <body>
-  <div class="container">
-    <nav>
-      <a class="brand" href="./">
-        <img src="./logo.png" alt="Klipex Logo" />
-        <span>Klipex</span>
-      </a>
-      <a class="nav-link" href="https://github.com/ManriqueRecinos/Klipex" target="_blank" rel="noopener">Ver en GitHub</a>
-    </nav>
-
-    <section class="hero">
-      <img class="hero-logo" src="./logo.png" alt="Klipex Icon" />
-      <div><span class="badge">v1.0.0 · Open Source · Sin Autoguardado</span></div>
-      <h1>Capturas rápidas y anotaciones vectoriales en segundo plano</h1>
-      <p class="subtitle">
-        Instálala como aplicación nativa de escritorio. Permanece ligera en la bandeja del sistema lista para recortar con <kbd>Alt + S</kbd>, anotar al vuelo y copiar al portapapeles.
-      </p>
-
-      <div class="cta-group">
-        <a id="primary-download" class="btn-primary" href="https://github.com/ManriqueRecinos/Klipex/releases/latest/download/Klipex-Setup.exe">
-          ⬇ Descargar Instalador para Windows (.exe)
-        </a>
-        <a class="btn-secondary" href="https://github.com/ManriqueRecinos/Klipex/releases/latest/download/SHA256SUMS.txt" target="_blank" rel="noopener">
-          SHA-256 Checksums
-        </a>
-        <a class="btn-secondary" href="https://github.com/ManriqueRecinos/Klipex/releases/latest" target="_blank" rel="noopener">
-          Todas las descargas
+  <nav>
+    <div class="wrap">
+      <a class="brand" href="./"><img src="./logo.png" alt="" />Klipex</a>
+      <div class="nav-links">
+        <a href="#funciones">Funciones</a>
+        <a href="#descargar">Descargar</a>
+        <a href="#atajos">Atajos</a>
+        <a class="gh" href="https://github.com/ManriqueRecinos/Klipex" target="_blank" rel="noopener">
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+          GitHub
         </a>
       </div>
-      <p id="cta-subnote" class="cta-note">Instalador ligero sin requerir Admin · Actualizaciones integradas (solo descarga los cambios) · Si aparece SmartScreen elige "Más información → Ejecutar de todas formas".</p>
-    </section>
+    </div>
+  </nav>
 
-    <section class="downloads-grid">
-      <div class="dl-card" id="card-win-setup">
-        <div>
-          <h3>Windows — Instalador</h3>
-          <p>Asistente completo NSIS con acceso directo en Escritorio, Menú Inicio y ejecución en segundo plano.</p>
+  <header class="hero">
+    <div class="wrap">
+      <img class="hero-logo" src="./logo.png" alt="Logo de Klipex" />
+      <div><span class="pill"><span class="dot"></span><span id="version">Versión estable</span> · Open source · MIT</span></div>
+      <h1>Captura, edita y pega.<br /><span>Sin complicarte.</span></h1>
+      <p class="lead">Klipex es una app de escritorio para Windows que vive en una barra discreta pegada al borde de tu pantalla: recorta con <kbd>Alt</kbd> + <kbd>S</kbd>, anota al vuelo, graba tu pantalla y edita el video. 100% gratis, sin anuncios y sin cuentas.</p>
+      <div class="cta">
+        <a class="btn btn-primary" href="https://github.com/ManriqueRecinos/Klipex/releases/latest/download/Klipex-Setup.exe">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16l-5-5h3V4h4v7h3l-5 5zm-7 2h14v2H5z"/></svg>
+          Descargar para Windows
+        </a>
+        <a class="btn btn-ghost" href="https://github.com/ManriqueRecinos/Klipex" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 17.27L18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>
+          Dar una estrella en GitHub
+        </a>
+      </div>
+      <p class="meta">Windows 10 / 11 (64 bits) · Instalador de ~3 MB · Actualizaciones automáticas</p>
+    </div>
+  </header>
+
+  <main>
+    <section id="funciones">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Todo lo que necesitas, nada que estorbe</h2>
+          <p>Ligera, rápida y siempre a un atajo de distancia.</p>
         </div>
-        <a href="https://github.com/ManriqueRecinos/Klipex/releases/latest/download/Klipex-Setup.exe">Klipex-Setup.exe</a>
-      </div>
-
-      <div class="dl-card" id="card-win-portable">
-        <div>
-          <h3>Windows — Portable</h3>
-          <p>Ejecutable único sin instalación para llevar en USB o ejecutar al instante.</p>
+        <div class="grid grid-3">
+          <article class="card feature">
+            <div class="icon"><svg viewBox="0 0 24 24"><path d="M6 2v14a2 2 0 002 2h14"/><path d="M18 22V8a2 2 0 00-2-2H2"/></svg></div>
+            <h3>Recorte instantáneo</h3>
+            <p>Selecciona cualquier zona con una cruz bien visible, o captura la pantalla completa. Lo copias, lo guardas o lo mandas a la cola.</p>
+          </article>
+          <article class="card feature">
+            <div class="icon"><svg viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></div>
+            <h3>Anotaciones editables</h3>
+            <p>Flechas, líneas, recuadros, lápiz, resaltado, texto, pasos numerados y difuminado. Todo se puede mover, cambiar de color y deshacer.</p>
+          </article>
+          <article class="card feature">
+            <div class="icon"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="13" height="14" rx="2"/><path d="M16 10l5-3v10l-5-3"/></svg></div>
+            <h3>Graba y edita video</h3>
+            <p>Graba la pantalla o una zona con audio. Corta, mueve los tramos libremente, separa el audio y añade anotaciones antes de exportar a MP4 o WebM.</p>
+          </article>
+          <article class="card feature">
+            <div class="icon"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></div>
+            <h3>Cola de capturas</h3>
+            <p>Junta varias capturas y edítalas o cópialas cuando quieras, sin perder ninguna por el camino.</p>
+          </article>
+          <article class="card feature">
+            <div class="icon"><svg viewBox="0 0 24 24"><path d="M4 7h10M4 12h16M4 17h7"/></svg></div>
+            <h3>Texto de la imagen (OCR)</h3>
+            <p>Extrae el texto de una captura con el reconocimiento de Windows y pégalo donde lo necesites.</p>
+          </article>
+          <article class="card feature">
+            <div class="icon"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
+            <h3>Privada y sin ataduras</h3>
+            <p>Sin cuentas, sin anuncios y sin telemetría. Tus capturas no salen de tu equipo y las actualizaciones van firmadas.</p>
+          </article>
         </div>
-        <a href="https://github.com/ManriqueRecinos/Klipex/releases/latest/download/Klipex-Portable.exe">Klipex-Portable.exe</a>
-      </div>
-
-      <div class="dl-card" id="card-mac">
-        <div>
-          <h3>macOS (Apple Silicon / Intel)</h3>
-          <p>Imagen de disco nativa con soporte para barra superior y permisos de captura.</p>
-        </div>
-        <a href="https://github.com/ManriqueRecinos/Klipex/releases/latest/download/Klipex-macOS-universal.dmg">Klipex-macOS-universal.dmg</a>
-      </div>
-
-      <div class="dl-card" id="card-linux">
-        <div>
-          <h3>Linux — AppImage</h3>
-          <p>Paquete universal ejecutable para distribuciones x86_64.</p>
-        </div>
-        <a href="https://github.com/ManriqueRecinos/Klipex/releases/latest/download/Klipex-Linux-x86_64.AppImage">Klipex-Linux.AppImage</a>
-      </div>
-    </section>
-
-    <section class="features">
-      <div class="feature-box">
-        <h4>Siempre lista en segundo plano</h4>
-        <p>Vive en la bandeja del sistema (System Tray) con bloqueo de instancia única y opción de iniciar automáticamente al encender tu PC.</p>
-      </div>
-      <div class="feature-box">
-        <h4>Recorte instantáneo (<kbd>Alt + S</kbd>)</h4>
-        <p>Selecciona cualquier región de la pantalla y dibuja flechas, recuadros, textos, pasos numerados (`1,2,3`) o difuminado directamente sobre el recorte.</p>
-      </div>
-      <div class="feature-box">
-        <h4>100% en memoria y editable</h4>
-        <p>Mueve, redimensiona o cambia el color de tus anotaciones con <kbd>V</kbd>, deshaz con <kbd>Ctrl + Z</kbd> y exporta solo cuando pulses <kbd>Ctrl + C</kbd> o <kbd>Ctrl + S</kbd>.</p>
       </div>
     </section>
 
-    <footer>
-      Desarrollado bajo licencia MIT · <a href="https://github.com/ManriqueRecinos/Klipex/releases/latest">GitHub Releases</a>
-    </footer>
-  </div>
+    <section id="descargar">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Descargar Klipex</h2>
+          <p>Elige el instalador o la versión portable. Ambas son gratis.</p>
+        </div>
+        <div class="grid grid-2">
+          <article class="card dl recommended">
+            <div class="dl-top"><h3>Windows — Instalador</h3><span class="tag">Recomendado</span></div>
+            <p>Se instala sin permisos de administrador, crea accesos directos, puede iniciar con Windows y se actualiza sola descargando solo los cambios.</p>
+            <a class="btn btn-primary" href="https://github.com/ManriqueRecinos/Klipex/releases/latest/download/Klipex-Setup.exe">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16l-5-5h3V4h4v7h3l-5 5zm-7 2h14v2H5z"/></svg>
+              Descargar instalador (.exe)
+            </a>
+            <div class="file">Klipex-Setup.exe</div>
+          </article>
+          <article class="card dl">
+            <div class="dl-top"><h3>Windows — Portable</h3><span class="tag">Sin instalar</span></div>
+            <p>Un solo ejecutable: ábrelo y listo. Ideal para una memoria USB o para probar Klipex sin instalar nada.</p>
+            <a class="btn btn-ghost" href="https://github.com/ManriqueRecinos/Klipex/releases/latest/download/Klipex-Portable.exe">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16l-5-5h3V4h4v7h3l-5 5zm-7 2h14v2H5z"/></svg>
+              Descargar portable (.exe)
+            </a>
+            <div class="file">Klipex-Portable.exe</div>
+          </article>
+        </div>
+
+        <div class="others">
+          <span>Experimental, aún sin probar:</span>
+          <a href="https://github.com/ManriqueRecinos/Klipex/releases/latest/download/Klipex-macOS-universal.dmg">macOS (.dmg)</a>
+          <a href="https://github.com/ManriqueRecinos/Klipex/releases/latest/download/Klipex-Linux-x86_64.AppImage">Linux (.AppImage)</a>
+          <a href="https://github.com/ManriqueRecinos/Klipex/releases/latest/download/SHA256SUMS.txt">Sumas SHA-256</a>
+          <a href="https://github.com/ManriqueRecinos/Klipex/releases" target="_blank" rel="noopener">Todas las versiones</a>
+        </div>
+
+        <div class="card notice" style="margin-top: 28px;">
+          <div class="icon">!</div>
+          <div>
+            <h3>¿Windows muestra “Windows protegió tu PC”?</h3>
+            <p>Es el filtro SmartScreen: aparece porque el instalador todavía no tiene firma de código (estamos en proceso de conseguirla para el proyecto open source). Pulsa <strong>Más información → Ejecutar de todas formas</strong>. Si quieres, verifica el archivo con las sumas SHA-256 o revisa el código en GitHub.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="atajos">
+      <div class="wrap">
+        <div class="section-head">
+          <h2>Atajos por defecto</h2>
+          <p>Todos se pueden cambiar desde Configuración.</p>
+        </div>
+        <div class="keys">
+          <div class="key-row"><span>Recortar una zona</span><div><kbd>Alt</kbd> + <kbd>S</kbd></div></div>
+          <div class="key-row"><span>Copiar la captura</span><div><kbd>Ctrl</kbd> + <kbd>C</kbd></div></div>
+          <div class="key-row"><span>Guardar la captura</span><div><kbd>Ctrl</kbd> + <kbd>S</kbd></div></div>
+          <div class="key-row"><span>Deshacer / rehacer</span><div><kbd>Ctrl</kbd> + <kbd>Z</kbd> / <kbd>Y</kbd></div></div>
+          <div class="key-row"><span>Grabación: iniciar · pausar · detener</span><div><kbd>F9</kbd> <kbd>F10</kbd> <kbd>F11</kbd></div></div>
+          <div class="key-row"><span>Video: dividir · separar audio</span><div><kbd>S</kbd> · <kbd>A</kbd></div></div>
+        </div>
+      </div>
+    </section>
+
+    <section>
+      <div class="wrap">
+        <div class="card community">
+          <h2>Hecho en abierto</h2>
+          <p>Klipex es open source con licencia MIT. Si te sirve, una estrella ayuda mucho. Los reportes de errores, las ideas y los pull requests son bienvenidos.</p>
+          <div class="cta" style="margin-top: 0;">
+            <a class="btn btn-primary" href="https://github.com/ManriqueRecinos/Klipex" target="_blank" rel="noopener">Ver el código en GitHub</a>
+            <a class="btn btn-ghost" href="https://github.com/ManriqueRecinos/Klipex/issues/new/choose" target="_blank" rel="noopener">Reportar un problema</a>
+            <a class="btn btn-ghost" href="https://github.com/ManriqueRecinos/Klipex/blob/dev/CONTRIBUTING.md" target="_blank" rel="noopener">Cómo contribuir</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>© Klipex · Licencia MIT</span>
+      <span><a href="https://github.com/ManriqueRecinos/Klipex/releases" target="_blank" rel="noopener">Notas de versión</a> · <a href="https://github.com/ManriqueRecinos/Klipex/blob/dev/SECURITY.md" target="_blank" rel="noopener">Seguridad</a></span>
+    </div>
+  </footer>
 
   <script>
-    (function detectOS() {
-      const ua = navigator.userAgent || '';
-      const btn = document.getElementById('primary-download');
-      const base = 'https://github.com/ManriqueRecinos/Klipex/releases/latest/download/';
-
-      if (/Mac/i.test(ua)) {
-        btn.href = base + 'Klipex-macOS-universal.dmg';
-        btn.textContent = '⬇ Descargar para macOS (.dmg)';
-        document.getElementById('card-mac').classList.add('recommended');
-      } else if (/Linux/i.test(ua) && !/Android/i.test(ua)) {
-        btn.href = base + 'Klipex-Linux-x86_64.AppImage';
-        btn.textContent = '⬇ Descargar para Linux (.AppImage)';
-        document.getElementById('card-linux').classList.add('recommended');
-      } else {
-        document.getElementById('card-win-setup').classList.add('recommended');
-      }
-    })();
-  </script>
-  <script>
+    // Muestra la versión publicada más reciente.
     fetch('https://api.github.com/repos/ManriqueRecinos/Klipex/releases/latest')
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (data && data.tag_name) {
-          const badge = document.querySelector('.badge');
-          if (badge) badge.textContent = `${data.tag_name} · Open Source · Sin Autoguardado`;
-        }
+        if (data && data.tag_name) document.getElementById('version').textContent = data.tag_name;
       })
       .catch(() => {});
   </script>
