@@ -1,11 +1,6 @@
 # Notas de la Versión — Klipex
 
-## Versión `1.0.2` (2026-12-06)
-
-- **Cursor de recorte visible**: al capturar con **Alt + S**, en el editor y al elegir la zona de video, la cruz es blanca con contorno oscuro y centro azul, y se distingue sobre cualquier fondo.
-- **Editar desde la cola**: el botón **Editar** abre en el editor la imagen que elegiste, tanto si el editor estaba cerrado como si ya estaba abierto.
-
-## Versión `1.0.1` (2026-12-05)
+## Versión `1.0.0` (2026-12-06)
 
 Versión estable de **Klipex | Captura, edita y pega** para **Windows 10/11 (64 bits)**, **macOS** y **Linux**: captura, anota y graba tu pantalla con una app de pocos MB.
 
@@ -15,9 +10,9 @@ Versión estable de **Klipex | Captura, edita y pega** para **Windows 10/11 (64 
 - Capturar zona, pantalla completa, grabar pantalla o zona, editor, cola y configuración, con el atajo de cada acción en su descripción.
 
 ### Capturas
-- **`Alt + S`**: recorte con barra de anotación sobre la selección, lupa (`1x`–`3x`) y texto en varias líneas (`Ctrl/Shift + Enter`).
+- **`Alt + S`**: recorte con una cruz bien visible sobre cualquier fondo, barra de anotación sobre la selección, lupa (`1x`–`3x`) y texto en varias líneas (`Ctrl/Shift + Enter`).
 - **`Ctrl + Shift + S`**: pantalla completa, con selector visual si tienes varios monitores.
-- **Cola persistente** (`Alt + clic`): guarda varias capturas y recupéralas aunque cierres la app.
+- **Cola persistente** (`Alt + clic`): guarda varias capturas, recupéralas aunque cierres la app y abre cualquiera en el editor con **Editar**.
 - **OCR nativo** (Windows): resalta cada palabra detectada y elige qué texto copiar.
 
 ### Editor de imágenes
