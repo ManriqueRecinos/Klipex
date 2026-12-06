@@ -532,7 +532,7 @@ function setupReport() {
     setStatus($('rp-status'), 'report.preparing');
     const res = await api.submitBugReport(payload, btn.dataset.client);
     document.querySelectorAll('.rp-send').forEach((b) => { b.disabled = false; });
-    if (res && res.ok) setStatus($('rp-status'), 'report.ready', { count: payload.images.length });
+    if (res && res.ok) setStatus($('rp-status'), res.clipboard ? 'report.ready_clipboard' : 'report.ready', { count: payload.images.length });
     else setStatus($('rp-status'), 'report.failed', null, true);
   }));
 }

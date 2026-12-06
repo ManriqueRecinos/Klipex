@@ -231,6 +231,29 @@ pub fn reveal(path: &std::path::Path) {
 }
 
 /// Abre una URL en el navegador predeterminado.
+/// Copia archivos al portapapeles como en el Explorador (Ctrl+C), para pegarlos con Ctrl+V
+/// como adjuntos en Gmail u Outlook. Devuelve false si no se pudo.
+pub fn copy_files_to_clipboard(paths: &[std::path::PathBuf]) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        if paths.is_empty() {
+            return false;
+        }
+        let list = paths.iter().map(|p| format!("'{}'", p.display().to_string().replace('\'', "''"))).collect::<Vec<_>>().join(",");
+        return std::process::Command::new("powershell")
+            .args(["-NoProfile", "-NonInteractive", "-STA", "-Command", &format!("Set-Clipboard -LiteralPath {list}")])
+            .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
+            .status()
+            .is_ok_and(|s| s.success());
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = paths;
+        false
+    }
+}
+
 pub fn open_url(url: &str) {
     #[cfg(windows)]
     let _ = std::process::Command::new("rundll32").args(["url.dll,FileProtocolHandler", url]).spawn();

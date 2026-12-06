@@ -31,6 +31,14 @@ pub(crate) enum Action {
 
 /// Ejecuta una acción global (atajo, bandeja o barra).
 pub(crate) fn run_action(app: &AppHandle, action: Action) {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    /// Una captura en curso: las pulsaciones repetidas del atajo (o la tecla mantenida) se
+    /// descartan en vez de encolar capturas que se ejecutan una tras otra y traban la app.
+    static CAPTURING: AtomicBool = AtomicBool::new(false);
+    let is_capture = matches!(action, Action::Region | Action::FullScreen);
+    if is_capture && CAPTURING.swap(true, Ordering::AcqRel) {
+        return;
+    }
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         match action {
@@ -38,6 +46,9 @@ pub(crate) fn run_action(app: &AppHandle, action: Action) {
             Action::FullScreen => capture_full_screen(app).await,
             Action::VideoScreen => recording::start(app, false).await,
             Action::VideoRegion => recording::start(app, true).await,
+        }
+        if is_capture {
+            CAPTURING.store(false, Ordering::Release);
         }
     });
 }

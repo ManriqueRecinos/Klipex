@@ -176,7 +176,7 @@
   "report.description": "¿Qué pasó?",
   "report.description_placeholder": "Describe lo que esperabas y lo que ocurrió.",
   "report.failed": "No se pudo preparar el reporte.",
-  "report.how_it_works": "Se abrirá tu programa de correo y la carpeta con las capturas para que las adjuntes.",
+  "report.how_it_works": "Se abrirá el correo ya redactado y tus capturas quedarán copiadas: pégalas con Ctrl+V en el mensaje.",
   "report.image_error": "No se pudo leer esa imagen.",
   "report.include_system": "Incluir versión de Klipex y del sistema operativo",
   "report.invalid_email": "El correo de contacto no es válido.",
@@ -187,6 +187,10 @@
   "report.ready": {
     "one": "✓ Correo listo. Adjunta la captura de la carpeta que se abrió.",
     "other": "✓ Correo listo. Adjunta las {count} capturas de la carpeta que se abrió."
+  },
+  "report.ready_clipboard": {
+    "one": "✓ Correo listo. La captura está copiada: pulsa Ctrl+V dentro del mensaje para adjuntarla.",
+    "other": "✓ Correo listo. Las {count} capturas están copiadas: pulsa Ctrl+V dentro del mensaje para adjuntarlas."
   },
   "report.send": "Otra app de correo",
   "report.send_gmail": "Enviar con Gmail",

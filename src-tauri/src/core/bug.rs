@@ -136,7 +136,8 @@ fn message(r: &Report, info: &str, folder: &Path) -> (String, String) {
         lines.extend([String::new(), info.to_owned()]);
     }
     if !r.images.is_empty() {
-        lines.extend([String::new(), format!("Adjunta las {} captura(s) de: {}", r.images.len(), folder.display())]);
+        // Un enlace no puede llevar adjuntos: las capturas van copiadas en el portapapeles.
+        lines.extend([String::new(), format!("[Capturas adjuntas: {}]", r.images.len())]);
     }
     let mut body = lines.join("\n");
     if body.chars().count() > MAX_MAILTO_BODY {
@@ -158,6 +159,11 @@ pub fn write(r: &Report, client: Client, reports_dir: &Path, stamp: &str, versio
     }
     let url = compose_url(client, r, &info, &folder);
     Ok((folder, url))
+}
+
+/// Rutas de las capturas guardadas en la carpeta del reporte.
+pub fn image_paths(r: &Report, folder: &Path) -> Vec<PathBuf> {
+    (1..=r.images.len()).map(|n| folder.join(format!("captura-{n}.png"))).collect()
 }
 
 /// Respuesta para la vista.

@@ -176,7 +176,7 @@
   "report.description": "Was ist passiert?",
   "report.description_placeholder": "Beschreibe, was du erwartet hast und was passiert ist.",
   "report.failed": "Der Bericht konnte nicht vorbereitet werden.",
-  "report.how_it_works": "Dein E-Mail-Programm und der Ordner mit den Screenshots öffnen sich zum Anhängen.",
+  "report.how_it_works": "Die E-Mail öffnet sich fertig geschrieben und deine Screenshots sind kopiert: füge sie mit Strg+V ein.",
   "report.image_error": "Dieses Bild konnte nicht gelesen werden.",
   "report.include_system": "Klipex- und Betriebssystemversion beifügen",
   "report.invalid_email": "Die Kontakt-E-Mail ist ungültig.",
@@ -187,6 +187,10 @@
   "report.ready": {
     "one": "✓ E-Mail bereit. Hänge den Screenshot aus dem geöffneten Ordner an.",
     "other": "✓ E-Mail bereit. Hänge die {count} Screenshots aus dem geöffneten Ordner an."
+  },
+  "report.ready_clipboard": {
+    "one": "✓ E-Mail bereit. Der Screenshot ist kopiert: drücke Strg+V in der Nachricht, um ihn anzuhängen.",
+    "other": "✓ E-Mail bereit. Die {count} Screenshots sind kopiert: drücke Strg+V in der Nachricht, um sie anzuhängen."
   },
   "report.send": "Andere Mail-App",
   "report.send_gmail": "Mit Gmail senden",

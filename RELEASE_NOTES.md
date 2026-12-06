@@ -3,7 +3,7 @@
 ## Versión `1.0.1` (2026-12-06)
 
 ### Reportar un problema
-- El correo ya no se queda en una carpeta local: elige **Enviar con Gmail**, **Enviar con Outlook** u **Otra app de correo** y se abre el mensaje ya redactado (destinatario, asunto y descripción). Si adjuntaste capturas, también se abre la carpeta para arrastrarlas al correo.
+- El correo ya no se queda en una carpeta local: elige **Enviar con Gmail**, **Enviar con Outlook** u **Otra app de correo** y se abre el mensaje ya redactado. Las capturas quedan **copiadas en el portapapeles**: pulsa **Ctrl+V** dentro del mensaje para adjuntarlas (la carpeta también se abre por si prefieres arrastrarlas).
 
 ### Editor de video
 - Mismos colores grises que el resto de la aplicación.
@@ -12,8 +12,11 @@
 - **Separar el audio** (**A** o el icono): el sonido del video pasa a pistas propias que puedes dividir, mover, borrar por partes o bajar de volumen.
 - **Atajos configurables** para el imán (**M**), dividir (**S**), quitar tramo (**X**) y separar audio (**A**), en Configuración → Video.
 
+### Rendimiento
+- Pulsar varias veces el atajo de captura (o mantenerlo) ya no encola capturas una tras otra: mientras hay una en curso, las repeticiones se ignoran.
+
 ### Página web
-- Nueva página de descarga con los colores de la app, el instalador y la versión portable de Windows a un clic y la explicación del aviso de SmartScreen.
+- Nueva página de descarga, sobria y con los colores de la app, el instalador y la versión portable de Windows a un clic y la explicación del aviso de SmartScreen.
 
 ## Versión `1.0.0` (2026-12-06)
 
