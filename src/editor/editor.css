@@ -351,7 +351,7 @@ body.platform-darwin .window-controls {
   display: block;
   max-width: 100%;
   max-height: calc(100vh - 126px);
-  cursor: crosshair;
+  cursor: url('../shared/cursor-crosshair.svg') 16 16, crosshair;
 }
 
 .floating-text-input {

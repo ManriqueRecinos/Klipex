@@ -336,7 +336,7 @@ function setActiveTool(tool) {
   document.querySelectorAll('#floating-toolbar [data-tool]').forEach((b) => {
     b.classList.toggle('active', b.dataset.tool === tool);
   });
-  document.body.style.cursor = tool === 'select' ? 'default' : 'crosshair';
+  document.body.style.cursor = tool === 'select' ? 'default' : 'var(--crop-cursor)';
   if (tool !== 'select') {
     selectedId = null;
     renderAnnotations();

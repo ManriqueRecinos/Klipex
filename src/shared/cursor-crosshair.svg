@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32">
+  <!-- Cruz de recorte visible sobre cualquier fondo: trazo blanco con contorno oscuro y centro azul. -->
+  <g stroke-linecap="round">
+    <g stroke="#000" stroke-opacity="0.85" stroke-width="4">
+      <path d="M16 2v10M16 20v10M2 16h10M20 16h10"/>
+    </g>
+    <g stroke="#fff" stroke-width="2">
+      <path d="M16 2v10M16 20v10M2 16h10M20 16h10"/>
+    </g>
+  </g>
+  <circle cx="16" cy="16" r="2.6" fill="#3499cb" stroke="#fff" stroke-width="1.2"/>
+</svg>

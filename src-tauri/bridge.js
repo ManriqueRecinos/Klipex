@@ -21,6 +21,9 @@
   };
   const invoke = (channel) => (...args) => call('ipc_invoke', { channel, args });
 
+  /** canal → Promise con los mensajes pendientes que Rust guardó para esta ventana. */
+  const pulled = new Map();
+
   const listen = (channel) => (callback) => {
     if (typeof callback !== 'function') return () => {};
     let unlisten = null;
@@ -35,8 +38,11 @@
       .then((id) => {
         unlisten = id;
         if (disposed) call('plugin:event|unlisten', { event: channel, eventId: id });
-        // Lo que Rust dejó pendiente para esta ventana antes de que escucháramos.
-        return call('ipc_invoke', { channel: '__pull', args: [channel] });
+        // Lo que Rust dejó pendiente para esta ventana antes de que escucháramos. Se pide una
+        // sola vez por canal y se reparte a TODOS los oyentes de ese canal (p. ej. el editor
+        // tiene dos para 'screenshot-captured'); antes solo lo recibía el primero en registrarse.
+        if (!pulled.has(channel)) pulled.set(channel, call('ipc_invoke', { channel: '__pull', args: [channel] }));
+        return pulled.get(channel);
       })
       .then((pending) => (pending || []).forEach(deliver))
       .catch((err) => console.warn('[klipex] listen', channel, err));

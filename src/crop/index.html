@@ -8,11 +8,13 @@
   <link rel="stylesheet" href="../shared/theme.css" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
+    /* Cruz propia (blanca con contorno oscuro): la del sistema se pierde sobre el fondo gris. */
+    :root { --crop-cursor: url('../shared/cursor-crosshair.svg') 16 16, crosshair; }
     html, body {
       width: 100%;
       height: 100%;
       overflow: hidden;
-      cursor: crosshair;
+      cursor: var(--crop-cursor);
       user-select: none;
       background: rgba(26, 29, 35, 0.02);
       font-family: var(--font-sans);

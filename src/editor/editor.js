@@ -398,7 +398,7 @@ function setActiveTool(tool) {
   document.querySelectorAll('.tool-btn').forEach((b) => {
     b.classList.toggle('active', b.dataset.tool === tool);
   });
-  canvas.style.cursor = tool === 'select' ? 'default' : 'crosshair';
+  canvas.style.cursor = tool === 'select' ? 'default' : "url('../shared/cursor-crosshair.svg') 16 16, crosshair";
   if (tool !== 'select') {
     selectedId = null;
     render();
