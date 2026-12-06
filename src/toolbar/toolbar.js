@@ -39,32 +39,59 @@ $('btn-queue').addEventListener('click', () => api.openQueue());
 $('btn-settings').addEventListener('click', () => api.openSettings());
 $('btn-minimize').addEventListener('click', () => api.minimizeToolbar());
 
-// ---------------------------------------------------------------- contraer / abrir
-// Estados: abierta y fija, contraída en un botón, o abierta "de paso" al pasar el mouse
-// (se vuelve a contraer al salir). Un clic en el botón la deja abierta.
+// ---------------------------------------------------------------- recoger / desplegar
+// Estados: abierta y fija, recogida en una pestaña pegada al borde, o abierta "de paso" al
+// pasar el mouse (se recoge al salir). Un clic en la pestaña o en la barra la deja fija.
+//
+// La ventana mide lo que se ve más 16 px de sombra (izquierda, arriba y abajo). Para que la
+// animación no se corte: al desplegar, primero se agranda la ventana y luego se anima; al
+// recoger, primero se anima y luego se encoge. Rust la mantiene centrada en vertical, así la
+// pestaña no se mueve: la barra "nace" de ella.
 const COLLAPSE_KEY = 'klipex.toolbar.collapsed';
-const PILL = { w: 34, h: 46 };
+const SHADOW = 16;
+const OPEN_W = 48;
+const TAB = { w: 18, h: 64 };
+const COLLAPSE_MS = 260;
+const dock = $('dock');
+const items = $('items');
+
 let collapsed = localStorage.getItem(COLLAPSE_KEY) === '1';
 let peeking = false;
 let leaveTimer = null;
-
+let shrinkTimer = null;
 let lastSize = '';
 
-/** Pide a Rust el tamaño exacto de lo que se ve (barra o botón), solo si cambió. */
-function fitWindow() {
-  const open = !collapsed || peeking;
-  const [w, h] = open ? [46, Math.ceil(document.querySelector('.dock').getBoundingClientRect().height) + 6] : [PILL.w, PILL.h];
-  if (open && h <= 6) return; // la barra aún no se ha pintado
+const isOpen = () => !collapsed || peeking;
+const openHeight = () => Math.ceil(items.scrollHeight);
+
+/** Pide a Rust el tamaño de ventana para el estado dado, solo si cambió. */
+function requestSize(open) {
+  const [w, h] = open ? [OPEN_W + SHADOW, openHeight() + SHADOW * 2] : [TAB.w + SHADOW, TAB.h + SHADOW * 2];
+  if (open && h <= SHADOW * 2) return;
   if (`${w}x${h}` === lastSize) return;
   lastSize = `${w}x${h}`;
   api.resizeToolbar(w, h);
 }
 
-function render() {
-  const open = !collapsed || peeking;
-  document.body.classList.toggle('collapsed', !open);
-  $('pill').hidden = open;
-  fitWindow();
+/** Retardo de cada elemento según su distancia al centro: se despliegan desde la pestaña. */
+function staggerItems() {
+  const children = [...items.children];
+  const mid = (children.length - 1) / 2;
+  children.forEach((el, i) => el.style.setProperty('--d', String(Math.round(Math.abs(i - mid)))));
+}
+
+function render({ animate = true } = {}) {
+  clearTimeout(shrinkTimer);
+  dock.style.setProperty('--open-h', `${openHeight()}px`);
+  if (isOpen()) {
+    requestSize(true);
+    // Dos frames: la ventana ya tiene el tamaño nuevo antes de que empiece la animación.
+    requestAnimationFrame(() => requestAnimationFrame(() => dock.classList.remove('collapsed')));
+  } else {
+    dock.classList.add('collapsed');
+    if (animate) shrinkTimer = setTimeout(() => requestSize(false), COLLAPSE_MS);
+    else requestSize(false);
+  }
 }
 
 function setCollapsed(value) {
@@ -75,18 +102,23 @@ function setCollapsed(value) {
 }
 
 $('btn-collapse').addEventListener('click', () => setCollapsed(true));
-$('pill').addEventListener('mouseenter', () => { peeking = true; render(); });
-$('pill').addEventListener('click', () => setCollapsed(false));
+dock.addEventListener('mouseenter', () => {
+  clearTimeout(leaveTimer);
+  if (collapsed && !peeking) { peeking = true; render(); }
+});
+$('tab').addEventListener('click', () => setCollapsed(false));
 // Clic en la barra abierta "de paso": queda fija.
-document.querySelector('.dock').addEventListener('mousedown', () => { if (peeking) setCollapsed(false); });
+items.addEventListener('mousedown', () => { if (peeking) setCollapsed(false); });
 document.addEventListener('mouseleave', () => {
   if (!peeking) return;
   clearTimeout(leaveTimer);
   leaveTimer = setTimeout(() => { peeking = false; render(); }, 450);
 });
 document.addEventListener('mouseenter', () => clearTimeout(leaveTimer));
-new ResizeObserver(fitWindow).observe(document.querySelector('.dock'));
-render();
+new ResizeObserver(() => { dock.style.setProperty('--open-h', `${openHeight()}px`); if (isOpen()) requestSize(true); }).observe(items);
+staggerItems();
+if (!isOpen()) dock.classList.add('collapsed');
+render({ animate: false });
 $('btn-quit').addEventListener('click', () => api.quitApp());
 
 function updateBadge(items) {

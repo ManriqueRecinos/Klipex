@@ -3,10 +3,11 @@
 use crate::prelude::*;
 use std::sync::atomic::AtomicU32;
 
-/// Ancho y alto (px lógicos) que pide la vista: la barra completa o contraída en un botón.
-static WIDTH: AtomicU32 = AtomicU32::new(46);
+/// Ancho y alto (px lógicos) que pide la vista: la barra completa o contraída en una pestaña.
+static WIDTH: AtomicU32 = AtomicU32::new(60);
 static HEIGHT: AtomicU32 = AtomicU32::new(400);
-const MARGIN: f64 = 16.0;
+/// Margen vertical mínimo con el área de trabajo (la barra va pegada al borde derecho).
+const MARGIN: f64 = 8.0;
 /// Las peticiones de tamaño llegan en paralelo: se aplican de una en una.
 static RESIZING: Mutex<()> = Mutex::new(());
 
@@ -28,7 +29,7 @@ pub(crate) fn create_toolbar(app: &AppHandle, show: bool) {
         }
         return;
     }
-    let mut spec = WinSpec::new("toolbar", 46.0, 400.0);
+    let mut spec = WinSpec::new("toolbar", 60.0, 400.0);
     spec.frameless = true;
     spec.transparent = true;
     spec.on_top = true;
@@ -37,6 +38,13 @@ pub(crate) fn create_toolbar(app: &AppHandle, show: bool) {
     spec.visible = show;
     let Ok(win) = open_window(app, "toolbar", spec, "") else { return };
     place_toolbar(&win);
+    // Siempre pegada al borde derecho: al arrastrarla solo se desplaza en vertical.
+    let w2 = win.clone();
+    win.on_window_event(move |e| {
+        if let tauri::WindowEvent::Moved(pos) = e {
+            snap_to_edge(&w2, pos.y);
+        }
+    });
 }
 
 /// Tamaño en píxeles físicos del monitor, limitado a su área de trabajo.
@@ -56,21 +64,36 @@ fn place_toolbar(win: &WebviewWindow) {
     let _ = win.set_position(PhysicalPosition::new(wa.position.x + (wa.size.width as i32) / 2, wa.position.y + (wa.size.height as i32) / 2));
     let (w, h) = physical_size(s, wa.size.height as i32);
     set_exact_size(win, w, h);
-    let x = wa.position.x + wa.size.width as i32 - w - (MARGIN * s).round() as i32;
+    let x = wa.position.x + wa.size.width as i32 - w;
     let y = wa.position.y + (wa.size.height as i32 - h) / 2;
     let _ = win.set_position(PhysicalPosition::new(x, y));
 }
 
-/// La vista pide otro tamaño (px lógicos): se redimensiona manteniendo el borde derecho y el
-/// centro vertical, así al abrir o contraer la barra no "salta" aunque el usuario la haya movido.
+/// Corrige la posición para que la barra quede pegada al borde derecho de su monitor y dentro
+/// del área de trabajo. No hace nada si ya está en su sitio (evita bucles con `Moved`).
+fn snap_to_edge(win: &WebviewWindow, y: i32) {
+    let (Ok(size), Ok(Some(m))) = (win.outer_size(), win.current_monitor()) else { return };
+    let wa = m.work_area();
+    let x = wa.position.x + wa.size.width as i32 - size.width as i32;
+    let y = y.clamp(wa.position.y, (wa.position.y + wa.size.height as i32 - size.height as i32).max(wa.position.y));
+    if let Ok(pos) = win.outer_position() {
+        if pos.x != x || pos.y != y {
+            let _ = win.set_position(PhysicalPosition::new(x, y));
+        }
+    }
+}
+
+/// La vista pide otro tamaño (px lógicos): se redimensiona pegada al borde derecho y manteniendo
+/// el centro vertical, así la pestaña no "salta" al desplegar o recoger la barra.
 pub(crate) fn resize_toolbar(win: &WebviewWindow, width: u32, height: u32) {
     let _guard = RESIZING.lock().unwrap_or_else(|e| e.into_inner());
-    WIDTH.store(width.clamp(24, 80), Ordering::Relaxed);
+    WIDTH.store(width.clamp(16, 96), Ordering::Relaxed);
     HEIGHT.store(height.clamp(24, 800), Ordering::Relaxed);
     let (Ok(pos), Ok(size), Ok(Some(m))) = (win.outer_position(), win.outer_size(), win.current_monitor()) else { return };
     let wa = m.work_area();
     let (w, h) = physical_size(m.scale_factor(), wa.size.height as i32);
-    let right = pos.x + size.width as i32;
+    let right = wa.position.x + wa.size.width as i32;
+    let _ = pos.x;
     let center = pos.y + size.height as i32 / 2;
     let top = (center - h / 2).clamp(wa.position.y, wa.position.y + wa.size.height as i32 - h);
     set_exact_size(win, w, h);

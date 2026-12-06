@@ -43,6 +43,10 @@ pub(crate) fn open_window(app: &AppHandle, label: &str, spec: WinSpec, query: &s
         .visible(spec.visible)
         .shadow(!spec.transparent)
         .initialization_script(&script);
+    if spec.transparent {
+        // Fondo de ventana totalmente transparente: sin recuadro negro al redimensionar.
+        b = b.background_color(tauri::window::Color(0, 0, 0, 0));
+    }
     if !spec.resizable {
         b = b.min_inner_size(spec.width, spec.height).max_inner_size(spec.width, spec.height);
     }

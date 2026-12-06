@@ -20,6 +20,23 @@ pub fn apply_update_from_args() -> bool {
     core::update::helper_main(&std::env::args().collect::<Vec<_>>())
 }
 
+/// La versión instalada se inicia con Windows por defecto. Se activa una sola vez (marca
+/// `autostart-configured`): si luego el usuario lo desactiva desde la bandeja, se respeta.
+fn enable_autostart_once(app: &AppHandle, data: &std::path::Path) {
+    use tauri_plugin_autostart::ManagerExt as _;
+    let marker = data.join("autostart-configured");
+    if marker.exists() || !update::is_installed() {
+        return;
+    }
+    match app.autolaunch().enable() {
+        Ok(()) => {
+            let _ = std::fs::create_dir_all(data);
+            let _ = std::fs::write(&marker, b"1");
+        }
+        Err(e) => eprintln!("[autostart] No se pudo activar el inicio con Windows: {e}"),
+    }
+}
+
 /// Arranca Klipex: plugins, estado, bandeja, atajos y la primera ventana.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -31,7 +48,7 @@ pub fn run() {
         }))
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_dialog::init())
-        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
+        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--autostart"])))
         .invoke_handler(tauri::generate_handler![ipc_send, ipc_invoke, recording::video_export])
         .register_asynchronous_uri_scheme_protocol("klipex-media", |ctx, request, responder| {
             let app = ctx.app_handle().clone();
@@ -49,6 +66,7 @@ pub fn run() {
             });
             // Restos de una actualización anterior y comprobación automática a los 30 s.
             update::cleanup(&update::updates_dir(&data));
+            enable_autostart_once(app.handle(), &data);
             let h2 = app.handle().clone();
             tauri::async_runtime::spawn(async move {
                 tokio_sleep(30_000).await;
@@ -63,8 +81,10 @@ pub fn run() {
                 eprintln!("[shortcuts] No se pudieron registrar: {}", failed.join(", "));
             }
             let hidden = std::env::args().any(|a| a == "--hidden");
-            if hidden {
-                create_toolbar(&handle, false);
+            // Al iniciar con Windows: directamente la barra, sin splash.
+            let autostart = std::env::args().any(|a| a == "--autostart");
+            if hidden || autostart {
+                create_toolbar(&handle, autostart);
             } else {
                 let mut spec = WinSpec::new("splash", 380.0, 260.0);
                 spec.frameless = true;

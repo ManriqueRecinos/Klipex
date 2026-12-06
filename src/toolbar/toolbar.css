@@ -1,50 +1,109 @@
 @import url('../shared/theme.css');
 
+/*
+ * Barra flotante pegada al borde derecho de la pantalla, con estilo de panel del sistema
+ * (Fluent): superficie translúcida, borde sutil y sombra suave. La ventana es transparente
+ * y 16 px más grande que la barra a la izquierda, arriba y abajo.
+ * Recogida, la barra es una pestaña en el borde; al pasar el mouse se despliega desde ella.
+ */
+
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { width: 100%; height: 100%; background: transparent; overflow: hidden; user-select: none; }
-/* La ventana se ajusta al contenido (toolbar.js informa del tamaño): sin huecos vacíos. */
-body { font-family: var(--font-sans, Arial, sans-serif); display: flex; justify-content: center; align-items: flex-start; padding: 3px; }
+body {
+  font-family: var(--font-sans, 'Segoe UI', Arial, sans-serif);
+  display: flex; justify-content: flex-end; align-items: center;
+  padding: 16px 0 16px 16px; /* margen donde cabe la sombra entera (toolbar.js: SHADOW) */
+}
 
 .dock {
-  width: 40px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0 7px;
-  border-radius: 14px; background: linear-gradient(180deg, #0d2c3b 0%, #081f2b 100%);
-  border: 1px solid rgba(137, 192, 220, 0.22); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  --open-w: 48px;
+  --open-h: 360px;
+  --tab-w: 18px;
+  --tab-h: 64px;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Rebote leve: el exceso cabe en el margen de sombra de la ventana (16 px). */
+  --ease-spring: cubic-bezier(0.34, 1.12, 0.64, 1);
+  position: relative; flex: none;
+  width: var(--open-w); height: var(--open-h);
+  border-radius: 14px 0 0 14px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0) 40%),
+    rgba(30, 34, 40, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.09); border-right: none;
+  box-shadow:
+    0 6px 14px -4px rgba(0, 0, 0, 0.45),
+    0 1px 4px rgba(0, 0, 0, 0.25),
+    inset 1px 1px 0 rgba(255, 255, 255, 0.05);
+  overflow: hidden;
+  transition:
+    width 0.34s var(--ease-out),
+    height 0.42s var(--ease-spring),
+    border-radius 0.3s var(--ease-out),
+    background-color 0.2s ease;
 }
-.drag-handle { -webkit-app-region: drag; cursor: grab; width: 100%; height: 14px; display: flex; flex-direction: column;
+
+/* ---------------------------------------------------------------- pestaña (barra recogida) */
+.tab {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  color: rgba(255, 255, 255, 0.85); cursor: pointer; opacity: 0; pointer-events: none;
+  transition: opacity 0.16s ease;
+}
+.tab svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round;
+  transition: transform 0.25s var(--ease-out); }
+.tab-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--color-shades-500, #3499cb);
+  box-shadow: 0 0 0 3px rgba(52, 153, 203, 0.18); }
+
+.dock.collapsed { width: var(--tab-w); height: var(--tab-h); border-radius: 10px 0 0 10px; }
+.dock.collapsed .tab { opacity: 1; pointer-events: auto; transition-delay: 0.12s; }
+.dock.collapsed:hover { background-color: rgba(40, 46, 54, 0.96); }
+.dock.collapsed:hover .tab svg { transform: translateX(-2px); }
+
+/* ---------------------------------------------------------------- contenido */
+.items {
+  position: absolute; top: 0; right: 0; width: var(--open-w);
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 0 8px;
+}
+/* Cada elemento aparece en cascada desde la pestaña (centro) hacia los extremos. */
+.items > * {
+  transition: opacity 0.22s ease, transform 0.36s var(--ease-spring);
+  transition-delay: calc(0.05s + var(--d, 0) * 0.028s);
+}
+.dock.collapsed .items { pointer-events: none; }
+.dock.collapsed .items > * {
+  opacity: 0; transform: translateX(14px) scale(0.6);
+  transition-duration: 0.12s, 0.18s; transition-delay: 0s;
+}
+
+.drag-handle { -webkit-app-region: drag; cursor: grab; width: 100%; height: 12px; display: flex; flex-direction: column;
   align-items: center; justify-content: center; gap: 2px; }
-.drag-handle span { width: 14px; height: 2px; border-radius: 2px; background: rgba(178, 213, 230, 0.4); }
+.drag-handle span { width: 16px; height: 2px; border-radius: 2px; background: rgba(255, 255, 255, 0.22); }
 .group { display: flex; flex-direction: column; gap: 4px; }
-.divider { width: 20px; height: 1px; margin: 2px 0; background: rgba(178, 213, 230, 0.18); }
+.divider { width: 22px; height: 1px; margin: 2px 0; background: rgba(255, 255, 255, 0.1); }
 
 .dock-btn {
-  -webkit-app-region: no-drag; position: relative; width: 30px; height: 30px; border-radius: 9px; cursor: pointer;
-  display: grid; place-items: center; border: 1px solid transparent; background: transparent; color: var(--color-shades-800);
-  transition: background .12s ease, color .12s ease, transform .08s ease, border-color .12s ease;
+  -webkit-app-region: no-drag; position: relative; width: 34px; height: 34px; border-radius: 8px; cursor: pointer;
+  display: grid; place-items: center; border: 1px solid transparent; background: transparent; color: rgba(255, 255, 255, 0.86);
+  transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
 }
-.dock-btn svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.dock-btn:hover { background: rgba(52, 153, 203, 0.18); color: #fff; border-color: rgba(52, 153, 203, 0.35); }
-.dock-btn:active { transform: scale(0.92); }
-.dock-btn:focus-visible { outline: 2px solid var(--color-shades-600); outline-offset: 1px; }
-.dock-btn.primary { background: var(--color-shades-500); color: #fff; box-shadow: 0 2px 8px rgba(52, 153, 203, 0.45); }
-.dock-btn.primary:hover { background: var(--color-shades-600); }
+.dock-btn svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+.dock-btn:hover { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.06); color: #fff; }
+.dock-btn:active { transform: scale(0.92); background: rgba(255, 255, 255, 0.05); }
+.dock-btn:focus-visible { outline: 2px solid var(--color-shades-600, #5facd3); outline-offset: 1px; }
+.dock-btn.primary { background: var(--color-shades-500, #3499cb); color: #fff; border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: 0 2px 8px rgba(52, 153, 203, 0.4); }
+.dock-btn.primary:hover { background: var(--color-shades-600, #5facd3); }
 .dock-btn.rec .rec-dot { fill: #ef4444; stroke: none; }
-.dock-btn.rec:hover { background: rgba(239, 68, 68, 0.16); border-color: rgba(239, 68, 68, 0.4); }
+.dock-btn.rec:hover { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.3); }
 .dock-btn.recording { background: #dc2626; color: #fff; border-color: #f87171; animation: rec-pulse 1.3s ease-in-out infinite; }
 .dock-btn.recording .rec-dot { fill: #fff; }
-.dock-btn.small { width: 26px; height: 24px; }
-.dock-btn.small svg { width: 13px; height: 13px; }
-.dock-btn.danger:hover { background: rgba(239, 68, 68, 0.2); color: #fecaca; border-color: rgba(239, 68, 68, 0.4); }
-.badge { position: absolute; top: -4px; right: -5px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px;
-  background: #ef4444; color: #fff; font-size: 9px; font-weight: 700; line-height: 15px; text-align: center; }
+.dock-btn.small { width: 30px; height: 26px; color: rgba(255, 255, 255, 0.6); }
+.dock-btn.small svg { width: 14px; height: 14px; }
+.dock-btn.danger:hover { background: rgba(239, 68, 68, 0.18); color: #fecaca; border-color: rgba(239, 68, 68, 0.3); }
+.badge { position: absolute; top: -3px; right: -4px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px;
+  background: #ef4444; color: #fff; font-size: 9px; font-weight: 700; line-height: 15px; text-align: center;
+  box-shadow: 0 0 0 2px rgba(30, 34, 40, 0.95); }
 @keyframes rec-pulse { 50% { box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.25); } }
 
-/* Botón al que se contrae la barra. */
-.pill {
-  -webkit-app-region: no-drag; width: 30px; height: 40px; border-radius: 10px 0 0 10px; cursor: pointer;
-  display: grid; place-items: center; color: #fff; border: 1px solid rgba(137, 192, 220, 0.3);
-  background: linear-gradient(180deg, #0d2c3b 0%, #081f2b 100%); box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+@media (prefers-reduced-motion: reduce) {
+  .dock, .items > *, .tab { transition-duration: 0.01s !important; transition-delay: 0s !important; }
 }
-.pill svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
-.pill:hover { background: var(--color-shades-500); }
-body.collapsed { justify-content: flex-end; padding: 0; }
-body.collapsed .dock { display: none; }

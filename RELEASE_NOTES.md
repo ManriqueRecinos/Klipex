@@ -1,5 +1,11 @@
 # Notas de la Versión — Klipex
 
+## Versión `1.0.1` (2026-12-05)
+
+- **Klipex se inicia con Windows**: la versión instalada se activa sola al arrancar el equipo y abre directamente la barra, sin splash. Puedes desactivarlo desde la bandeja (**Iniciar con el sistema**) y se respeta tu elección.
+- **Barra flotante renovada**: pegada al borde derecho de la pantalla, con estilo de panel del sistema (superficie translúcida, borde sutil y sombra suave), sin recortes ni fondo negro.
+- **Barra recogida en una pestaña**: al pasar el mouse, la barra se despliega desde la propia pestaña con una animación fluida y los botones aparecen en cascada; al salir se recoge. Un clic la deja abierta. Al arrastrarla, se mueve solo en vertical y sigue pegada al borde.
+
 ## Versión `1.0.0` (2026-12-05)
 
 Primera versión estable de **Klipex | Captura, edita y pega**, lista para producción en **Windows 10/11 (64 bits)**, **macOS** y **Linux**.

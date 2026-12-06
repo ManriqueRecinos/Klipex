@@ -7,7 +7,13 @@
   <link rel="stylesheet" href="./toolbar.css" />
 </head>
 <body>
-  <div class="dock" role="toolbar" aria-label="Klipex">
+  <div class="dock" id="dock" role="toolbar" aria-label="Klipex">
+    <!-- Pestaña visible con la barra recogida: el mouse encima despliega la barra desde aquí; un clic la deja fija. -->
+    <div class="tab" id="tab" data-i18n-title="toolbar.expand" title="Abrir barra (clic para fijarla)" aria-hidden="true">
+      <span class="tab-dot"></span>
+      <svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
+    </div>
+    <div class="items" id="items">
     <div class="drag-handle" data-i18n-title="toolbar.drag" title="Arrastrar barra"><span></span><span></span><span></span></div>
 
     <div class="group" aria-label="Capturas" data-i18n-aria-label="toolbar.group_capture">
@@ -54,12 +60,8 @@
     <button id="btn-quit" class="dock-btn small danger" data-i18n-title="toolbar.quit" title="Salir">
       <svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>
     </button>
+    </div>
   </div>
-
-  <!-- Barra contraída: el mouse encima la abre; un clic la deja abierta. -->
-  <button id="pill" class="pill" hidden data-i18n-title="toolbar.expand" title="Abrir barra (clic para fijarla)">
-    <svg viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
-  </button>
 
   <script src="../shared/locales/es.js"></script>
   <script src="../shared/locales/en.js"></script>
