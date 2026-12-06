@@ -1,5 +1,11 @@
 # Notas de la Versión — Klipex
 
+## Versión `1.0.2` (2026-12-06)
+
+### Correcciones
+- **Las actualizaciones desde la app ahora se aplican de verdad.** Si `klipex.exe` seguía en uso, el instalador terminaba sin reemplazarlo y Klipex se reabría en la versión anterior. Ahora espera a que quede libre, comprueba que se reemplazó y lo reintenta si hace falta.
+- Si actualizaste a la 1.0.1 desde la app y sigues viendo congelamientos, instala esta versión con el instalador de esta página.
+
 ## Versión `1.0.1` (2026-12-06)
 
 ### Correcciones
