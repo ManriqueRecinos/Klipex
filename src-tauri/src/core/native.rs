@@ -241,11 +241,11 @@ pub fn copy_files_to_clipboard(paths: &[std::path::PathBuf]) -> bool {
             return false;
         }
         let list = paths.iter().map(|p| format!("'{}'", p.display().to_string().replace('\'', "''"))).collect::<Vec<_>>().join(",");
-        return std::process::Command::new("powershell")
+        std::process::Command::new("powershell")
             .args(["-NoProfile", "-NonInteractive", "-STA", "-Command", &format!("Set-Clipboard -LiteralPath {list}")])
             .creation_flags(0x0800_0000) // CREATE_NO_WINDOW
             .status()
-            .is_ok_and(|s| s.success());
+            .is_ok_and(|s| s.success())
     }
     #[cfg(not(windows))]
     {
