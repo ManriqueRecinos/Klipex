@@ -1,5 +1,10 @@
 # Notas de la Versión — Klipex
 
+## Versión `1.0.1` (2026-12-06)
+
+### Correcciones
+- **Klipex ya no se congela** al hacer una captura (recorte o pantalla completa) o empezar una grabación con el editor de imágenes o de video abierto. La barra lateral entraba en un bucle al intentar volver a pegarse al borde mientras Windows la tenía minimizada.
+
 ## Versión `1.0.0` (2026-12-06)
 
 Versión estable de **Klipex | Captura, edita y pega** para **Windows 10/11 (64 bits)**: captura, anota, graba y edita tu pantalla con una app de pocos MB. 100% gratis, sin anuncios y sin cuentas. macOS y Linux: experimentales, sin probar.
