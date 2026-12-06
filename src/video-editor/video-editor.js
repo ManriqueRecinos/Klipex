@@ -39,6 +39,9 @@
     color: '#ef4444',
     layers: [],
     selectedId: null,
+    splits: [],            // cortes de la pista de video (segundos)
+    cuts: [],              // tramos quitados del video: { start, end }
+    videoSel: null,        // inicio del tramo de video seleccionado
     hidden: new Set(),
     assets: new Map()      // id → { id, kind, name, url, img?, duration?, peaks? }
   };
@@ -50,16 +53,30 @@
   const selected = () => state.layers.find((l) => l.id === state.selectedId) || null;
   const quantize = (sec, free) => (free ? T.ms(sec) : T.snapToFrame(sec, state.fps));
   const fmt = (sec) => T.format(sec, state.mode, state.fps);
+  /** Tramo quitado que contiene `sec`, o null. */
+  const cutAt = (sec) => state.cuts.find((c) => sec >= c.start - 1e-4 && sec < c.end - 1e-4) || null;
+  /** Tramos de la pista de video entre cortes, marcando los quitados. */
+  function videoSegments() {
+    const pts = [0, ...state.splits.filter((p) => p > 0 && p < state.duration).sort((a, b) => a - b), state.duration];
+    return pts.slice(1).map((end, i) => {
+      const start = pts[i];
+      return { start, end, cut: state.cuts.some((c) => Math.abs(c.start - start) < 1e-4 && Math.abs(c.end - end) < 1e-4) };
+    });
+  }
 
   // ---------------------------------------------------------------- historial
   const undoStack = [];
   let redoStack = [];
-  const snapshot = () => JSON.stringify({ layers: state.layers, workIn: state.workIn, workOut: state.workOut });
+  const snapshot = () => JSON.stringify({ layers: state.layers, workIn: state.workIn, workOut: state.workOut, splits: state.splits, cuts: state.cuts, videoAudio: state.videoAudio });
   function restore(json) {
     const data = JSON.parse(json);
     state.layers = data.layers;
     state.workIn = data.workIn;
     state.workOut = data.workOut;
+    state.splits = data.splits || [];
+    state.cuts = data.cuts || [];
+    if (typeof data.videoAudio === 'boolean') { state.videoAudio = data.videoAudio; updateMuteButton(); }
+    state.videoSel = null;
     if (!selected()) state.selectedId = null;
     renderAll();
   }
@@ -150,6 +167,11 @@
     if (!state.ready) return;
     const start = now();
     if (start >= state.workOut - 1e-3 || start < state.workIn - 1e-3) seek(state.workIn);
+    const gap = cutAt(now());
+    if (gap) {
+      if (gap.end >= state.workOut - 1e-3) return;
+      seek(gap.end);
+    }
     video.muted = !state.videoAudio;
     video.play().catch(() => {});
     updatePlayButton();
@@ -187,11 +209,14 @@
     state.loop = !state.loop;
     $('btn-loop').classList.toggle('on', state.loop);
   });
-  $('btn-mute-video').addEventListener('click', () => {
-    state.videoAudio = !state.videoAudio;
+  function updateMuteButton() {
     video.muted = !state.videoAudio;
     $('btn-mute-video').classList.toggle('on', state.videoAudio);
     $('btn-mute-video').textContent = state.videoAudio ? '🔊' : '🔇';
+  }
+  $('btn-mute-video').addEventListener('click', () => {
+    state.videoAudio = !state.videoAudio;
+    updateMuteButton();
   });
 
   document.querySelectorAll('.tc-mode .seg').forEach((btn) => {
@@ -233,7 +258,11 @@
   function frameLoop() {
     if (isPlaying()) {
       const cur = now();
-      if (cur >= state.workOut - 0.5 / state.fps && state.workOut - state.workIn > minLen()) {
+      const gap = cutAt(cur);
+      if (gap && gap.end < state.workOut - 1e-3) {
+        // Tramo quitado: se salta al final del corte.
+        seek(gap.end);
+      } else if ((gap || cur >= state.workOut - 0.5 / state.fps) && state.workOut - state.workIn > minLen()) {
         if (state.loop) {
           seek(state.workIn);
           video.play().catch(() => {});
@@ -265,7 +294,10 @@
     const asset = state.assets.get(layer.assetId);
     if (!asset) return null;
     if (!el) {
-      el = new Audio(asset.url);
+      el = new Audio();
+      // El audio separado del video viene del protocolo propio: sin CORS se exportaría mudo.
+      if (!asset.url.startsWith('blob:')) el.crossOrigin = 'anonymous';
+      el.src = asset.url;
       el.preload = 'auto';
       pool.set(layer.id, el);
     }
@@ -929,15 +961,29 @@
       if (!l) {
         kind.textContent = KIND_ICON.video;
         label.textContent = t('videoEditor.video_track');
-        const clip = document.createElement('div');
-        clip.className = 'clip video';
-        clip.style.left = `${xOf(0)}px`;
-        clip.style.width = `${state.duration * state.pps}px`;
-        const name = document.createElement('span');
-        name.className = 'clip-label';
-        name.textContent = `${t('videoEditor.video_track')} · ${T.formatClock(state.duration)}`;
-        clip.appendChild(name);
-        lane.appendChild(clip);
+        // Un clip por tramo entre cortes; los tramos quitados se ven rayados y no se reproducen.
+        videoSegments().forEach((seg) => {
+          const clip = document.createElement('div');
+          const isSel = state.videoSel !== null && Math.abs(state.videoSel - seg.start) < 1e-4;
+          clip.className = `clip video${seg.cut ? ' cut' : ''}${isSel ? ' selected' : ''}`;
+          clip.style.left = `${xOf(seg.start)}px`;
+          clip.style.width = `${Math.max(3, (seg.end - seg.start) * state.pps)}px`;
+          clip.title = `${fmt(seg.start)} → ${fmt(seg.end)}${seg.cut ? `\n${t('videoEditor.segment_removed')}` : ''}`;
+          const name = document.createElement('span');
+          name.className = 'clip-label';
+          name.textContent = seg.cut ? t('videoEditor.segment_removed') : `${t('videoEditor.video_track')} · ${T.formatClock(seg.end - seg.start)}`;
+          clip.appendChild(name);
+          clip.addEventListener('mousedown', (e) => {
+            if (e.button !== 0) return;
+            e.stopPropagation();
+            pause();
+            state.selectedId = null;
+            state.videoSel = seg.start;
+            seek(timeOfClientX(e.clientX), { free: e.altKey });
+            renderAll();
+          });
+          lane.appendChild(clip);
+        });
         [[0, state.workIn], [state.workOut, state.duration]].forEach(([a, b]) => {
           if (b - a <= 0) return;
           const out = document.createElement('div');
@@ -1034,7 +1080,7 @@
 
   // Imán: cabezal, área de trabajo, inicio/fin y bordes de otras capas.
   function snapTargets(excludeId) {
-    const list = [{ time: 0 }, { time: state.duration }, { time: now() }, { time: state.workIn }, { time: state.workOut }];
+    const list = [{ time: 0 }, { time: state.duration }, { time: now() }, { time: state.workIn }, { time: state.workOut }, ...state.splits.map((time) => ({ time }))];
     state.layers.forEach((l) => {
       if (l.id !== excludeId) list.push({ time: l.start }, { time: l.end });
     });
@@ -1059,6 +1105,7 @@
     e.stopPropagation();
     pause();
     state.selectedId = l.id;
+    state.videoSel = null;
     renderInspector();
     document.querySelectorAll('.clip.selected').forEach((c) => c.classList.remove('selected'));
     const clipEl = e.currentTarget;
@@ -1155,6 +1202,7 @@
     if (e.button !== 0 || e.target.closest('.clip:not(.video)')) return;
     pause();
     state.selectedId = null;
+    state.videoSel = null;
     seek(timeOfClientX(e.clientX), { free: e.altKey });
     renderAll();
   });
@@ -1267,9 +1315,56 @@
     $('ly-volume').value = String(l.volume ?? 1);
   }
 
+  /** Quita el tramo de video seleccionado, o lo restaura si ya estaba quitado. */
+  function toggleVideoSegment() {
+    const seg = videoSegments().find((s) => state.videoSel !== null && Math.abs(s.start - state.videoSel) < 1e-4);
+    if (!seg) {
+      setStatus(t('videoEditor.segment_hint'));
+      return;
+    }
+    if (!seg.cut && videoSegments().filter((s) => !s.cut).length <= 1) return; // siempre queda video
+    pushHistory();
+    if (seg.cut) state.cuts = state.cuts.filter((c) => !(Math.abs(c.start - seg.start) < 1e-4 && Math.abs(c.end - seg.end) < 1e-4));
+    else state.cuts.push({ start: seg.start, end: seg.end });
+    renderAll();
+  }
+  /** Corta la pista de video en el cabezal. */
+  function splitVideo() {
+    const at = quantize(now());
+    if (at <= minLen() / 2 || at >= state.duration - minLen() / 2 || cutAt(at) || state.splits.some((p) => Math.abs(p - at) < 1e-4)) {
+      setStatus(t('videoEditor.split_hint'));
+      return;
+    }
+    pushHistory();
+    state.splits.push(at);
+    state.videoSel = at;
+    renderAll();
+  }
+  /** Pasa el audio del video a una pista aparte que se puede cortar, mover y silenciar. */
+  function detachAudio() {
+    if (!state.ready) return;
+    if (!state.videoAudio) {
+      setStatus(t('videoEditor.audio_already_detached'));
+      return;
+    }
+    pushHistory();
+    const asset = { id: uid(), kind: 'audio', name: t('videoEditor.video_audio_name'), url: video.src, duration: state.duration, peaks: null };
+    state.assets.set(asset.id, asset);
+    const layer = { id: uid(), type: 'audio', assetId: asset.id, name: asset.name, start: 0, offset: 0, volume: 1, end: state.duration, color: '#2f8f62' };
+    state.layers.push(layer);
+    state.videoAudio = false;
+    updateMuteButton();
+    state.selectedId = layer.id;
+    state.videoSel = null;
+    renderAll();
+    setStatus(t('videoEditor.audio_detached'));
+  }
+  $('btn-detach-audio').addEventListener('click', detachAudio);
+  $('btn-cut-segment').addEventListener('click', toggleVideoSegment);
+
   function deleteSelected() {
     const l = selected();
-    if (!l) return;
+    if (!l) { if (state.videoSel !== null) toggleVideoSegment(); return; }
     pushHistory();
     state.layers = state.layers.filter((x) => x.id !== l.id);
     state.selectedId = null;
@@ -1293,8 +1388,9 @@
   }
   function splitSelected() {
     const l = selected();
+    if (!l) { splitVideo(); return; }
     const at = quantize(now());
-    if (!l || at <= l.start + minLen() / 2 || at >= l.end - minLen() / 2) {
+    if (at <= l.start + minLen() / 2 || at >= l.end - minLen() / 2) {
       setStatus(t('videoEditor.split_hint'));
       return;
     }
@@ -1330,7 +1426,7 @@
     if (e.key === 'Home') { e.preventDefault(); pause(); seek(0); return; }
     if (e.key === 'End') { e.preventDefault(); pause(); seek(state.duration); return; }
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); deleteSelected(); return; }
-    if (e.key === 'Escape') { draft = null; state.selectedId = null; renderAll(); return; }
+    if (e.key === 'Escape') { draft = null; state.selectedId = null; state.videoSel = null; renderAll(); return; }
     if (e.key === '+' || e.key === '=') { setZoom(state.pps * 1.5); return; }
     if (e.key === '-') { setZoom(state.pps / 1.5); return; }
     const toolKey = Object.keys(toolShortcuts).find((tool) => String(toolShortcuts[tool] || '').toLowerCase() === key);
@@ -1474,8 +1570,27 @@
       if (recorder.state !== 'inactive') recorder.stop();
     }
 
-    src.currentTime = from + 0.0005;
+    // Si el área de trabajo empieza dentro de un tramo quitado, se arranca tras el corte.
+    let startAt = from;
+    for (let g = cutAt(startAt); g; g = cutAt(startAt)) startAt = g.end;
+    if (startAt >= to - 1e-3) throw new Error('empty');
+    src.currentTime = startAt + 0.0005;
     await new Promise((r) => { src.onseeked = r; });
+    let jumping = false;
+    // Tramo quitado: se pausa la grabación, se salta al final del corte y se sigue.
+    const jumpOver = (gap) => {
+      jumping = true;
+      recorder.pause();
+      src.pause();
+      syncAudio(0, false, exportPool);
+      src.addEventListener('seeked', () => {
+        if (done) return;
+        drawAt(gap.end);
+        recorder.resume();
+        src.play().catch(() => {}).finally(() => { jumping = false; });
+      }, { once: true });
+      src.currentTime = gap.end + 0.0005;
+    };
     const drawAt = (time) => {
       ectx.drawImage(src, 0, 0, canvas.width, canvas.height);
       state.layers.forEach((l) => { if (layerVisibleAt(l, time)) drawLayer(ectx, l); });
@@ -1483,13 +1598,18 @@
       $('export-bar-fill').style.width = `${pct}%`;
       $('export-pct').textContent = `${pct}%`;
     };
-    drawAt(from);
+    drawAt(startAt);
     recorder.start(250);
     await src.play();
 
     const tick = (time) => {
-      if (done) return;
-      if (time >= to - 0.5 / state.fps || src.ended) {
+      if (done || jumping) return;
+      const gap = cutAt(time);
+      if (gap && gap.end < to - 1e-3) {
+        jumpOver(gap);
+        return;
+      }
+      if (gap || time >= to - 0.5 / state.fps || src.ended) {
         drawAt(Math.min(time, to));
         stop();
         return;
@@ -1504,7 +1624,7 @@
       const loop = () => { tick(src.currentTime); if (!done) requestAnimationFrame(loop); };
       requestAnimationFrame(loop);
     }
-    src.addEventListener('ended', stop);
+    src.addEventListener('ended', () => { if (!jumping) stop(); });
 
     await stopped;
     if (actx) actx.close();

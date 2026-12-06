@@ -510,7 +510,7 @@ function setupReport() {
     });
     pick.hidden = false;
   });
-  $('rp-send').addEventListener('click', async () => {
+  document.querySelectorAll('.rp-send').forEach((btn) => btn.addEventListener('click', async () => {
     const payload = {
       title: $('rp-title').value.trim(),
       description: $('rp-desc').value.trim(),
@@ -528,13 +528,13 @@ function setupReport() {
       setStatus($('rp-status'), 'report.invalid_email', null, true);
       return;
     }
-    $('rp-send').disabled = true;
+    document.querySelectorAll('.rp-send').forEach((b) => { b.disabled = true; });
     setStatus($('rp-status'), 'report.preparing');
-    const res = await api.submitBugReport(payload);
-    $('rp-send').disabled = false;
+    const res = await api.submitBugReport(payload, btn.dataset.client);
+    document.querySelectorAll('.rp-send').forEach((b) => { b.disabled = false; });
     if (res && res.ok) setStatus($('rp-status'), 'report.ready', { count: payload.images.length });
     else setStatus($('rp-status'), 'report.failed', null, true);
-  });
+  }));
 }
 
 /* -------------------------------- inicio -------------------------------- */

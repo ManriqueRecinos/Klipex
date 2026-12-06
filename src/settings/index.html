@@ -157,7 +157,9 @@
           <label class="switch-row"><input type="checkbox" id="rp-sysinfo" checked /><span data-i18n="report.include_system">Incluir versión de Klipex y del sistema operativo</span></label>
         </div>
         <div class="report-actions">
-          <button type="button" class="primary" id="rp-send" data-i18n="report.send">Preparar correo</button>
+          <button type="button" class="primary rp-send" data-client="gmail" data-i18n="report.send_gmail">Enviar con Gmail</button>
+          <button type="button" class="rp-send" data-client="outlook" data-i18n="report.send_outlook">Enviar con Outlook</button>
+          <button type="button" class="rp-send" data-client="default" data-i18n="report.send">Otra app de correo</button>
           <span class="hint" data-i18n="report.how_it_works">Se abrirá tu programa de correo y la carpeta con las capturas para que las adjuntes.</span>
         </div>
         <div class="status" id="rp-status" role="status"></div>

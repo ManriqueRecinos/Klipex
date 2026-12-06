@@ -89,8 +89,42 @@ pub fn encode(s: &str) -> String {
         .collect()
 }
 
+/// Dónde se redacta el correo: Gmail u Outlook en el navegador, o la app de correo del sistema.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Client {
+    Gmail,
+    Outlook,
+    Default,
+}
+
+impl Client {
+    pub fn parse(v: &Value) -> Client {
+        match v.as_str() {
+            Some("gmail") => Client::Gmail,
+            Some("outlook") => Client::Outlook,
+            _ => Client::Default,
+        }
+    }
+}
+
+/// Enlace para redactar el correo en el cliente elegido, con asunto y cuerpo ya escritos.
+pub fn compose_url(client: Client, r: &Report, info: &str, folder: &Path) -> String {
+    let (subject, body) = message(r, info, folder);
+    let (to, su, bo) = (encode(SUPPORT_EMAIL), encode(&subject), encode(&body));
+    match client {
+        Client::Gmail => format!("https://mail.google.com/mail/?view=cm&fs=1&to={to}&su={su}&body={bo}"),
+        Client::Outlook => format!("https://outlook.live.com/mail/0/deeplink/compose?to={to}&subject={su}&body={bo}"),
+        Client::Default => format!("mailto:{SUPPORT_EMAIL}?subject={su}&body={bo}"),
+    }
+}
+
 /// Enlace mailto con asunto y cuerpo recortado.
 pub fn mailto(r: &Report, info: &str, folder: &Path) -> String {
+    compose_url(Client::Default, r, info, folder)
+}
+
+/// Asunto y cuerpo del correo (cuerpo recortado: los clientes truncan URLs largas).
+fn message(r: &Report, info: &str, folder: &Path) -> (String, String) {
     let mut lines = vec![r.description.clone()];
     if !r.steps.is_empty() {
         lines.extend([String::new(), "Pasos:".into(), r.steps.clone()]);
@@ -110,11 +144,11 @@ pub fn mailto(r: &Report, info: &str, folder: &Path) -> String {
         body = format!("{cut}…\n(Informe completo en {})", folder.join("reporte.md").display());
     }
     let subject: String = format!("[Klipex bug] {}", r.title).chars().take(150).collect();
-    format!("mailto:{SUPPORT_EMAIL}?subject={}&body={}", encode(&subject), encode(&body))
+    (subject, body)
 }
 
 /// Escribe el informe y las capturas; devuelve la carpeta y el enlace mailto.
-pub fn write(r: &Report, reports_dir: &Path, stamp: &str, version: &str) -> Result<(PathBuf, String), String> {
+pub fn write(r: &Report, client: Client, reports_dir: &Path, stamp: &str, version: &str) -> Result<(PathBuf, String), String> {
     let folder = reports_dir.join(format!("reporte-{stamp}"));
     std::fs::create_dir_all(&folder).map_err(|e| e.to_string())?;
     let info = if r.include_system_info { system_info(version) } else { String::new() };
@@ -122,7 +156,7 @@ pub fn write(r: &Report, reports_dir: &Path, stamp: &str, version: &str) -> Resu
     for (i, img) in r.images.iter().enumerate() {
         std::fs::write(folder.join(format!("captura-{}.png", i + 1)), native::decode_png_data_url(img)?).map_err(|e| e.to_string())?;
     }
-    let url = mailto(r, &info, &folder);
+    let url = compose_url(client, r, &info, &folder);
     Ok((folder, url))
 }
 
@@ -168,7 +202,7 @@ mod tests {
     #[test]
     fn escribe_informe_y_capturas() {
         let dir = std::env::temp_dir().join(format!("klipex-bug-{}", std::process::id()));
-        let (folder, url) = write(&parse(&ok()).unwrap(), &dir, "2026-01-01T00-00-00", "1.0.0").unwrap();
+        let (folder, url) = write(&parse(&ok()).unwrap(), Client::Default, &dir, "2026-01-01T00-00-00", "1.0.0").unwrap();
         assert!(folder.join("reporte.md").exists() && folder.join("captura-1.png").exists());
         assert!(url.starts_with("mailto:"));
         let _ = std::fs::remove_dir_all(dir);

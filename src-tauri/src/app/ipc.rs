@@ -157,7 +157,7 @@ pub(crate) async fn ipc_invoke(app: AppHandle, window: WebviewWindow, channel: S
             let report = bug::parse(arg(&args, 0)).ok_or("Argumento inválido")?;
             let dir = app.path().document_dir().map_err(|e| e.to_string())?.join("Klipex").join("Reportes");
             let version = app.package_info().version.to_string();
-            let (folder, url) = bug::write(&report, &dir, &utc_stamp(false), &version)?;
+            let (folder, url) = bug::write(&report, bug::Client::parse(arg(&args, 1)), &dir, &utc_stamp(false), &version)?;
             native::open_url(&url);
             if !report.images.is_empty() {
                 native::open_url(&folder.display().to_string());

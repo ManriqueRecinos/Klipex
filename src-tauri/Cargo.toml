@@ -1,6 +1,6 @@
 [package]
 name = "klipex"
-version = "1.0.0"
+version = "1.0.1"
 description = "Klipex: capturas de pantalla, anotaciones y video"
 authors = ["Manrique Recinos"]
 repository = "https://github.com/ManriqueRecinos/Klipex"

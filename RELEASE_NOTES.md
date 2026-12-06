@@ -1,5 +1,15 @@
 # Notas de la Versión — Klipex
 
+## Versión `1.0.1` (2026-12-06)
+
+### Reportar un problema
+- El correo ya no se queda en una carpeta local: elige **Enviar con Gmail**, **Enviar con Outlook** u **Otra app de correo** y se abre el mensaje ya redactado (destinatario, asunto y descripción). Si adjuntaste capturas, también se abre la carpeta para arrastrarlas al correo.
+
+### Editor de video
+- Mismos colores grises que el resto de la aplicación.
+- **Cortar el video**: con el cabezal en el punto deseado pulsa **S** (o ✂) para dividir la pista de video; selecciona un tramo y pulsa **Supr** (o ⌫) para quitarlo. Los tramos quitados se ven rayados, se saltan al reproducir y no se exportan. Volver a pulsar **Supr** lo restaura.
+- **Separar el audio**: el botón **Separar audio** pasa el sonido del video a su propia pista, que puedes dividir con **S**, borrar por partes, mover o bajar de volumen.
+
 ## Versión `1.0.0` (2026-12-06)
 
 Versión estable de **Klipex | Captura, edita y pega** para **Windows 10/11 (64 bits)**, **macOS** y **Linux**: captura, anota y graba tu pantalla con una app de pocos MB.
