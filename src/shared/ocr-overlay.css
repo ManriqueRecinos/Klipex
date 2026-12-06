@@ -1,7 +1,7 @@
 /* Selector de texto OCR (compartido por recorte y editor) */
 .kx-ocr-backdrop {
   position: fixed; inset: 0; z-index: 2147483000; cursor: crosshair;
-  background: rgba(2, 12, 18, 0.35); user-select: none;
+  background: rgba(16, 18, 22, 0.35); user-select: none;
 }
 .kx-ocr-layer {
   position: fixed; outline: 2px dashed rgba(52, 153, 203, 0.9); outline-offset: 2px; pointer-events: none;
@@ -12,15 +12,15 @@
   transition: background 0.08s ease;
 }
 .kx-ocr-word:hover { background: rgba(52, 153, 203, 0.32); }
-.kx-ocr-word.selected { background: rgba(52, 153, 203, 0.58); border-color: #7cc4ea; }
+.kx-ocr-word.selected { background: rgba(52, 153, 203, 0.58); border-color: #d1d5db; }
 .kx-ocr-marquee {
-  position: fixed; border: 1px solid #7cc4ea; background: rgba(124, 196, 234, 0.15); pointer-events: none;
+  position: fixed; border: 1px solid #d1d5db; background: rgba(229, 231, 235, 0.15); pointer-events: none;
 }
 .kx-ocr-panel {
   position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 2147483001;
   display: flex; align-items: center; gap: 10px; max-width: min(760px, calc(100vw - 32px));
-  padding: 10px 12px; border-radius: 12px; background: #0b2a39; color: #e6f2f8;
-  border: 1px solid rgba(124, 196, 234, 0.35); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  padding: 10px 12px; border-radius: 12px; background: #22262d; color: #f3f4f6;
+  border: 1px solid rgba(229, 231, 235, 0.35); box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
   font: 13px var(--font-sans, Arial, sans-serif); cursor: default;
 }
 .kx-ocr-status { white-space: nowrap; font-weight: 600; }
@@ -28,11 +28,11 @@
   flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0.75;
 }
 .kx-ocr-panel button {
-  border: 1px solid rgba(124, 196, 234, 0.4); background: transparent; color: inherit; border-radius: 8px;
+  border: 1px solid rgba(229, 231, 235, 0.4); background: transparent; color: inherit; border-radius: 8px;
   padding: 6px 10px; font: inherit; cursor: pointer; white-space: nowrap;
 }
 .kx-ocr-panel button.primary { background: #3499cb; border-color: #3499cb; color: #fff; }
 .kx-ocr-panel button:disabled { opacity: 0.45; cursor: not-allowed; }
 .kx-ocr-hint { position: fixed; left: 50%; top: 18px; transform: translateX(-50%); z-index: 2147483001;
-  padding: 6px 12px; border-radius: 999px; background: rgba(11, 42, 57, 0.92); color: #e6f2f8;
+  padding: 6px 12px; border-radius: 999px; background: rgba(34, 38, 45, 0.92); color: #f3f4f6;
   font: 12px var(--font-sans, Arial, sans-serif); pointer-events: none; }

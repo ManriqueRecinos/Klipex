@@ -112,7 +112,7 @@ body.platform-darwin .window-controls {
   border: 1px solid var(--color-shades-300);
   border-radius: 0;
   padding: 4px;
-  box-shadow: 0 12px 28px rgba(4, 14, 20, 0.75);
+  box-shadow: 0 12px 28px rgba(18, 20, 24, 0.75);
   z-index: 9999;
 }
 
@@ -450,7 +450,7 @@ body.platform-darwin .window-controls {
   width: 72px;
   height: 46px;
   border: 2px solid var(--color-shades-300);
-  background: #041017;
+  background: #121418;
   cursor: pointer;
   flex-shrink: 0;
   overflow: hidden;
@@ -474,7 +474,7 @@ body.platform-darwin .window-controls {
   width: 16px;
   height: 16px;
   border: none;
-  background: rgba(8, 31, 43, 0.85);
+  background: rgba(26, 29, 35, 0.85);
   color: #ffffff;
   font-size: 10px;
   line-height: 16px;

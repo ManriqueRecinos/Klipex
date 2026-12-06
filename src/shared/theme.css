@@ -23,15 +23,15 @@
 }
 
 :root {
-  --color-shades-900: #d9eaf2;
-  --color-shades-800: #b2d5e6;
-  --color-shades-700: #89c0dc;
+  --color-shades-900: #f3f4f6;
+  --color-shades-800: #e5e7eb;
+  --color-shades-700: #c4c8cf;
   --color-shades-600: #5facd3;
   --color-shades-500: #3499cb;
   --color-shades-400: #277ba5;
-  --color-shades-300: #1c5d7d;
-  --color-shades-200: #113e55;
-  --color-shades-100: #081f2b;
+  --color-shades-300: #3a404a;
+  --color-shades-200: #2a2f37;
+  --color-shades-100: #1a1d23;
 
   --font-sans: Arial, Helvetica, sans-serif;
 }

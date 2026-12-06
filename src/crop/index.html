@@ -14,7 +14,7 @@
       overflow: hidden;
       cursor: crosshair;
       user-select: none;
-      background: rgba(8, 31, 43, 0.02);
+      background: rgba(26, 29, 35, 0.02);
       font-family: var(--font-sans);
     }
     #bg-canvas, #draw-canvas {
@@ -28,13 +28,13 @@
     #overlay {
       position: fixed;
       inset: 0;
-      background: rgba(8, 31, 43, 0.52);
+      background: rgba(26, 29, 35, 0.52);
       pointer-events: none;
     }
     #selection {
       position: fixed;
       border: 1.5px solid var(--color-shades-500);
-      box-shadow: 0 0 0 9999px rgba(8, 31, 43, 0.52);
+      box-shadow: 0 0 0 9999px rgba(26, 29, 35, 0.52);
       background: transparent;
       display: none;
       pointer-events: none;
@@ -187,10 +187,10 @@
     </button>
     <div class="tb-sep"></div>
     <button class="color-dot active" data-color="#3499cb" style="background:#3499cb" title="Azul Principal" data-i18n-title="crop.azul_principal"></button>
-    <button class="color-dot" data-color="#89c0dc" style="background:#89c0dc" title="Celeste" data-i18n-title="crop.celeste"></button>
+    <button class="color-dot" data-color="#c4c8cf" style="background:#c4c8cf" title="Celeste" data-i18n-title="crop.celeste"></button>
     <button class="color-dot" data-color="#ef4444" style="background:#ef4444" title="Rojo" data-i18n-title="crop.rojo"></button>
     <button class="color-dot" data-color="#facc15" style="background:#facc15" title="Amarillo" data-i18n-title="crop.amarillo"></button>
-    <input type="color" id="crop-rgb-picker" value="#3499cb" title="Color RGB personalizado" style="width:18px;height:18px;padding:0;border:1px solid #3c4f5c;border-radius:3px;background:transparent;cursor:pointer;"  data-i18n-title="crop.color_rgb_personalizado"/>
+    <input type="color" id="crop-rgb-picker" value="#3499cb" title="Color RGB personalizado" style="width:18px;height:18px;padding:0;border:1px solid #4a505a;border-radius:3px;background:transparent;cursor:pointer;"  data-i18n-title="crop.color_rgb_personalizado"/>
     <input id="tb-stroke" class="tb-stroke" type="range" min="2" max="14" value="4" title="Grosor / Tamaño"  data-i18n-title="crop.grosor_tamano"/>
     <div class="tb-sep"></div>
     <button class="tb-btn" id="btn-undo" title="Deshacer (Ctrl+Z)" data-i18n-title="crop.deshacer_ctrl_z"><i data-lucide="undo-2" style="width:15px;height:15px;"></i></button>
