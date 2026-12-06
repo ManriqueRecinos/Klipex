@@ -357,74 +357,179 @@ pub fn download(url: &str, dest: &Path, expected: u64, version: &str, cancel: Ar
     Ok((total, hex(&h.finalize())))
 }
 
-/// Ruta entre comillas simples para PowerShell.
-fn ps_quote(p: &Path) -> String {
-    format!("'{}'", p.to_string_lossy().replace('\'', "''"))
+/// Cómo aplica el ayudante la actualización.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ApplyMode {
+    /// Sustituir el exe (delta o portable).
+    Exe,
+    /// Ejecutar el instalador NSIS en silencio.
+    Installer,
 }
 
-/// Script para el instalador NSIS: espera a que Klipex se cierre, instala en silencio y lo abre.
-pub fn relaunch_script(pid: u32, installer: &Path, exe: &Path) -> String {
-    [
-        "$ErrorActionPreference = 'SilentlyContinue'".to_owned(),
-        format!("Wait-Process -Id {pid} -Timeout 60"),
-        format!("$p = Start-Process -FilePath {} -ArgumentList '/S' -PassThru -Wait", ps_quote(installer)),
-        format!("Start-Process -FilePath {}", ps_quote(exe)),
-        format!("Remove-Item -LiteralPath {} -Force", ps_quote(installer)),
-        String::new(),
-    ]
-    .join("\r\n")
+impl ApplyMode {
+    fn as_arg(self) -> &'static str {
+        match self { ApplyMode::Exe => "exe", ApplyMode::Installer => "installer" }
+    }
 }
 
-/// Script para sustituir el exe (delta o portable): espera a que Klipex se cierre, copia el exe
-/// nuevo encima (con reintentos por si el antivirus lo retiene), actualiza la versión que muestra
-/// "Aplicaciones instaladas" si es la versión instalada y vuelve a abrirlo.
-pub fn replace_script(pid: u32, new_exe: &Path, exe: &Path, version: &str) -> String {
-    [
-        "$ErrorActionPreference = 'SilentlyContinue'".to_owned(),
-        format!("Wait-Process -Id {pid} -Timeout 60"),
-        "$ok = $false".to_owned(),
-        format!(
-            "for ($i = 0; $i -lt 40 -and -not $ok; $i++) {{ try {{ Copy-Item -LiteralPath {} -Destination {} -Force -ErrorAction Stop; $ok = $true }} catch {{ Start-Sleep -Milliseconds 500 }} }}",
-            ps_quote(new_exe),
-            ps_quote(exe)
-        ),
-        format!(
-            "if ($ok) {{ Get-ChildItem 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall' | Where-Object {{ (Get-ItemProperty $_.PSPath).DisplayName -eq 'Klipex' }} | ForEach-Object {{ Set-ItemProperty -Path $_.PSPath -Name DisplayVersion -Value '{version}' }} }}"
-        ),
-        format!("Start-Process -FilePath {}", ps_quote(exe)),
-        format!("Remove-Item -LiteralPath {} -Force", ps_quote(new_exe)),
-        String::new(),
+/// Argumentos con los que se lanza el ayudante.
+pub fn helper_args(mode: ApplyMode, pid: u32, src: &Path, target: &Path, version: &str) -> Vec<std::ffi::OsString> {
+    vec![
+        "--apply-update".into(),
+        mode.as_arg().into(),
+        pid.to_string().into(),
+        src.into(),
+        target.into(),
+        version.into(),
     ]
-    .join("\r\n")
+}
+
+/// Antes la sustitución la hacía un script de PowerShell oculto lanzado al cerrar Klipex. En
+/// algunos equipos ese script no llegaba a ejecutarse: Klipex se cerraba y no volvía a abrirse.
+/// Ahora lo hace una copia del propio Klipex en modo ayudante (sin PowerShell ni
+/// ExecutionPolicy Bypass), que deja un registro en `updates/update.log`.
+///
+/// Devuelve false si los argumentos no son de modo ayudante.
+pub fn helper_main(args: &[String]) -> bool {
+    let Some(i) = args.iter().position(|a| a == "--apply-update") else { return false };
+    let rest = &args[i + 1..];
+    if rest.len() != 5 {
+        return true;
+    }
+    let mode = match rest[0].as_str() { "exe" => ApplyMode::Exe, "installer" => ApplyMode::Installer, _ => return true };
+    let Ok(pid) = rest[1].parse::<u32>() else { return true };
+    let (src, target, version) = (PathBuf::from(&rest[2]), PathBuf::from(&rest[3]), rest[4].clone());
+    let log_path = src.parent().map(|d| d.join("update.log"));
+    let log = |msg: &str| {
+        if let Some(p) = &log_path {
+            if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(p) {
+                let _ = writeln!(f, "[{}] {msg}", std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0));
+            }
+        }
+    };
+    if let Err(e) = validate_helper_paths(&src, &target, &version) {
+        log(&format!("Argumentos rechazados: {e}"));
+        return true;
+    }
+    log(&format!("Aplicando {version} ({}) sobre {}", mode.as_arg(), target.display()));
+    wait_for_exit(pid, 60_000);
+    let result = match mode {
+        ApplyMode::Exe => replace_exe(&src, &target).map(|_| set_display_version(&version)),
+        ApplyMode::Installer => run_installer(&src),
+    };
+    match &result {
+        Ok(()) => log("Actualización aplicada."),
+        Err(e) => log(&format!("Fallo al aplicar: {e}")),
+    }
+    // Se reabre Klipex aunque falle: mejor la versión anterior que ninguna.
+    match spawn_detached(&target, &[]) {
+        Ok(()) => log("Klipex reabierto."),
+        Err(e) => log(&format!("No se pudo reabrir Klipex: {e}")),
+    }
+    let _ = std::fs::remove_file(&src);
+    true
+}
+
+/// El origen debe ser una descarga de `updates/` y el destino el exe de Klipex.
+fn validate_helper_paths(src: &Path, target: &Path, version: &str) -> Result<(), String> {
+    let name = src.file_name().and_then(|n| n.to_str()).unwrap_or_default();
+    let in_updates = src.parent().and_then(|p| p.file_name()).and_then(|n| n.to_str()) == Some("updates");
+    if !in_updates || !name.starts_with("Klipex-") || !name.ends_with(".exe") || !src.is_file() {
+        return Err(format!("origen no válido: {}", src.display()));
+    }
+    let tname = target.file_name().and_then(|n| n.to_str()).unwrap_or_default().to_ascii_lowercase();
+    if !tname.starts_with("klipex") || !tname.ends_with(".exe") || !target.is_absolute() {
+        return Err(format!("destino no válido: {}", target.display()));
+    }
+    if !version.split('.').all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit())) || version.split('.').count() != 3 {
+        return Err(format!("versión no válida: {version}"));
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
+fn wait_for_exit(pid: u32, timeout_ms: u32) {
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::System::Threading::{OpenProcess, WaitForSingleObject, PROCESS_SYNCHRONIZE};
+    unsafe {
+        let h = OpenProcess(PROCESS_SYNCHRONIZE, 0, pid);
+        if !h.is_null() {
+            WaitForSingleObject(h, timeout_ms);
+            CloseHandle(h);
+        }
+    }
 }
 
 #[cfg(not(windows))]
-pub fn launch_script(_script: &Path) -> Result<(), String> {
-    Err("La instalación automática solo está disponible en Windows.".into())
+fn wait_for_exit(_pid: u32, _timeout_ms: u32) {}
+
+/// Copia el exe nuevo encima del actual, con reintentos (antivirus, cierre lento).
+fn replace_exe(src: &Path, target: &Path) -> Result<(), String> {
+    let mut last = String::new();
+    for _ in 0..60 {
+        match std::fs::copy(src, target) {
+            Ok(_) => return Ok(()),
+            Err(e) => last = e.to_string(),
+        }
+        std::thread::sleep(std::time::Duration::from_millis(500));
+    }
+    Err(last)
+}
+
+/// Instalador NSIS en silencio; espera a que termine.
+fn run_installer(setup: &Path) -> Result<(), String> {
+    let status = no_window(std::process::Command::new(setup).arg("/S")).status().map_err(|e| e.to_string())?;
+    if status.success() { Ok(()) } else { Err(format!("el instalador terminó con {status}")) }
+}
+
+/// Actualiza la versión que muestra "Aplicaciones instaladas" (solo si está instalado con NSIS).
+fn set_display_version(version: &str) {
+    let base = r"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall";
+    let Ok(out) = no_window(std::process::Command::new("reg.exe").args(["query", base, "/s", "/f", "Klipex", "/d", "/e"])).output() else { return };
+    for key in String::from_utf8_lossy(&out.stdout).lines().filter(|l| l.starts_with("HKEY_")) {
+        let _ = no_window(std::process::Command::new("reg.exe").args(["add", key.trim(), "/v", "DisplayVersion", "/d", version, "/f"])).status();
+    }
+}
+
+fn no_window(cmd: &mut std::process::Command) -> &mut std::process::Command {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    cmd
+}
+
+/// Lanza un proceso independiente de Klipex (sale del job si se puede, para no morir con él).
+pub fn spawn_detached(exe: &Path, args: &[std::ffi::OsString]) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const DETACHED: u32 = 0x0000_0008 | 0x0000_0200; // DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
+        const BREAKAWAY: u32 = 0x0100_0000; // CREATE_BREAKAWAY_FROM_JOB
+        let spawn = |flags: u32| std::process::Command::new(exe).args(args).creation_flags(flags).spawn();
+        spawn(DETACHED | BREAKAWAY).or_else(|_| spawn(DETACHED)).map(|_| ()).map_err(|e| e.to_string())
+    }
+    #[cfg(not(windows))]
+    {
+        std::process::Command::new(exe).args(args).spawn().map(|_| ()).map_err(|e| e.to_string())
+    }
+}
+
+/// Copia el exe en ejecución a `updates/` y lo lanza como ayudante que aplica la actualización.
+pub fn launch_helper(dir: &Path, tag: &str, mode: ApplyMode, src: &Path, target: &Path, version: &str) -> Result<(), String> {
+    if !cfg!(windows) {
+        return Err("La instalación automática solo está disponible en Windows.".into());
+    }
+    let helper = dir.join(format!("Klipex-updater-{tag}.exe"));
+    std::fs::copy(target, &helper).map_err(|e| format!("No se pudo preparar el ayudante: {e}"))?;
+    spawn_detached(&helper, &helper_args(mode, std::process::id(), src, target, version))
 }
 
 /// Instalación NSIS de Windows (no la versión portable): el desinstalador está junto al exe.
 pub fn is_installed() -> bool {
     cfg!(windows)
         && std::env::current_exe().ok().and_then(|p| p.parent().map(|d| d.join("uninstall.exe").exists())).unwrap_or(false)
-}
-
-#[cfg(windows)]
-pub fn launch_script(script: &Path) -> Result<(), String> {
-    use std::os::windows::process::CommandExt;
-    const DETACHED: u32 = 0x0000_0008 | 0x0800_0000; // DETACHED_PROCESS | CREATE_NO_WINDOW
-    const BREAKAWAY: u32 = 0x0100_0000; // CREATE_BREAKAWAY_FROM_JOB
-    let spawn = |flags: u32| {
-        std::process::Command::new("powershell.exe")
-            .args(["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-WindowStyle", "Hidden", "-File"])
-            .arg(script)
-            .creation_flags(flags)
-            .spawn()
-    };
-    // Si Klipex se abrió dentro de un job (lanzadores, terminales), el script debe salir de él:
-    // si no, muere junto con Klipex y la actualización nunca se aplica. Si el job no lo permite,
-    // se lanza igualmente sin esa opción.
-    spawn(DETACHED | BREAKAWAY).or_else(|_| spawn(DETACHED)).map(|_| ()).map_err(|e| e.to_string())
 }
 
 /// Borra instaladores y scripts sobrantes.
@@ -583,20 +688,40 @@ mod tests {
     }
 
     #[test]
-    fn script_de_relanzamiento() {
-        let s = relaunch_script(42, Path::new("C:\\u\\it's\\setup.exe"), Path::new("C:\\K\\klipex.exe"));
-        assert!(s.contains("Wait-Process -Id 42"));
-        assert!(s.contains("'C:\\u\\it''s\\setup.exe' -ArgumentList '/S'"));
-        assert!(s.contains("Start-Process -FilePath 'C:\\K\\klipex.exe'"));
-        let r = replace_script(7, Path::new("C:\\u\\new.exe"), Path::new("C:\\K\\klipex.exe"), "1.0.1");
-        assert!(r.contains("Wait-Process -Id 7"));
-        assert!(r.contains("Copy-Item -LiteralPath 'C:\\u\\new.exe' -Destination 'C:\\K\\klipex.exe' -Force"));
-        assert!(r.contains("-Value '1.0.1'"));
+    fn ayudante_valida_argumentos() {
+        let root = std::env::temp_dir().join(format!("klipex-helper-{}", std::process::id()));
+        let dir = root.join("updates");
+        std::fs::create_dir_all(&dir).unwrap();
+        let src = dir.join("Klipex-new-1.0.1-7.exe");
+        std::fs::write(&src, b"x").unwrap();
+        let target = Path::new("C:\\K\\klipex.exe");
+        assert!(validate_helper_paths(&src, target, "1.0.1").is_ok());
+        assert!(validate_helper_paths(&src, target, "1.0").is_err());
+        assert!(validate_helper_paths(&src, Path::new("C:\\Windows\\system32\\cmd.exe"), "1.0.1").is_err());
+        let outside = root.join("Klipex-x.exe");
+        std::fs::write(&outside, b"x").unwrap();
+        assert!(validate_helper_paths(&outside, target, "1.0.1").is_err());
+        let args: Vec<String> = helper_args(ApplyMode::Installer, 42, &src, target, "1.0.1").iter().map(|a| a.to_string_lossy().into_owned()).collect();
+        assert_eq!(args[..3], ["--apply-update", "installer", "42"]);
+        assert!(!helper_main(&["klipex.exe".into(), "--hidden".into()]));
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn ayudante_sustituye_el_exe() {
+        let root = std::env::temp_dir().join(format!("klipex-helper-e-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let (src, target) = (root.join("Klipex-new.exe"), root.join("klipex-fake.exe"));
+        std::fs::write(&src, b"nuevo").unwrap();
+        std::fs::write(&target, b"viejo").unwrap();
+        replace_exe(&src, &target).unwrap();
+        assert_eq!(std::fs::read(&target).unwrap(), b"nuevo");
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     /// Prueba local de extremo a extremo sobre una copia instalada (no corre en CI):
     /// KLIPEX_OLD, KLIPEX_NEW, KLIPEX_PATCH (exe base, exe nuevo, parche), KLIPEX_EXE (exe instalado
-    /// = base) y KLIPEX_PID (proceso de Klipex en marcha, que el script espera a que se cierre).
+    /// = base) (el ayudante espera a que termine este test y reabre KLIPEX_EXE).
     #[test]
     #[ignore]
     fn actualizacion_delta_real() {
@@ -608,13 +733,10 @@ mod tests {
         let target = FileRef { name: PORTABLE.into(), size: new.len() as u64, sha256: sha256_bytes(&new) };
         let mut out = apply_delta(&installed, &patch, &target).unwrap();
         set_bundle_type(&mut out, tag);
-        let dir = std::env::temp_dir().join("klipex-e2e");
+        let dir = std::env::temp_dir().join("klipex-e2e").join("updates");
         std::fs::create_dir_all(&dir).unwrap();
         let new_exe = dir.join("Klipex-new-e2e.exe");
         std::fs::write(&new_exe, out).unwrap();
-        let script = dir.join("relaunch.ps1");
-        std::fs::write(&script, format!("﻿{}", replace_script(v("KLIPEX_PID").parse().unwrap(), &new_exe, &exe, "1.0.1"))).unwrap();
-        launch_script(&script).unwrap();
+        launch_helper(&dir, "e2e", ApplyMode::Exe, &new_exe, &exe, "1.0.1").unwrap();
     }
-
 }

@@ -147,13 +147,12 @@ fn install(app: &AppHandle) {
             set_update_state(&app2, json!({ "phase": "verifying" }));
             if size != file.size { return Err("El tamaño de la descarga no coincide con el manifiesto firmado.".into()) }
             if sha != file.sha256 { return Err("El SHA-256 de la descarga no coincide con el manifiesto firmado.".into()) }
-            let script = dir2.join("relaunch.ps1");
-            let body = match &plan {
+            match &plan {
                 update::Plan::Installer { .. } => {
                     let setup = dir2.join(format!("Klipex-Setup-{tag}.exe"));
                     std::fs::rename(&download, &setup).map_err(|e| e.to_string())?;
                     if update::sha256_file(&setup)? != file.sha256 { return Err("El instalador cambió en disco tras verificarse.".into()) }
-                    update::relaunch_script(std::process::id(), &setup, &exe)
+                    update::launch_helper(&dir2, &tag, update::ApplyMode::Installer, &setup, &exe, &rel.version)
                 }
                 update::Plan::Exe { .. } | update::Plan::Delta { .. } => {
                     let new_exe = dir2.join(format!("Klipex-new-{tag}.exe"));
@@ -170,11 +169,9 @@ fn install(app: &AppHandle) {
                     let expected = update::sha256_bytes(&out);
                     std::fs::write(&new_exe, &out).map_err(|e| e.to_string())?;
                     if update::sha256_file(&new_exe)? != expected { return Err("El ejecutable nuevo cambió en disco tras verificarse.".into()) }
-                    update::replace_script(std::process::id(), &new_exe, &exe, &rel.version)
+                    update::launch_helper(&dir2, &tag, update::ApplyMode::Exe, &new_exe, &exe, &rel.version)
                 }
-            };
-            std::fs::write(&script, format!("﻿{body}")).map_err(|e| e.to_string())?;
-            update::launch_script(&script)
+            }
         })
         .await
         .map_err(|e| e.to_string())

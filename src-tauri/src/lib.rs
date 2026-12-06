@@ -14,6 +14,12 @@ mod prelude;
 use app::ipc::{ipc_invoke, ipc_send};
 use prelude::*;
 
+/// Si Klipex se lanzó como ayudante de actualización (`--apply-update …`), la aplica y
+/// devuelve true (el proceso debe terminar sin abrir la interfaz).
+pub fn apply_update_from_args() -> bool {
+    core::update::helper_main(&std::env::args().collect::<Vec<_>>())
+}
+
 /// Arranca Klipex: plugins, estado, bandeja, atajos y la primera ventana.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {

@@ -1,22 +1,17 @@
 # Notas de la Versión — Klipex
 
-## Versión `1.0.2` (2026-12-05)
-
-- **Novedades con formato**: la ventana de actualización muestra las notas como Markdown (títulos, tablas, negritas, código y avisos), no como texto plano.
-- **Actualización más fiable**: el proceso que reemplaza Klipex y lo vuelve a abrir ya no se cierra junto con la app cuando se abrió desde otro programa.
-- README, guía de contribución y política de seguridad renovados.
-
-## Versión `1.0.1` (2026-12-05)
-
-- **Texto en varias líneas**: en el recorte y en el editor, **Ctrl + Enter** o **Shift + Enter** hacen un salto de línea (dos seguidos, un párrafo); **Enter** confirma el texto y **Esc** lo cancela.
-- **Barra lateral más compacta**: ajusta su altura al contenido, sin espacio vacío bajo Minimizar y Salir.
-- **Barra contraíble**: el nuevo botón **›** la recoge en un botón pequeño en el borde de la pantalla. Al pasar el mouse por encima se abre y, con un clic, queda abierta. Klipex recuerda tu elección.
-- Código del proceso principal reorganizado por capas (`app`, `features`, `core`) y vistas en `src/`.
-- Primera actualización que se instala con **parche delta**: desde 1.0.0 solo se descargan los cambios.
-
 ## Versión `1.0.0` (2026-12-05)
 
 Primera versión estable de **Klipex | Captura, edita y pega**, lista para producción en **Windows 10/11 (64 bits)**, **macOS** y **Linux**.
+
+### Actualizaciones
+- Klipex se actualiza solo desde **Buscar actualizaciones → Instalar versión**: descarga verificada con firma Ed25519 y, cuando es posible, solo los cambios (parche delta).
+- La instalación la aplica un ayudante del propio Klipex que espera a que la app se cierre, sustituye o instala la versión nueva y **vuelve a abrir Klipex**. Deja un registro en `updates/update.log`.
+- Las novedades se muestran con formato (títulos, tablas, código y avisos).
+
+### Interfaz
+- **Texto en varias líneas** con **Ctrl + Enter** o **Shift + Enter**; **Enter** confirma y **Esc** cancela.
+- **Barra lateral compacta y contraíble** (botón **›**), que recuerda tu elección.
 
 ### Capturas rápidas
 - **`Alt + S` (`⌥ + S` en macOS)**: captura por recorte con barra flotante movible para anotar directamente sobre la selección.
