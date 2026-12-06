@@ -415,7 +415,7 @@ pub fn helper_main(args: &[String]) -> bool {
     wait_for_exit(pid, 60_000);
     let result = match mode {
         ApplyMode::Exe => replace_exe(&src, &target).map(|_| set_display_version(&version)),
-        ApplyMode::Installer => run_installer(&src),
+        ApplyMode::Installer => run_installer(&src, &target),
     };
     match &result {
         Ok(()) => log("Actualización aplicada."),
@@ -466,6 +466,7 @@ fn wait_for_exit(_pid: u32, _timeout_ms: u32) {}
 /// Copia el exe nuevo encima del actual, con reintentos (antivirus, cierre lento).
 fn replace_exe(src: &Path, target: &Path) -> Result<(), String> {
     let mut last = String::new();
+    wait_unlocked(target, 30_000);
     for _ in 0..60 {
         match std::fs::copy(src, target) {
             Ok(_) => return Ok(()),
@@ -476,10 +477,53 @@ fn replace_exe(src: &Path, target: &Path) -> Result<(), String> {
     Err(last)
 }
 
-/// Instalador NSIS en silencio; espera a que termine.
-fn run_installer(setup: &Path) -> Result<(), String> {
-    let status = no_window(std::process::Command::new(setup).arg("/S")).status().map_err(|e| e.to_string())?;
-    if status.success() { Ok(()) } else { Err(format!("el instalador terminó con {status}")) }
+/// Huella del contenido de un archivo (para saber si el instalador lo reemplazó de verdad).
+fn file_hash(p: &Path) -> Option<u64> {
+    use std::hash::{Hash, Hasher};
+    let bytes = std::fs::read(p).ok()?;
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    bytes.hash(&mut h);
+    Some(h.finish())
+}
+
+/// Espera a que ningún proceso tenga abierto el exe (otra instancia, antivirus, cierre lento).
+fn wait_unlocked(target: &Path, timeout_ms: u64) -> bool {
+    let start = std::time::Instant::now();
+    loop {
+        if std::fs::OpenOptions::new().write(true).open(target).is_ok() {
+            return true;
+        }
+        if start.elapsed().as_millis() as u64 >= timeout_ms {
+            return false;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(500));
+    }
+}
+
+/// Instalador NSIS en silencio. Termina con 0 aunque no haya podido escribir el exe (p. ej. si
+/// seguía en uso), así que se comprueba que el archivo cambió y se reintenta si no.
+fn run_installer(setup: &Path, target: &Path) -> Result<(), String> {
+    let before = file_hash(target);
+    let mut last = String::new();
+    for attempt in 0..3 {
+        if attempt > 0 {
+            std::thread::sleep(std::time::Duration::from_secs(3));
+        }
+        if !wait_unlocked(target, 30_000) {
+            last = "klipex.exe sigue en uso".into();
+            continue;
+        }
+        let status = no_window(std::process::Command::new(setup).arg("/S")).status().map_err(|e| e.to_string())?;
+        if !status.success() {
+            last = format!("el instalador terminó con {status}");
+            continue;
+        }
+        if before.is_none() || file_hash(target) != before {
+            return Ok(());
+        }
+        last = "el instalador no reemplazó klipex.exe".into();
+    }
+    Err(last)
 }
 
 /// Actualiza la versión que muestra "Aplicaciones instaladas" (solo si está instalado con NSIS).
