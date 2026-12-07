@@ -99,12 +99,35 @@ function setCollapsed(value) {
   peeking = false;
   localStorage.setItem(COLLAPSE_KEY, value ? '1' : '0');
   render();
+  updateCollapseButton();
 }
 
-$('btn-collapse').addEventListener('click', () => setCollapsed(true));
+// Botón de la barra: ">" recoge la barra fija; "<" (visible cuando se despliega por hover)
+// la deja fija. Por eso el sentido cambia según el estado.
+const COLLAPSE_ICON = { pin: '<path d="m15 18-6-6 6-6"/>', collapse: '<path d="m9 18 6-6-6-6"/>' };
+function updateCollapseButton() {
+  const btn = $('btn-collapse');
+  const pinNow = collapsed && peeking;
+  btn.querySelector('svg').innerHTML = pinNow ? COLLAPSE_ICON.pin : COLLAPSE_ICON.collapse;
+  const title = I18n.t(pinNow ? 'toolbar.keep_open' : 'toolbar.collapse');
+  btn.title = title;
+  btn.setAttribute('aria-label', title);
+}
+
+$('btn-collapse').addEventListener('click', () => {
+  if (collapsed && peeking) setCollapsed(false);
+  else setCollapsed(true);
+});
+$('btn-app').addEventListener('click', () => api.openApp());
+
+/** Opacidad de la barra (ajuste global, 30–100 %). */
+function applyOpacity(s) {
+  const value = s && Number.isFinite(s.toolbarOpacity) ? s.toolbarOpacity : 85;
+  dock.style.opacity = String(Math.min(100, Math.max(30, value)) / 100);
+}
 dock.addEventListener('mouseenter', () => {
   clearTimeout(leaveTimer);
-  if (collapsed && !peeking) { peeking = true; render(); }
+  if (collapsed && !peeking) { peeking = true; render(); updateCollapseButton(); }
 });
 $('tab').addEventListener('click', () => setCollapsed(false));
 // Clic en la barra abierta "de paso": queda fija.
@@ -112,13 +135,14 @@ items.addEventListener('mousedown', () => { if (peeking) setCollapsed(false); })
 document.addEventListener('mouseleave', () => {
   if (!peeking) return;
   clearTimeout(leaveTimer);
-  leaveTimer = setTimeout(() => { peeking = false; render(); }, 450);
+  leaveTimer = setTimeout(() => { peeking = false; render(); updateCollapseButton(); }, 450);
 });
 document.addEventListener('mouseenter', () => clearTimeout(leaveTimer));
 new ResizeObserver(() => { dock.style.setProperty('--open-h', `${openHeight()}px`); if (isOpen()) requestSize(true); }).observe(items);
 staggerItems();
 if (!isOpen()) dock.classList.add('collapsed');
 render({ animate: false });
+updateCollapseButton();
 $('btn-quit').addEventListener('click', () => api.quitApp());
 
 function updateBadge(items) {
@@ -134,7 +158,7 @@ api.onVideoStatus((st) => {
   refreshTitles();
 });
 api.onQueueUpdated(updateBadge);
-api.onSettingsUpdated((s) => { settings = s; refreshTitles(); });
-api.getSettings().then((s) => { settings = s; refreshTitles(); });
+api.onSettingsUpdated((s) => { settings = s; refreshTitles(); applyOpacity(s); });
+api.getSettings().then((s) => { settings = s; refreshTitles(); applyOpacity(s); });
 api.listQueue().then(updateBadge);
 I18n.onChange(refreshTitles);

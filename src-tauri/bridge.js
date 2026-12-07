@@ -88,6 +88,7 @@
     windowMinimize: send('editor-minimize'),
     windowMaximize: send('editor-maximize'),
     openEditor: send('editor:open'),
+    openApp: send('app:open'),
     copyImage: invoke('copy-image'),
     saveImage: invoke('save-image'),
     copyText: invoke('clipboard:write-text'),

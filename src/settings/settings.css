@@ -107,3 +107,13 @@ button:disabled { opacity: .5; cursor: not-allowed; }
 .status { font-size: 12px; min-height: 16px; color: #86efac; }
 .status.error { color: #fca5a5; }
 body.single .sidebar { display: none; }
+
+.range-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+}
+.range-row span { flex: 1; }
+.range-row input[type="range"] { flex: 2; }
+.range-row output { min-width: 3.5em; text-align: right; font-variant-numeric: tabular-nums; }
