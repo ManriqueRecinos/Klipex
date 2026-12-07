@@ -41,6 +41,19 @@
       display: none;
       pointer-events: none;
     }
+    .sel-handle {
+      position: fixed;
+      width: 10px;
+      height: 10px;
+      margin: -5px 0 0 -5px;
+      border-radius: 2px;
+      background: var(--color-shades-500);
+      border: 1.5px solid #fff;
+      box-sizing: border-box;
+      display: none;
+      pointer-events: auto;
+      z-index: 2;
+    }
     #size-badge {
       position: fixed;
       padding: 4px 8px;
@@ -153,6 +166,14 @@
   <canvas id="draw-canvas"></canvas>
   <div id="overlay"></div>
   <div id="selection"></div>
+  <div class="sel-handle" data-h="nw"></div>
+  <div class="sel-handle" data-h="n"></div>
+  <div class="sel-handle" data-h="ne"></div>
+  <div class="sel-handle" data-h="e"></div>
+  <div class="sel-handle" data-h="se"></div>
+  <div class="sel-handle" data-h="s"></div>
+  <div class="sel-handle" data-h="sw"></div>
+  <div class="sel-handle" data-h="w"></div>
   <div id="size-badge"></div>
   <div class="hint" id="hint" data-i18n="crop.arrastra_para_seleccionar_el_area_esc_pa">Arrastra para seleccionar el área · Esc para cancelar</div>
 

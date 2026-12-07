@@ -181,8 +181,17 @@ Como usuario, quiero que la grabación de pantalla empiece en cualquier versión
 - Nuevas herramientas de anotación.
 - Soporte de video en macOS o Linux.
 
-## Preguntas abiertas
+## Aclaraciones (respuestas del usuario)
 
-- [NEEDS CLARIFICATION] Confirmar que "app completa" es la ventana principal y no Ajustes.
-- [NEEDS CLARIFICATION] Qué hace exactamente el congelamiento de Alt+S dentro del editor: se necesita un paso a paso o el registro de consola.
-- [NEEDS CLARIFICATION] Qué arrastra la ventana de selección: se confirma reproduciéndolo antes de corregir.
+- **"App completa"** = ventana principal de Klipex.
+- **Alt+S congelado**: no hay pasos fijos. Pasa al abrir el editor tras reiniciar la app (siempre) y a veces dentro del editor. Se resuelve haciendo que Alt+S sea seguro en cualquier contexto, no reproduciendo un caso concreto.
+- **Ventana de selección**: es la pantalla completa translúcida que aparece tras Alt+S, antes de dibujar el recuadro. Debe quedar fija.
+- **Editar la captura recortada**: el usuario quiere poder ajustar la selección después de dibujarla (no solo volver a empezar).
+
+## Historia añadida: ajustar la selección del recorte (Priority: P1)
+
+Como usuario, quiero poder cambiar el tamaño del recuadro después de dibujarlo, con tiradores en las esquinas y los lados, antes de confirmar la captura.
+
+**Independent Test**: dibujar un recuadro, arrastrar un tirador de cada lado y esquina y comprobar que la captura final coincide con el recuadro ajustado.
+
+- **FR-014**: El recuadro MUST tener tiradores en 8 puntos cuando termina la selección; el tamaño mínimo es 12 px y no puede salir de la pantalla.

@@ -132,7 +132,7 @@ pub(crate) fn toggle_toolbar(app: &AppHandle) {
 }
 
 /// Ejecuta `task` con la barra oculta (si el ajuste lo pide) y la restaura después.
-pub(crate) async fn while_toolbar_hidden<T>(app: &AppHandle, settle_ms: u64, task: impl FnOnce() -> T) -> T {
+pub(crate) async fn while_toolbar_hidden<T: Send + 'static>(app: &AppHandle, settle_ms: u64, task: impl FnOnce() -> T + Send + 'static) -> T {
     let hide_opt = state(app).settings.lock().unwrap().state["captureOptions"]["hideToolbarOnCapture"].as_bool().unwrap_or(true);
     let win = app.get_webview_window("toolbar").filter(|w| w.is_visible().unwrap_or(false));
     let hidden = match (&win, hide_opt) {
@@ -143,7 +143,9 @@ pub(crate) async fn while_toolbar_hidden<T>(app: &AppHandle, settle_ms: u64, tas
         }
         _ => false,
     };
-    let out = task();
+    // La captura (xcap, codificación PNG/JPEG) es trabajo de CPU: se ejecuta fuera del
+    // runtime async para no bloquear el resto de tareas, como el atajo o la ventana del editor.
+    let out = tauri::async_runtime::spawn_blocking(task).await.expect("la tarea de captura no debe fallar");
     if hidden {
         if let Some(w) = app.get_webview_window("toolbar") {
             let _ = w.show();

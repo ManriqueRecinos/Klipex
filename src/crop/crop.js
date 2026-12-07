@@ -357,7 +357,64 @@ window.addEventListener('dblclick', (e) => {
   }
 });
 
+// Tiradores del recuadro: aparecen al terminar la selección y permiten ajustarla sin volver a dibujarla.
+const selHandles = [...document.querySelectorAll('.sel-handle')];
+const HANDLE_CURSORS = { nw: 'nwse-resize', se: 'nwse-resize', ne: 'nesw-resize', sw: 'nesw-resize', n: 'ns-resize', s: 'ns-resize', e: 'ew-resize', w: 'ew-resize' };
+const MIN_SELECTION = 12;
+let resizeHandle = null;
+let resizeSnap = null;
+let resizeStart = { x: 0, y: 0 };
+
+function layoutSelHandles() {
+  const { x, y, w, h } = selBox;
+  const at = { nw: [x, y], n: [x + w / 2, y], ne: [x + w, y], e: [x + w, y + h / 2], se: [x + w, y + h], s: [x + w / 2, y + h], sw: [x, y + h], w: [x, y + h / 2] };
+  const show = phase === 'annotate' ? 'block' : 'none';
+  for (const el of selHandles) {
+    const [px, py] = at[el.dataset.h];
+    el.style.left = `${px}px`;
+    el.style.top = `${py}px`;
+    el.style.cursor = HANDLE_CURSORS[el.dataset.h];
+    el.style.display = show;
+  }
+}
+
+function resizeSelection(e) {
+  const d = resizeSnap;
+  const dx = e.clientX - resizeStart.x;
+  const dy = e.clientY - resizeStart.y;
+  let l = d.x;
+  let t = d.y;
+  let r = d.x + d.w;
+  let b = d.y + d.h;
+  if (resizeHandle.includes('w')) l = Math.min(d.x + dx, r - MIN_SELECTION);
+  if (resizeHandle.includes('e')) r = Math.max(d.x + d.w + dx, l + MIN_SELECTION);
+  if (resizeHandle.includes('n')) t = Math.min(d.y + dy, b - MIN_SELECTION);
+  if (resizeHandle.includes('s')) b = Math.max(d.y + d.h + dy, t + MIN_SELECTION);
+  l = Math.max(0, l);
+  t = Math.max(0, t);
+  r = Math.min(window.innerWidth, r);
+  b = Math.min(window.innerHeight, b);
+  selBox = { x: l, y: t, w: r - l, h: b - t };
+  selection.style.left = `${selBox.x}px`;
+  selection.style.top = `${selBox.y}px`;
+  selection.style.width = `${selBox.w}px`;
+  selection.style.height = `${selBox.h}px`;
+  sizeBadge.textContent = `${Math.round(selBox.w)} × ${Math.round(selBox.h)}`;
+  sizeBadge.style.left = `${selBox.x}px`;
+  sizeBadge.style.top = `${Math.max(8, selBox.y - 28)}px`;
+  layoutSelHandles();
+}
+
 window.addEventListener('mousedown', (e) => {
+  const handle = e.target.closest ? e.target.closest('.sel-handle') : null;
+  if (handle && phase === 'annotate') {
+    e.preventDefault();
+    resizeHandle = handle.dataset.h;
+    resizeSnap = { ...selBox };
+    resizeStart = { x: e.clientX, y: e.clientY };
+    isDragging = true;
+    return;
+  }
   if (e.target.closest('#floating-toolbar') || e.target === inlineText) return;
 
   if (phase === 'select') {
@@ -461,6 +518,7 @@ window.addEventListener('mousedown', (e) => {
 
 window.addEventListener('mousemove', (e) => {
   if (!isDragging) return;
+  if (resizeHandle) { resizeSelection(e); return; }
   if (phase === 'select') {
     const x = Math.min(startX, e.clientX);
     const y = Math.min(startY, e.clientY);
@@ -537,6 +595,11 @@ window.addEventListener('mousemove', (e) => {
 window.addEventListener('mouseup', (e) => {
   if (!isDragging) return;
   isDragging = false;
+  if (resizeHandle) {
+    resizeHandle = null;
+    resizeSnap = null;
+    return;
+  }
 
   if (phase === 'select') {
     const x = Math.min(startX, e.clientX);
@@ -549,6 +612,7 @@ window.addEventListener('mouseup', (e) => {
     }
     selBox = { x, y, w, h };
     phase = 'annotate';
+    layoutSelHandles();
     hint.style.display = 'none';
     toolbar.style.display = 'flex';
     const tbTop = y + h + 10 + 46 < window.innerHeight ? y + h + 10 : Math.max(10, y - 52);
@@ -749,6 +813,12 @@ window.addEventListener('mousedown', (e) => {
     document.getElementById('btn-queue').click();
   }
 }, { capture: true });
+
+// Alt solo sirve para atajos: si el navegador lo toma, Windows activa el menú de la ventana
+// y permite moverla con las flechas. Se anula en ambas fases.
+const swallowAlt = (e) => { if (e.key === 'Alt') e.preventDefault(); };
+window.addEventListener('keydown', swallowAlt, { capture: true });
+window.addEventListener('keyup', swallowAlt, { capture: true });
 
 window.addEventListener('keydown', (e) => {
   const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';

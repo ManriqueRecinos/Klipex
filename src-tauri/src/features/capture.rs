@@ -7,7 +7,7 @@ pub(crate) async fn capture_region(app: AppHandle) {
     let cursor = app.cursor_position().unwrap_or_default();
     let Some(display) = native::display_at(cursor.x as i32, cursor.y as i32) else { return };
     let id = display.id;
-    let shot = while_toolbar_hidden(&app, 60, || native::capture_display(id)).await;
+    let shot = while_toolbar_hidden(&app, 60, move || native::capture_display(id)).await;
     match shot {
         Ok(data_url) => open_crop(&app, &display, data_url),
         Err(e) => eprintln!("[capture] Recorte fallido: {e}"),
@@ -25,6 +25,7 @@ fn open_crop(app: &AppHandle, d: &native::Display, data_url: String) {
     let Ok(win) = open_window(app, "crop", spec, "") else { return };
     let _ = win.set_position(PhysicalPosition::new(d.x, d.y));
     let _ = win.set_size(PhysicalSize::new(d.width, d.height));
+    lock_position(&win, d.x, d.y);
     send_to(app, "crop", "crop-init", json!([data_url]));
     // Salida de emergencia: si la vista no avisa 'crop-ready' se muestra igualmente.
     let app2 = app.clone();
@@ -49,7 +50,7 @@ pub(crate) async fn capture_full_screen(app: AppHandle) {
     let all = native::displays();
     if all.len() <= 1 {
         let Some(d) = all.first().cloned() else { return };
-        match while_toolbar_hidden(&app, 60, || native::capture_display(d.id)).await {
+        match while_toolbar_hidden(&app, 60, move || native::capture_display(d.id)).await {
             Ok(url) => open_editor(&app, Some(url), None),
             Err(e) => eprintln!("[capture] Pantalla completa fallida: {e}"),
         }
@@ -81,7 +82,7 @@ pub(crate) async fn capture_source(app: AppHandle, source_id: String) {
         recording::start_on_display(&app, id);
         return;
     }
-    match while_toolbar_hidden(&app, 60, || native::capture_display(id)).await {
+    match while_toolbar_hidden(&app, 60, move || native::capture_display(id)).await {
         Ok(url) => open_editor(&app, Some(url), None),
         Err(e) => eprintln!("[capture] Captura del monitor elegido fallida: {e}"),
     }
