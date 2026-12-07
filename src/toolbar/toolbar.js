@@ -126,10 +126,17 @@ function applyOpacity(s) {
   restingOpacity = Math.min(100, Math.max(30, value)) / 100;
   refreshOpacity();
 }
-function refreshOpacity() {
-  dock.style.opacity = String(hovered ? 1 : restingOpacity);
-}
 let hovered = false;
+let ghost = false;
+function refreshOpacity() {
+  dock.style.opacity = String(ghost ? 0 : hovered ? 1 : restingOpacity);
+}
+// Durante una captura la barra se vuelve invisible sin animación (la captura no debe salir con ella).
+api.onToolbarGhost((on) => {
+  ghost = Boolean(on);
+  dock.style.transition = ghost ? 'none' : 'opacity 150ms ease';
+  refreshOpacity();
+});
 dock.style.transition = 'opacity 150ms ease';
 dock.addEventListener('mouseenter', () => { hovered = true; refreshOpacity(); });
 dock.addEventListener('mouseleave', () => { hovered = false; refreshOpacity(); });

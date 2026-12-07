@@ -142,6 +142,7 @@
     // WebView2 sirve los protocolos propios como http://<esquema>.localhost.
     videoUrl: (videoId) => ('__KLIPEX_PLATFORM__' === 'win32' ? 'http://klipex-media.localhost' : 'klipex-media://localhost') + `/video/${encodeURIComponent(String(videoId || ''))}`,
     onVideoStatus: listen('video:status'),
+    onToolbarGhost: listen('toolbar-ghost'),
     onRecorderStart: listen('recorder:start'),
     onRecorderPause: listen('recorder:pause'),
     onRecorderStop: listen('recorder:stop'),
