@@ -120,11 +120,20 @@ $('btn-collapse').addEventListener('click', () => {
 });
 $('btn-app').addEventListener('click', () => api.openApp());
 
-/** Opacidad de la barra (ajuste global, 30–100 %). */
+/** Opacidad de la barra (ajuste global, 30–100 %). Con el ratón encima se muestra al 100 %. */
+let restingOpacity = 0.85;
 function applyOpacity(s) {
   const value = s && Number.isFinite(s.toolbarOpacity) ? s.toolbarOpacity : 85;
-  dock.style.opacity = String(Math.min(100, Math.max(30, value)) / 100);
+  restingOpacity = Math.min(100, Math.max(30, value)) / 100;
+  refreshOpacity();
 }
+function refreshOpacity() {
+  dock.style.opacity = String(hovered ? 1 : restingOpacity);
+}
+let hovered = false;
+dock.style.transition = 'opacity 150ms ease';
+dock.addEventListener('mouseenter', () => { hovered = true; refreshOpacity(); });
+dock.addEventListener('mouseleave', () => { hovered = false; refreshOpacity(); });
 dock.addEventListener('mouseenter', () => {
   clearTimeout(leaveTimer);
   if (collapsed && !peeking) { peeking = true; render(); updateCollapseButton(); }
