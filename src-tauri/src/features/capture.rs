@@ -26,6 +26,8 @@ fn open_crop(app: &AppHandle, d: &native::Display, data_url: String) {
     let _ = win.set_position(PhysicalPosition::new(d.x, d.y));
     let _ = win.set_size(PhysicalSize::new(d.width, d.height));
     lock_position(&win, d.x, d.y);
+    // Sin sombra ni marco del sistema: la captura debe ocupar exactamente la pantalla.
+    let _ = win.set_shadow(false);
     send_to(app, "crop", "crop-init", json!([data_url]));
     // Salida de emergencia: si la vista no avisa 'crop-ready' se muestra igualmente.
     let app2 = app.clone();
