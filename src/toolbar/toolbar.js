@@ -117,6 +117,7 @@ $('btn-collapse').addEventListener('click', () => {
   if (collapsed && peeking) setCollapsed(false);
   else setCollapsed(true);
 });
+$('btn-editor').addEventListener('click', () => api.openEditor());
 $('btn-app').addEventListener('click', () => api.openApp());
 
 /** Opacidad de la barra (ajuste global, 30–100 %). Con el ratón encima se muestra al 100 %. */
