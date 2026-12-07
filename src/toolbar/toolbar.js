@@ -146,7 +146,11 @@ dock.addEventListener('mouseenter', () => {
 });
 $('tab').addEventListener('click', () => setCollapsed(false));
 // Clic en la barra abierta "de paso": queda fija.
-items.addEventListener('mousedown', () => { if (peeking) setCollapsed(false); });
+// Ignora el botón de colapsar: su propio clic decide si la barra queda fija o se recoge.
+items.addEventListener('mousedown', (e) => {
+  if (e.target.closest('#btn-collapse')) return;
+  if (peeking) setCollapsed(false);
+});
 document.addEventListener('mouseleave', () => {
   if (!peeking) return;
   clearTimeout(leaveTimer);
