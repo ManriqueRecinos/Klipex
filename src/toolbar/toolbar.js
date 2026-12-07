@@ -34,7 +34,6 @@ Object.values(ACTIONS).forEach((a) => {
   });
 });
 
-$('btn-editor').addEventListener('click', () => api.openEditor());
 $('btn-queue').addEventListener('click', () => api.openQueue());
 $('btn-settings').addEventListener('click', () => api.openSettings());
 $('btn-minimize').addEventListener('click', () => api.minimizeToolbar());
