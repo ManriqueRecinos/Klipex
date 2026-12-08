@@ -362,21 +362,27 @@ impl Recording {
             frames: AtomicU64::new(0),
         });
         let interval = Duration::from_micros(1_000_000 / fps as u64);
-        let make = |border, shared: Arc<Shared>| {
+        // `custom`: pedir el intervalo mínimo del ritmo de fotogramas. Algunas versiones de Windows
+        // lo rechazan ("Setting a minimum update interval is not supported"); el pacer ya fija los
+        // fotogramas, así que el intervalo del sistema se puede dejar en su valor predeterminado.
+        let make = |border, shared: Arc<Shared>, custom: bool| {
+            let min_interval = if custom { MinimumUpdateIntervalSettings::Custom(interval) } else { MinimumUpdateIntervalSettings::Default };
             Settings::new(
                 monitor,
                 CursorCaptureSettings::WithCursor,
                 border,
                 SecondaryWindowSettings::Default,
-                MinimumUpdateIntervalSettings::Custom(interval),
+                min_interval,
                 DirtyRegionSettings::Default,
                 ColorFormat::Bgra8,
                 shared,
             )
         };
         // Sin el borde amarillo de Windows 11; en Windows 10 esa opción no existe y se usa la predeterminada.
-        let control = Handler::start_free_threaded(make(DrawBorderSettings::WithoutBorder, shared.clone()))
-            .or_else(|_| Handler::start_free_threaded(make(DrawBorderSettings::Default, shared.clone())))
+        let control = Handler::start_free_threaded(make(DrawBorderSettings::WithoutBorder, shared.clone(), true))
+            .or_else(|_| Handler::start_free_threaded(make(DrawBorderSettings::Default, shared.clone(), true)))
+            .or_else(|_| Handler::start_free_threaded(make(DrawBorderSettings::WithoutBorder, shared.clone(), false)))
+            .or_else(|_| Handler::start_free_threaded(make(DrawBorderSettings::Default, shared.clone(), false)))
             .map_err(|e| format!("No se pudo iniciar la captura: {e}"))?;
         let callback = control.callback();
         let pacer_stop = Arc::new(AtomicBool::new(false));

@@ -39,6 +39,7 @@ pub(crate) async fn ipc_send(app: AppHandle, window: WebviewWindow, channel: Str
             let _ = if window.is_maximized().unwrap_or(false) { window.unmaximize() } else { window.maximize() };
         }
         "editor:open" => open_latest_editor(&app),
+        "app:open" => open_home(&app),
         "crop-ready" => { require_from(&from, &["crop"])?; reveal_crop(&app) }
         "crop-cancel" => { require_from(&from, &["crop"])?; close(&app, "crop") }
         "crop-complete" => {

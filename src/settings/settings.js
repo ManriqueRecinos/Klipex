@@ -369,6 +369,16 @@ function renderColors() {
 
 /* ------------------------------ formulario ------------------------------ */
 
+/** Muestra la opacidad de la barra en el control y en su etiqueta. */
+function setOpacityField(value) {
+  const v = Number.isFinite(value) ? value : 85;
+  $('opt-toolbar-opacity').value = String(v);
+  $('opt-toolbar-opacity-value').textContent = `${v} %`;
+}
+$('opt-toolbar-opacity').addEventListener('input', (e) => {
+  $('opt-toolbar-opacity-value').textContent = `${e.target.value} %`;
+});
+
 function fillForm() {
   const s = state.form;
   $('lang-select').value = s.language;
@@ -377,6 +387,7 @@ function fillForm() {
   $('opt-crosshair').checked = s.captureOptions.showCrosshair;
   $('opt-hide-toolbar').checked = s.captureOptions.hideToolbarOnCapture;
   $('opt-auto-update').checked = Boolean(s.autoCheckUpdates);
+  setOpacityField(s.toolbarOpacity);
   $('vid-resolution').value = s.videoSettings.resolution;
   $('vid-fps').value = String(s.videoSettings.fps);
   $('vid-bitrate').value = s.videoSettings.bitrate;
@@ -394,6 +405,7 @@ function collectForm() {
     hideToolbarOnCapture: $('opt-hide-toolbar').checked
   };
   s.autoCheckUpdates = $('opt-auto-update').checked;
+  s.toolbarOpacity = Number($('opt-toolbar-opacity').value);
   s.videoSettings = {
     resolution: $('vid-resolution').value,
     fps: Number($('vid-fps').value),

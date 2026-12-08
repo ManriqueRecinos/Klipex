@@ -48,6 +48,11 @@ window.addEventListener('mouseup', (e) => {
   }
 });
 
+// Alt no debe activar el menú de la ventana (que permite moverla con el teclado).
+const swallowAlt = (e) => { if (e.key === 'Alt') e.preventDefault(); };
+window.addEventListener('keydown', swallowAlt, { capture: true });
+window.addEventListener('keyup', swallowAlt, { capture: true });
+
 window.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') window.electronAPI.cancelVideoRegion();
 });

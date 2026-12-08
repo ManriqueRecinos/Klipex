@@ -59,6 +59,32 @@ pub(crate) fn open_window(app: &AppHandle, label: &str, spec: WinSpec, query: &s
     b.build()
 }
 
+/// Abre la ventana principal de Klipex (la de inicio), o la enfoca si ya está abierta.
+pub(crate) fn open_home(app: &AppHandle) {
+    if focus(app, "splash") {
+        return;
+    }
+    let mut spec = WinSpec::new("splash", 380.0, 260.0);
+    spec.frameless = true;
+    spec.resizable = false;
+    if let Ok(w) = open_window(app, "splash", spec, "") {
+        let _ = w.center();
+    }
+}
+
+/// Fija la ventana en (x, y): si el sistema la mueve (p. ej. con Alt + flechas del menú
+/// de ventana), vuelve a colocarla. Sirve para las pantallas de selección de recorte y video.
+pub(crate) fn lock_position(win: &WebviewWindow, x: i32, y: i32) {
+    let w2 = win.clone();
+    win.on_window_event(move |e| {
+        if let tauri::WindowEvent::Moved(pos) = e {
+            if pos.x != x || pos.y != y {
+                let _ = w2.set_position(PhysicalPosition::new(x, y));
+            }
+        }
+    });
+}
+
 /// Muestra y enfoca la ventana `label`; false si no existe.
 pub(crate) fn focus(app: &AppHandle, label: &str) -> bool {
     match app.get_webview_window(label) {

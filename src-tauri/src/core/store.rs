@@ -15,9 +15,10 @@ const MAX_SETTINGS_BYTES: u64 = 256 * 1024;
 pub const MAX_QUEUE_ITEMS: usize = 30;
 pub const GLOBAL_FIELDS: [&str; 4] = ["captureShortcut", "fullScreenShortcut", "videoScreenShortcut", "videoRegionShortcut"];
 /// Claves que la vista de ajustes puede cambiar.
-pub const EDITABLE: [&str; 12] = [
+pub const EDITABLE: [&str; 13] = [
     "captureShortcut", "fullScreenShortcut", "queueShortcut", "videoScreenShortcut", "videoRegionShortcut",
     "language", "fontFamily", "videoSettings", "toolShortcuts", "customColors", "captureOptions", "autoCheckUpdates",
+    "toolbarOpacity",
 ];
 
 /// Expresión regular compilada una sola vez.
@@ -58,6 +59,7 @@ pub fn defaults() -> Value {
         ],
         "captureOptions": { "showDimensions": true, "showCrosshair": true, "hideToolbarOnCapture": true },
         "autoCheckUpdates": false,
+        "toolbarOpacity": 85,
         "skippedVersion": null,
         "lastUpdateCheckAt": null
     })
@@ -127,6 +129,7 @@ pub fn sanitize(raw: &Value, base: &Value) -> Value {
     }
     out.insert("captureOptions".into(), Value::Object(opts));
     out.insert("autoCheckUpdates".into(), pick(src, "autoCheckUpdates", base, Value::is_boolean));
+    out.insert("toolbarOpacity".into(), pick(src, "toolbarOpacity", base, |v| v.as_f64().is_some_and(|n| (30.0..=100.0).contains(&n))));
     out.insert("skippedVersion".into(), pick(src, "skippedVersion", base, |v| v.is_null() || v.as_str().is_some_and(|s| re(&SEMVER, r"^\d+\.\d+\.\d+$").is_match(s))));
     out.insert("lastUpdateCheckAt".into(), pick(src, "lastUpdateCheckAt", base, |v| v.is_null() || v.is_string()));
     Value::Object(out)

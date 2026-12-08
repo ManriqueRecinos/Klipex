@@ -83,6 +83,10 @@
       updateEditorToolTitles();
     });
   }
+  // Alt no debe activar el menú de la ventana: evita que el foco salga del editor al capturar.
+  const swallowAlt = (e) => { if (e.key === 'Alt') e.preventDefault(); };
+  window.addEventListener('keydown', swallowAlt, { capture: true });
+  window.addEventListener('keyup', swallowAlt, { capture: true });
   window.addEventListener('keydown', (e) => {
     const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
     if (tag === 'input' || tag === 'textarea' || (e.target && e.target.isContentEditable)) return;

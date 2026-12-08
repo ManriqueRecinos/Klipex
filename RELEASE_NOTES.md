@@ -1,5 +1,22 @@
 # Notas de la Versión — Klipex
 
+## Versión `1.0.3` (2026-12-08)
+
+### Barra flotante
+- **Icono propio para el editor de imágenes**: el botón de ajustes abre el editor.
+- **Botón `<` para dejarla abierta**: si la barra se despliega al pasar el ratón, `<` la fija; cuando está fija, `>` la recoge.
+- **Opacidad configurable** (30–100 %, por defecto 85 %) en Configuración. Con el ratón encima se muestra al 100 %.
+- Ya no parpadea al capturar: se vuelve invisible en su sitio, sin encogerse.
+
+### Capturas
+- **`Alt + S` y `Alt + V` no congelan Klipex**, ni dentro ni fuera del editor.
+- La ventana de selección **no se mueve** y **no muestra sombra ni marco**: la captura ocupa exactamente la pantalla.
+- **El recuadro se puede ajustar** después de dibujarlo, con tiradores en las esquinas y los lados.
+- `Alt` ya no activa el menú de la ventana de Windows durante la selección.
+
+### Grabación
+- Si Windows rechaza el intervalo mínimo de captura (*"Setting a minimum update interval is not supported"*), Klipex vuelve a intentarlo con la configuración predeterminada, en lugar de fallar.
+
 ## Versión `1.0.2` (2026-12-06)
 
 ### Correcciones

@@ -99,6 +99,7 @@ fn open_region_selector(app: &AppHandle) {
     if let Ok(w) = open_window(app, "videoRegion", spec, "") {
         let _ = w.set_position(PhysicalPosition::new(d.x, d.y));
         let _ = w.set_size(PhysicalSize::new(d.width, d.height));
+        lock_position(&w, d.x, d.y);
         let _ = w.show();
         let _ = w.set_focus();
     }
